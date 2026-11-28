@@ -2669,6 +2669,17 @@ footer p {
     display: none;
 }
 
+.profile-trophy-card.tooltip-theme::after {
+    top: calc(100% + 10px);
+    max-width: min(280px, calc(100vw - 32px));
+    width: max-content;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    line-height: 1.45;
+    letter-spacing: normal;
+}
+
 #notificationBell:hover {
     transform: translateY(-3px) scale(1.12) !important;
     box-shadow: 0 0 25px rgba(236, 72, 153, 0.6) !important;
