@@ -30,6 +30,85 @@ let resendVerifyInFlight = false;
 const MAX_SELECTED_PROFILE_RANKS = 3;
 const RESEND_COOLDOWN = 3000;
 
+function renderProfileTrophyViews(trophies = []) {
+    const items = (Array.isArray(trophies) ? trophies : []).filter((trophy) => {
+        return trophy && String(trophy.name || '').trim() && String(trophy.imageUrl || '').trim();
+    });
+    const badges = document.getElementById('profileTrophyBadges');
+    const collection = document.getElementById('profileTrophyCollection');
+    const cards = document.getElementById('profileTrophyCards');
+
+    if (badges) {
+        badges.innerHTML = items.map((trophy) => {
+            const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
+            const title = escapeHtml(trophy.name);
+            return `<span title="${title}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid rgba(245,158,11,.5);border-radius:999px;background:rgba(245,158,11,.1);color:#FDE68A;font-size:11px;font-weight:700;"><img src="${escapeHtml(imageUrl)}" alt="" width="22" height="22" style="object-fit:contain;">${title}</span>`;
+        }).join('');
+        badges.hidden = items.length === 0;
+    }
+
+    if (collection && cards) {
+        collection.hidden = items.length === 0;
+        cards.innerHTML = items.map((trophy) => {
+            const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
+            return `<article title="${escapeHtml(trophy.description || trophy.name)}" style="width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(trophy.name)}" width="56" height="56" loading="lazy" style="object-fit:contain;"><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(trophy.name)}</strong></article>`;
+        }).join('');
+    }
+}
+
+function bindWhatsappTrophyControls() {
+    const button = document.getElementById('saveWhatsappTrophyPhoneBtn');
+    const input = document.getElementById('whatsappTrophyPhone');
+    const status = document.getElementById('whatsappTrophyStatus');
+    if (!button || !input || button.dataset.bound === '1') return;
+
+    button.dataset.bound = '1';
+    button.addEventListener('click', async () => {
+        const phone = String(input.value || '').trim();
+        button.disabled = true;
+        if (status) status.textContent = 'Salvando número...';
+        try {
+            const response = await fetch(`${API_URL}/trophies/me/whatsapp`, {
+                method: 'PUT',
+                headers: AuthAPI.getHeaders(true),
+                body: JSON.stringify({ phone })
+            });
+            const result = await response.json();
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.message || 'Não foi possível salvar o número.');
+            }
+
+            const trophyResponse = await fetch(`${API_URL}/trophies/me`, {
+                method: 'GET',
+                headers: AuthAPI.getHeaders(true),
+                cache: 'no-store'
+            });
+            const trophyResult = await trophyResponse.json();
+            if (!trophyResponse.ok || !trophyResult?.success) {
+                throw new Error(trophyResult?.message || 'O número foi salvo, mas os troféus não puderam ser atualizados.');
+            }
+
+            currentUser.whatsappPhone = trophyResult.whatsappPhone || '';
+            currentUser.whatsappGroupVerified = trophyResult.whatsappGroupVerified === true;
+            currentUser.trophies = Array.isArray(trophyResult.trophies) ? trophyResult.trophies : [];
+            input.value = currentUser.whatsappPhone;
+            renderProfileTrophyViews(currentUser.trophies);
+            if (status) {
+                status.textContent = currentUser.whatsappGroupVerified
+                    ? 'Número salvo e participação no grupo confirmada pela equipe.'
+                    : 'Número salvo. A equipe ainda precisa confirmar sua participação no grupo.';
+            }
+            showNotification(result.message || 'Número do WhatsApp salvo.', 'success');
+        } catch (error) {
+            console.error('[TROPHIES] Erro ao vincular número do WhatsApp:', error);
+            if (status) status.textContent = error.message;
+            showNotification(error.message, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
 function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
     const rankName = String(rank.name).trim().toLowerCase();
@@ -4066,6 +4145,7 @@ async function loadProfile() {
         // Anexar event listeners DEPOIS que os dados são renderizados
         console.log('[PROFILE] Attaching event listeners...');
         attachEventListeners();
+        bindWhatsappTrophyControls();
 
         const shouldOpenAccountSettings = localStorage.getItem('openProfileAccountSettings') === '1';
         if (shouldOpenAccountSettings) {
@@ -4122,6 +4202,17 @@ async function renderProfileData(result) {
 
         // Dados besicos
         document.getElementById('profileUsername').textContent = currentUser.nickname || (currentUser.firstName + ' ' + currentUser.lastName);
+        renderProfileTrophyViews(currentUser.trophies || []);
+        const whatsappPhoneInput = document.getElementById('whatsappTrophyPhone');
+        if (whatsappPhoneInput) {
+            whatsappPhoneInput.value = String(currentUser.whatsappPhone || '');
+        }
+        const whatsappTrophyStatus = document.getElementById('whatsappTrophyStatus');
+        if (whatsappTrophyStatus) {
+            whatsappTrophyStatus.textContent = currentUser.whatsappGroupVerified
+                ? 'Participação no grupo confirmada pela equipe.'
+                : 'A confirmação de participação no grupo é feita pela equipe; salvar o número não confirma a entrada.';
+        }
         
         // Email
         const emailDisplay = document.getElementById('profileEmail');
