@@ -51,6 +51,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         let currentAdminProfilePromise = null;
         let adminTrophyCache = [];
         let trophyUserCache = [];
+        let whatsappTrophyVisibilityUsers = [];
         let themedRankSelectGlobalHandlersBound = false;
         const OWNER_EMAIL_VIEWER = 'sustmanrft@hotmail.com';
         const ADMIN_TAB_ACCESS_OPTIONS = [
@@ -838,6 +839,82 @@ async function loadTrophiesTab() {
         }
         console.error('[TROPHIES] Erro ao carregar a aba:', error);
     }
+    await loadWhatsappTrophyVisibilitySettings();
+}
+
+async function loadWhatsappTrophyVisibilitySettings() {
+    const select = document.getElementById('whatsappTrophyGlobalVisibility');
+    const message = document.getElementById('whatsappTrophyVisibilityMessage');
+    if (!select) return;
+    try {
+        const result = await getTrophyAdminApi('/admin/whatsapp-link-visibility');
+        select.value = result.visibility === 'hide' ? 'hide' : 'show';
+        if (message) message.textContent = 'Padrão global carregado.';
+    } catch (error) {
+        if (message) {
+            message.textContent = error.message;
+            message.style.color = '#FCA5A5';
+        }
+        console.error('[TROPHIES] Erro ao carregar visibilidade do vínculo WhatsApp:', error);
+    }
+}
+
+function renderWhatsappTrophyVisibilityUsers() {
+    const container = document.getElementById('whatsappTrophyVisibilityResults');
+    if (!container) return;
+    if (!whatsappTrophyVisibilityUsers.length) {
+        container.replaceChildren();
+        return;
+    }
+
+    container.innerHTML = `<div style="display:grid;gap:8px;">${whatsappTrophyVisibilityUsers.map((user) => {
+        const userId = Number(user.id);
+        const visibility = ['inherit', 'show', 'hide'].includes(user.whatsappTrophyLinkVisibility)
+            ? user.whatsappTrophyLinkVisibility
+            : 'inherit';
+        const visibleLabel = user.whatsappLinkVisible ? 'visível' : 'oculto';
+        return `
+            <article style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid rgba(236,72,153,.22);border-radius:10px;">
+                <div>
+                    <strong>@${escapeHtmlAdmin(user.nickname || `${user.firstName || ''} ${user.lastName || ''}`.trim())}</strong>
+                    <div style="font-size:12px;color:rgba(255,255,255,.68);">Campo atualmente ${visibleLabel} neste perfil.</div>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;color:#FBCFE8;font-size:12px;">
+                    Exibição
+                    <select data-whatsapp-trophy-visibility-user="${userId}" data-saved-visibility="${visibility}">
+                        <option value="inherit" ${visibility === 'inherit' ? 'selected' : ''}>Herdar padrão global</option>
+                        <option value="show" ${visibility === 'show' ? 'selected' : ''}>Mostrar neste perfil</option>
+                        <option value="hide" ${visibility === 'hide' ? 'selected' : ''}>Ocultar neste perfil</option>
+                    </select>
+                </label>
+            </article>
+        `;
+    }).join('')}</div>`;
+}
+
+async function searchWhatsappTrophyVisibilityUsers() {
+    const input = document.getElementById('whatsappTrophyVisibilitySearch');
+    const message = document.getElementById('whatsappTrophyVisibilitySearchMessage');
+    const query = String(input?.value || '').trim();
+    if (query.length < 2) {
+        if (message) message.textContent = 'Digite pelo menos 2 caracteres do nickname.';
+        whatsappTrophyVisibilityUsers = [];
+        renderWhatsappTrophyVisibilityUsers();
+        return;
+    }
+
+    if (message) message.textContent = 'Buscando usuários...';
+    try {
+        const result = await getTrophyAdminApi(`/admin/users?q=${encodeURIComponent(query)}`);
+        whatsappTrophyVisibilityUsers = Array.isArray(result.users) ? result.users : [];
+        if (message) message.textContent = `${whatsappTrophyVisibilityUsers.length} usuário(s) encontrado(s).`;
+        renderWhatsappTrophyVisibilityUsers();
+    } catch (error) {
+        whatsappTrophyVisibilityUsers = [];
+        renderWhatsappTrophyVisibilityUsers();
+        if (message) message.textContent = error.message;
+        console.error('[TROPHIES] Erro ao buscar usuários para visibilidade:', error);
+    }
 }
 
 function resetTrophyForm() {
@@ -940,6 +1017,12 @@ function initTrophyAdmin() {
     const searchInput = document.getElementById('trophyUserSearch');
     const trophySelect = document.getElementById('manageTrophySelect');
     const cancelEditButton = document.getElementById('cancelTrophyEditBtn');
+    const visibilityForm = document.getElementById('whatsappTrophyVisibilityForm');
+    const visibilitySelect = document.getElementById('whatsappTrophyGlobalVisibility');
+    const visibilitySaveButton = document.getElementById('saveWhatsappTrophyVisibilityBtn');
+    const visibilitySearchButton = document.getElementById('searchWhatsappTrophyVisibilityBtn');
+    const visibilitySearchInput = document.getElementById('whatsappTrophyVisibilitySearch');
+    const visibilityResults = document.getElementById('whatsappTrophyVisibilityResults');
     if (!form || form.dataset.bound === '1') return;
     form.dataset.bound = '1';
 
@@ -990,6 +1073,37 @@ function initTrophyAdmin() {
 
     cancelEditButton?.addEventListener('click', resetTrophyForm);
     searchButton?.addEventListener('click', () => searchTrophyUsers());
+    visibilityForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const message = document.getElementById('whatsappTrophyVisibilityMessage');
+        if (visibilitySaveButton) visibilitySaveButton.disabled = true;
+        try {
+            const result = await getTrophyAdminApi('/admin/whatsapp-link-visibility', {
+                method: 'PUT',
+                body: { visibility: visibilitySelect?.value || '' }
+            });
+            if (message) {
+                message.textContent = result.message || 'Padrão global salvo.';
+                message.style.color = '#86EFAC';
+            }
+            await searchWhatsappTrophyVisibilityUsers();
+        } catch (error) {
+            if (message) {
+                message.textContent = error.message;
+                message.style.color = '#FCA5A5';
+            }
+            console.error('[TROPHIES] Erro ao salvar visibilidade global:', error);
+        } finally {
+            if (visibilitySaveButton) visibilitySaveButton.disabled = false;
+        }
+    });
+    visibilitySearchButton?.addEventListener('click', () => searchWhatsappTrophyVisibilityUsers());
+    visibilitySearchInput?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            searchWhatsappTrophyVisibilityUsers();
+        }
+    });
     searchInput?.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') {
             event.preventDefault();
@@ -997,6 +1111,29 @@ function initTrophyAdmin() {
         }
     });
     trophySelect?.addEventListener('change', renderTrophyUserResults);
+    visibilityResults?.addEventListener('change', async (event) => {
+        const select = event.target.closest('[data-whatsapp-trophy-visibility-user]');
+        if (!select) return;
+        const userId = Number(select.dataset.whatsappTrophyVisibilityUser);
+        const previousVisibility = select.dataset.savedVisibility || 'inherit';
+        select.disabled = true;
+        try {
+            const result = await getTrophyAdminApi(`/admin/users/${userId}/whatsapp-link-visibility`, {
+                method: 'PUT',
+                body: { visibility: select.value }
+            });
+            await searchWhatsappTrophyVisibilityUsers();
+            const message = document.getElementById('whatsappTrophyVisibilitySearchMessage');
+            if (message) message.textContent = result.message || 'Visibilidade individual atualizada.';
+        } catch (error) {
+            select.value = previousVisibility;
+            const message = document.getElementById('whatsappTrophyVisibilitySearchMessage');
+            if (message) message.textContent = error.message;
+            console.error('[TROPHIES] Erro ao salvar visibilidade individual:', error);
+        } finally {
+            select.disabled = false;
+        }
+    });
 
     list?.addEventListener('click', async (event) => {
         const editButton = event.target.closest('[data-edit-trophy]');
