@@ -492,6 +492,12 @@ function renderDownloadTrophyIcon(trophy, size, imageSize) {
     return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 ${size}px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="${imageSize}" height="${imageSize}" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></${tagName}>`;
 }
 
+function shouldShowDownloadTrophy(trophy) {
+    if (!trophy || !String(trophy.imageUrl || '').trim()) return false;
+    const requiresUserLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
+    return !requiresUserLink || Boolean(normalizeTrophyHttpsLink(trophy.linkUrl));
+}
+
 let activeTrophyTooltipTarget = null;
 let trophyDescriptionTooltip = null;
 
@@ -2832,7 +2838,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
               avatarOffsetY: Number(download.avatarOffsetY) || 50
           });
         const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
-            .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
+            .filter(shouldShowDownloadTrophy)
             .map((trophy) => renderDownloadTrophyIcon(trophy, 28, 23))
             .join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
@@ -5328,7 +5334,7 @@ async function showUserMiniProfile(userId) {
         const safeCustomTitle = profile.customTitle ? escapeHtml(String(profile.customTitle).trim()) : null;
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
         const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
-            .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
+            .filter(shouldShowDownloadTrophy)
             .map((trophy) => renderDownloadTrophyIcon(trophy, 30, 25))
             .join('');
 
