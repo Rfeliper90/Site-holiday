@@ -90,7 +90,11 @@ function bindWhatsappTrophyControls() {
 
             currentUser.whatsappPhone = trophyResult.whatsappPhone || '';
             currentUser.whatsappGroupVerified = trophyResult.whatsappGroupVerified === true;
+            currentUser.whatsappTrophyLinkVisibility = trophyResult.whatsappTrophyLinkVisibility || 'inherit';
+            currentUser.whatsappLinkVisible = trophyResult.whatsappLinkVisible !== false;
             currentUser.trophies = Array.isArray(trophyResult.trophies) ? trophyResult.trophies : [];
+            const section = document.getElementById('whatsappTrophyLinkSection');
+            if (section) section.hidden = trophyResult.whatsappLinkVisible === false;
             input.value = currentUser.whatsappPhone;
             renderProfileTrophyViews(currentUser.trophies);
             if (status) {
@@ -4203,6 +4207,10 @@ async function renderProfileData(result) {
         // Dados besicos
         document.getElementById('profileUsername').textContent = currentUser.nickname || (currentUser.firstName + ' ' + currentUser.lastName);
         renderProfileTrophyViews(currentUser.trophies || []);
+        const whatsappTrophyLinkSection = document.getElementById('whatsappTrophyLinkSection');
+        if (whatsappTrophyLinkSection) {
+            whatsappTrophyLinkSection.hidden = currentUser.whatsappLinkVisible === false;
+        }
         const whatsappPhoneInput = document.getElementById('whatsappTrophyPhone');
         if (whatsappPhoneInput) {
             whatsappPhoneInput.value = String(currentUser.whatsappPhone || '');
