@@ -2156,6 +2156,7 @@
             <button class="tab-btn" data-tab="events" data-admin-tab-access="events" hidden>Eventos<small>Gerenciamento manual</small></button>
             <button class="tab-btn" data-tab="achievement-editor" data-admin-tab-access="appearance" hidden>Aparencia<small>Visual e animacao</small></button>
             <button class="tab-btn" data-tab="users" data-admin-tab-access="users" hidden>Usuarios<small>Conquistas e acoes da conta</small></button>
+            <button class="tab-btn" data-tab="trophies" data-owner-only="1" hidden>Troféus<small>Criar e conceder</small></button>
             <button class="tab-btn" data-tab="account" data-admin-tab-access="account" hidden>Conta do usuário<small>Opções de login</small></button>
             <button class="tab-btn" data-tab="sendmail" data-admin-tab-access="sendmail" hidden>Sendmail<small>Email manual e verificacoes</small></button>
             <button class="tab-btn" data-tab="staff-hierarchy" data-admin-tab-access="staffHierarchy" data-hierarchy-view="1" hidden>Hierarquia<small>Staff e niveis</small></button>
@@ -2469,6 +2470,62 @@
             <div class="admin-section">
                 <h2>Conquistas dos Usuários</h2>
                 <div id="usersContainer" class="loading">Carregando usuários...</div>
+            </div>
+        </div>
+
+        <div id="trophies-tab" class="tab-content" data-owner-only="1" hidden>
+            <div class="admin-tab-intro">
+                <h2>Troféus</h2>
+                <p>Crie troféus com imagem, conceda-os manualmente ou configure a concessão automática por e-mail verificado e participação no WhatsApp confirmada por você.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Concessão manual</span>
+                    <span class="admin-tab-tag">E-mail verificado</span>
+                    <span class="admin-tab-tag">WhatsApp confirmado pelo admin</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2 id="trophyFormTitle">Criar troféu</h2>
+                <form id="trophyForm" style="display:grid;gap:12px;">
+                    <input id="trophyName" type="text" maxlength="60" required placeholder="Nome do troféu" style="width:100%;box-sizing:border-box;">
+                    <textarea id="trophyDescription" maxlength="240" placeholder="Descrição (opcional)" style="width:100%;box-sizing:border-box;min-height:70px;"></textarea>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Imagem do troféu
+                        <input id="trophyImageUrl" type="url" maxlength="1000" placeholder="URL HTTPS da imagem (opcional se enviar arquivo)" style="width:100%;box-sizing:border-box;">
+                        <input id="trophyImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        <small style="color:rgba(255,255,255,.62);">PNG, JPG, WEBP ou GIF; máximo de 5 MB.</small>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Concessão automática
+                        <select id="trophyAutoRule" style="width:100%;box-sizing:border-box;">
+                            <option value="manual_only">Somente concessão manual</option>
+                            <option value="email_verified">E-mail verificado</option>
+                            <option value="whatsapp_confirmed">WhatsApp confirmado por mim</option>
+                            <option value="site_and_whatsapp">E-mail verificado + WhatsApp confirmado por mim</option>
+                        </select>
+                    </label>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button id="saveTrophyBtn" type="submit">Criar troféu</button>
+                        <button id="cancelTrophyEditBtn" type="button" hidden>Cancelar edição</button>
+                    </div>
+                </form>
+                <p id="trophyAdminMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+            </div>
+            <div class="admin-section">
+                <h2>Troféus criados</h2>
+                <div id="trophiesList" class="loading">Carregando troféus...</div>
+            </div>
+            <div class="admin-section">
+                <h2>Conceder e confirmar usuários</h2>
+                <label for="manageTrophySelect" style="display:block;margin-bottom:6px;color:#FBCFE8;">Troféu</label>
+                <select id="manageTrophySelect" style="width:100%;max-width:520px;box-sizing:border-box;margin-bottom:12px;">
+                    <option value="">Crie ou selecione um troféu</option>
+                </select>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="trophyUserSearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="flex:1;min-width:220px;box-sizing:border-box;">
+                    <button id="searchTrophyUsersBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="trophyUsersMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="trophyUsersResults"></div>
             </div>
         </div>
 
@@ -2796,6 +2853,6 @@
     <script src="site-config.js"></script>
     <script src="auth-api.js?v=20261120-upload-permission-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261120-upload-permission-1"></script>
+    <script src="admin.js?v=20261128-trophies-1"></script>
 </body>
 </html>
