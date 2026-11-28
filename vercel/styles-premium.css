@@ -2680,6 +2680,16 @@ footer p {
     letter-spacing: normal;
 }
 
+.profile-trophy-card.tooltip-theme:first-child::after {
+    left: 0;
+    transform: translateX(0) translateY(6px);
+}
+
+.profile-trophy-card.tooltip-theme:first-child:hover::after,
+.profile-trophy-card.tooltip-theme:first-child:focus-visible::after {
+    transform: translateX(0) translateY(0);
+}
+
 .trophy-description-tooltip {
     position: fixed;
     z-index: 20050;
