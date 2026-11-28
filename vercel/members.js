@@ -277,11 +277,26 @@ function buildAchievementBadges(achievements) {
     }).join('');
 }
 
+function buildMemberTrophyBadges(trophies, className = 'member-trophy-list') {
+    const visibleTrophies = (Array.isArray(trophies) ? trophies : [])
+        .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
+        .slice(0, 5);
+    if (visibleTrophies.length === 0) return '';
+
+    return `<span class="${className}" aria-label="Troféus exibidos">${visibleTrophies.map((trophy) => {
+        const name = String(trophy.name || 'Troféu');
+        const description = String(trophy.description || name);
+        const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
+        return `<img class="member-trophy-icon" src="${escapeHtml(imageUrl)}" alt="${escapeHtml(name)}" title="${escapeHtml(`${name}: ${description}`)}" loading="lazy">`;
+    }).join('')}</span>`;
+}
+
 function buildMemberCard(member) {
     const name = getDisplayName(member);
     const avatarUrl = resolveMediaUrl(member.avatar, '');
     const joined = formatDate(member.createdAt);
     const stats = member.stats || {};
+    const trophiesHtml = buildMemberTrophyBadges(member.trophies);
 
     return `
         <article class="member-card">
@@ -292,6 +307,7 @@ function buildMemberCard(member) {
                 <div>
                     <h3 class="member-name">${escapeHtml(name)}</h3>
                     <div class="member-meta">Membro desde: ${escapeHtml(joined || '--')}</div>
+                    ${trophiesHtml}
                 </div>
             </div>
             <div class="member-stats">
@@ -327,7 +343,10 @@ function buildMemberRow(member) {
 
     return `
         <button type="button" class="members-row" data-user-id="${Number.isFinite(userId) ? userId : ''}">
-            <span class="members-row-name">${escapeHtml(display)}</span>
+            <span class="members-row-identity">
+                <span class="members-row-name">${escapeHtml(display)}</span>
+                ${buildMemberTrophyBadges(member.trophies, 'member-trophy-list members-row-trophies')}
+            </span>
             <span class="members-row-meta">${joined ? `Membro desde: ${escapeHtml(joined)}` : ''}</span>
         </button>
     `;
@@ -453,6 +472,10 @@ async function openMemberProfileModal(userId) {
 
         const memberRow = allMembers.find((m) => Number(m?.id) === numericUserId);
         const joined = formatDate(memberRow?.createdAt);
+        const trophiesHtml = buildMemberTrophyBadges(
+            memberRow?.trophies,
+            'member-trophy-list members-profile-trophy-list'
+        );
 
         const stats = profile.stats || {};
         const displayRanks = Array.isArray(profile.displayRanks) ? profile.displayRanks : [];
@@ -485,6 +508,7 @@ async function openMemberProfileModal(userId) {
             ${taglineHtml ? `<div class="members-profile-block"><div class="members-profile-block-title">Frase do Perfil</div><div class="members-profile-block-body">${taglineHtml}</div></div>` : ''}
             ${bioHtml ? `<div class="members-profile-block"><div class="members-profile-block-title">Bio</div><div class="members-profile-block-body">${bioHtml}</div></div>` : ''}
             ${ranksHtml}
+            ${trophiesHtml ? `<div class="members-profile-trophies"><div class="members-profile-block-title">Troféus</div>${trophiesHtml}</div>` : ''}
 
             <div class="members-profile-stats">
                 <div class="members-profile-stat"><span>Postagens</span><strong>${formatNumber(stats.postCount)}</strong></div>
