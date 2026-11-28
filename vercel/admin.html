@@ -2484,6 +2484,26 @@
                 </div>
             </div>
             <div class="admin-section">
+                <h2>Exibição do vínculo do WhatsApp</h2>
+                <p style="color:rgba(255,255,255,.72);font-size:13px;line-height:1.6;">O padrão global vale para todos os usuários. Você pode criar exceções individuais para mostrar ou ocultar o campo em cada perfil.</p>
+                <form id="whatsappTrophyVisibilityForm" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                    <label for="whatsappTrophyGlobalVisibility" style="color:#FBCFE8;font-size:13px;">Padrão global</label>
+                    <select id="whatsappTrophyGlobalVisibility" style="min-width:220px;">
+                        <option value="show">Mostrar para todos</option>
+                        <option value="hide">Ocultar para todos</option>
+                    </select>
+                    <button id="saveWhatsappTrophyVisibilityBtn" type="submit">Salvar padrão</button>
+                </form>
+                <p id="whatsappTrophyVisibilityMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div style="display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:8px;align-items:center;">
+                    <label for="whatsappTrophyVisibilitySearch" style="grid-column:1/-1;color:#FBCFE8;font-size:13px;">Exceção individual</label>
+                    <input id="whatsappTrophyVisibilitySearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="min-width:0;box-sizing:border-box;">
+                    <button id="searchWhatsappTrophyVisibilityBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="whatsappTrophyVisibilitySearchMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="whatsappTrophyVisibilityResults"></div>
+            </div>
+            <div class="admin-section">
                 <h2 id="trophyFormTitle">Criar troféu</h2>
                 <form id="trophyForm" style="display:grid;gap:12px;">
                     <input id="trophyName" type="text" maxlength="60" required placeholder="Nome do troféu" style="width:100%;box-sizing:border-box;">
@@ -2853,6 +2873,6 @@
     <script src="site-config.js"></script>
     <script src="auth-api.js?v=20261120-upload-permission-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261128-trophies-1"></script>
+    <script src="admin.js?v=20261128-whatsapp-visibility-1"></script>
 </body>
 </html>
