@@ -58,6 +58,10 @@
             touch-action: none;
         }
 
+        #profileTrophyCards.trophy-order-active .profile-trophy-visibility-control {
+            touch-action: auto;
+        }
+
         #profileTrophyCards .profile-trophy-card.is-dragging {
             opacity: .4;
             cursor: grabbing !important;
@@ -227,7 +231,7 @@
                         <h3 style="margin:0;color:#FBBF24;">Troféus</h3>
                         <button id="toggleTrophyOrderBtn" type="button" class="btn-secondary" hidden style="padding:7px 12px;font-size:12px;">Organizar</button>
                     </div>
-                    <p id="trophyOrderHint" hidden style="margin:0 0 12px;color:#FBCFE8;font-size:12px;">Arraste os troféus para organizar e clique em Salvar ordem.</p>
+                    <p id="trophyOrderHint" hidden style="margin:0 0 12px;color:#FBCFE8;font-size:12px;">Marque até 5 troféus para exibir nos downloads e cards. Arraste para organizar e salve.</p>
                     <div id="profileTrophyCards" style="display:flex;flex-wrap:wrap;gap:12px;"></div>
                 </section>
                 <div class="ranks-history" id="ranksHistory">
@@ -917,7 +921,7 @@
     <script src="profile-animation-preferences.js?v=20261122-account-motion-2"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-    <script src="profile.js?v=20261128-trophy-click-order-1"></script>
+    <script src="profile.js?v=20261128-trophy-visibility-1"></script>
 </body>
 </html>
 
