@@ -30,6 +30,18 @@ let resendVerifyInFlight = false;
 const MAX_SELECTED_PROFILE_RANKS = 3;
 const RESEND_COOLDOWN = 3000;
 
+function normalizeTrophyHttpsLink(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
+        return parsed.href;
+    } catch (error) {
+        return '';
+    }
+}
+
 function renderProfileTrophyViews(trophies = []) {
     const items = (Array.isArray(trophies) ? trophies : []).filter((trophy) => {
         return trophy && String(trophy.name || '').trim() && String(trophy.imageUrl || '').trim();
@@ -41,12 +53,79 @@ function renderProfileTrophyViews(trophies = []) {
         collection.hidden = items.length === 0;
         cards.innerHTML = items.map((trophy) => {
             const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
-            const description = String(trophy.description || trophy.name);
+            const name = String(trophy.name || 'Troféu');
+            const description = String(trophy.description || name).trim() || name;
             const tooltip = escapeHtmlAttributeValue(description);
-            const accessibleLabel = escapeHtmlAttributeValue(`${trophy.name}: ${description}`);
-            return `<article class="profile-trophy-card tooltip-theme" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;"><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(trophy.name)}</strong></article>`;
+            const accessibleLabel = escapeHtmlAttributeValue(`${name}: ${description}`);
+            const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
+            const trophyId = Number(trophy.id);
+            const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
+            const image = `<img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;">`;
+            const imageContent = linkUrl
+                ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
+                : image;
+            const linkForm = canLink && Number.isInteger(trophyId) && trophyId > 0
+                ? `<form data-trophy-link-form="${trophyId}" style="width:100%;display:grid;gap:6px;margin-top:4px;padding-top:9px;border-top:1px solid rgba(245,158,11,.2);text-align:left;">
+                        <label for="profileTrophyLink-${trophyId}" style="color:#FBCFE8;font-size:11px;font-weight:600;">Seu link HTTPS</label>
+                        <input id="profileTrophyLink-${trophyId}" data-trophy-link-input type="url" maxlength="2048" value="${escapeHtmlAttributeValue(linkUrl)}" placeholder="https://..." aria-describedby="profileTrophyLinkStatus-${trophyId}" style="width:100%;min-width:0;box-sizing:border-box;padding:7px 8px;border:1px solid rgba(167,139,250,.5);border-radius:7px;background:rgba(8,8,28,.82);color:#F8FAFC;font-size:11px;">
+                        <button type="submit" class="btn-secondary" data-trophy-link-save style="padding:7px 10px;font-size:11px;">Salvar link</button>
+                        <small id="profileTrophyLinkStatus-${trophyId}" data-trophy-link-status role="status" aria-live="polite" style="min-height:14px;color:rgba(255,255,255,.62);font-size:10px;">Opcional; somente links HTTPS.</small>
+                    </form>`
+                : '';
+            const cardWidth = canLink ? 'min(100%, 260px)' : '112px';
+            const cardHeight = canLink ? 'min-height:190px' : 'min-height:110px';
+            return `<article class="profile-trophy-card tooltip-theme" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="width:${cardWidth};${cardHeight};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><div style="display:flex;align-items:center;justify-content:center;min-height:56px;">${imageContent}</div><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(name)}</strong>${linkForm}</article>`;
         }).join('');
+        bindProfileTrophyLinkControls(cards);
     }
+}
+
+function bindProfileTrophyLinkControls(cards) {
+    if (cards.dataset.trophyLinkHandlerBound === '1') return;
+    cards.dataset.trophyLinkHandlerBound = '1';
+    cards.addEventListener('submit', async (event) => {
+        const form = event.target.closest('[data-trophy-link-form]');
+        if (!form) return;
+        event.preventDefault();
+
+        const trophyId = Number(form.dataset.trophyLinkForm);
+        const input = form.querySelector('[data-trophy-link-input]');
+        const button = form.querySelector('[data-trophy-link-save]');
+        const status = form.querySelector('[data-trophy-link-status]');
+        const url = String(input?.value || '').trim();
+        if (!Number.isInteger(trophyId) || trophyId <= 0) return;
+        if (url && !normalizeTrophyHttpsLink(url)) {
+            if (status) status.textContent = 'Informe um link HTTPS válido.';
+            return;
+        }
+
+        if (button) button.disabled = true;
+        if (status) status.textContent = 'Salvando link...';
+        try {
+            const response = await fetch(`${API_URL}/trophies/me/${trophyId}/link`, {
+                method: 'PUT',
+                headers: AuthAPI.getHeaders(true),
+                body: JSON.stringify({ url })
+            });
+            const result = await response.json();
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.message || 'Não foi possível salvar o link deste troféu.');
+            }
+
+            const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
+            if (trophy) trophy.linkUrl = result.linkUrl || '';
+            renderProfileTrophyViews(currentUser?.trophies || []);
+            const updatedStatus = cards.querySelector(`[data-trophy-link-form="${trophyId}"] [data-trophy-link-status]`);
+            if (updatedStatus) updatedStatus.textContent = result.message || 'Link do troféu salvo.';
+            showNotification(result.message || 'Link do troféu salvo.', 'success');
+        } catch (error) {
+            console.error('[TROPHIES] Erro ao salvar link do troféu:', error);
+            if (status) status.textContent = error.message;
+            showNotification(error.message, 'error');
+        } finally {
+            if (button?.isConnected) button.disabled = false;
+        }
+    });
 }
 
 function bindWhatsappTrophyControls() {
