@@ -64,7 +64,7 @@ function renderProfileTrophyViews(trophies = []) {
             const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
             const trophyId = Number(trophy.id);
             const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
-            const image = `<img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;">`;
+            const image = `<span style="display:inline-flex;align-items:center;justify-content:center;width:66px;height:66px;box-sizing:border-box;border:1px solid rgba(251,191,36,.62);border-radius:16px;background:radial-gradient(circle at 50% 30%,rgba(251,191,36,.2),transparent 68%),linear-gradient(145deg,rgba(74,54,18,.72),rgba(22,18,36,.94));box-shadow:0 0 16px rgba(245,158,11,.2),inset 0 1px 5px rgba(255,230,150,.12);"><img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7));"></span>`;
             const imageContent = linkUrl
                 ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
                 : image;
