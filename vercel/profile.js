@@ -18,6 +18,7 @@ let achievementBackgrounds = {
 let isRankOrderMode = false;
 let isTrophyOrderMode = false;
 let draggedTrophyCard = null;
+let pendingTrophyVisibilityCheckbox = null;
 let canOrderFixedRanks = false;
 let orderBtn = null; // Inicializar ao carregar a página
 let orderHint = null; // Inicializar ao carregar a página
@@ -112,6 +113,15 @@ function bindProfileTrophyControls(cards) {
         if (visibleCount > MAX_VISIBLE_PROFILE_TROPHIES) {
             checkbox.checked = false;
             showNotification(`Você pode exibir no máximo ${MAX_VISIBLE_PROFILE_TROPHIES} troféus.`, 'error');
+            return;
+        }
+
+        const trophyId = Number(checkbox.closest('[data-trophy-id]')?.dataset.trophyId);
+        const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
+        const canLink = trophy?.allowUserLink === true || Number(trophy?.allowUserLink) === 1;
+        if (canLink && !normalizeTrophyHttpsLink(trophy.linkUrl)
+            && !openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox: checkbox })) {
+            checkbox.checked = false;
         }
     });
 
@@ -168,20 +178,32 @@ function bindProfileTrophyControls(cards) {
     });
 }
 
-function openProfileTrophyLinkDialog(trophyId) {
+function openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox = null } = {}) {
     const trophy = currentUser?.trophies?.find((item) => Number(item.id) === Number(trophyId));
     const dialog = document.getElementById('profileTrophyLinkDialog');
     const title = document.getElementById('profileTrophyLinkTitle');
+    const help = document.getElementById('profileTrophyLinkHelp');
     const input = document.getElementById('profileTrophyLinkInput');
     const status = document.getElementById('profileTrophyLinkStatus');
-    if (!trophy || !(trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1) || !dialog || !input) return;
+    if (!trophy || !(trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1) || !dialog || !input) return false;
 
+    pendingTrophyVisibilityCheckbox = visibilityCheckbox;
     dialog.dataset.trophyId = String(trophyId);
     if (title) title.textContent = `Link do troféu: ${trophy.name}`;
+    if (help) {
+        help.textContent = visibilityCheckbox
+            ? 'Adicione um link HTTPS para exibir este troféu nos downloads e cards.'
+            : 'Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.';
+    }
     input.value = normalizeTrophyHttpsLink(trophy.linkUrl);
-    if (status) status.textContent = 'Opcional; somente links HTTPS.';
+    if (status) {
+        status.textContent = visibilityCheckbox
+            ? 'O link é necessário para exibir este troféu.'
+            : 'Opcional; somente links HTTPS.';
+    }
     dialog.showModal();
     input.focus();
+    return true;
 }
 
 function bindProfileTrophyLinkDialog() {
@@ -198,6 +220,12 @@ function bindProfileTrophyLinkDialog() {
     dialog.addEventListener('click', (event) => {
         if (event.target === dialog) dialog.close();
     });
+    dialog.addEventListener('close', () => {
+        if (pendingTrophyVisibilityCheckbox?.isConnected) {
+            pendingTrophyVisibilityCheckbox.checked = false;
+        }
+        pendingTrophyVisibilityCheckbox = null;
+    });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -206,6 +234,10 @@ function bindProfileTrophyLinkDialog() {
         if (!Number.isInteger(trophyId) || trophyId <= 0) return;
         if (url && !normalizeTrophyHttpsLink(url)) {
             if (status) status.textContent = 'Informe um link HTTPS válido.';
+            return;
+        }
+        if (pendingTrophyVisibilityCheckbox && !normalizeTrophyHttpsLink(url)) {
+            if (status) status.textContent = 'Informe um link HTTPS para exibir este troféu.';
             return;
         }
 
@@ -223,7 +255,11 @@ function bindProfileTrophyLinkDialog() {
             }
 
             const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
-            if (trophy) trophy.linkUrl = result.linkUrl || '';
+            if (trophy) {
+                trophy.linkUrl = result.linkUrl || '';
+                if (pendingTrophyVisibilityCheckbox) trophy.displayVisible = true;
+            }
+            pendingTrophyVisibilityCheckbox = null;
             dialog.close();
             renderProfileTrophyViews(currentUser?.trophies || []);
             showNotification(result.message || 'Link do troféu salvo.', 'success');
