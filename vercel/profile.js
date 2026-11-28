@@ -5753,9 +5753,8 @@ function renderRankHistory(history, rankProgress = {}) {
         const canSelect = showSelectionCheckbox && Boolean(rankOrderKey) && isSelectableVisibleRank;
         const isSelectedForDisplay = canSelect && isRankSelectedForDisplay(rank);
         const checkboxColor = safeRankColor;
-        const shouldAutoCheckMilestone = isSelectedForDisplay && ['membro beta', 'membro inicial', 'membro novato', 'membro ativo', 'membro iniciado'].includes(rankNameLower);
         const checkboxHtml = canSelect
-            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${shouldAutoCheckMilestone ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
+            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${isSelectedForDisplay ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
             : '';
         const status = achieved ? 'completed' : 'available';
         const badgeColor = achieved ? '#FFFFFF' : safeRankColor;
