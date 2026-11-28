@@ -2195,6 +2195,31 @@
             cursor: pointer;
         }
 
+        #trophies-tab .trophy-user-link-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 9px;
+            background: rgba(236, 72, 153, 0.07);
+            color: #FBCFE8;
+            font-size: 13px;
+            line-height: 1.45;
+            cursor: pointer;
+        }
+
+        #trophies-tab .trophy-user-link-option input[type="checkbox"] {
+            margin-top: 1px;
+        }
+
+        #trophies-tab .trophy-user-link-help {
+            margin: -6px 0 0;
+            color: rgba(226, 232, 240, 0.62);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
         #trophies-tab button {
             min-height: 38px;
             padding: 9px 14px;
@@ -2658,6 +2683,11 @@
                             <option value="site_and_whatsapp">E-mail verificado + WhatsApp confirmado por mim</option>
                         </select>
                     </label>
+                    <label class="trophy-user-link-option">
+                        <input id="trophyAllowUserLink" type="checkbox">
+                        Permitir que o titular adicione um link a este troféu
+                    </label>
+                    <small class="trophy-user-link-help">O titular poderá informar qualquer URL HTTPS no perfil; a imagem do troféu ficará clicável.</small>
                     <div style="display:flex;gap:10px;flex-wrap:wrap;">
                         <button id="saveTrophyBtn" type="submit">Criar troféu</button>
                         <button id="cancelTrophyEditBtn" type="button" hidden>Cancelar edição</button>
@@ -3008,6 +3038,6 @@
     <script src="site-config.js"></script>
     <script src="auth-api.js?v=20261120-upload-permission-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261128-whatsapp-visibility-1"></script>
+    <script src="admin.js?v=20261128-trophy-links-1"></script>
 </body>
 </html>
