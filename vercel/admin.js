@@ -816,6 +816,7 @@ function renderTrophyAdminList() {
             <div style="min-width:0;flex:1;">
                 <strong>${escapeHtmlAdmin(trophy.name)}</strong>
                 <div style="font-size:12px;color:rgba(255,255,255,.68);">${escapeHtmlAdmin(trophyAutoRuleLabel(trophy.autoRule))} · ${Number(trophy.awardedCount) || 0} usuário(s)</div>
+                <small style="display:block;margin-top:3px;color:${Number(trophy.allowUserLink) === 1 ? '#86EFAC' : 'rgba(255,255,255,.52)'};">${Number(trophy.allowUserLink) === 1 ? 'Link do titular habilitado' : 'Sem link do titular'}</small>
                 <div style="display:flex;gap:6px;margin-top:8px;">
                     <button type="button" data-edit-trophy="${Number(trophy.id)}">Editar</button>
                     <button type="button" data-delete-trophy="${Number(trophy.id)}">Excluir</button>
@@ -939,6 +940,7 @@ function beginTrophyEdit(trophyId) {
     document.getElementById('trophyDescription').value = trophy.description || '';
     document.getElementById('trophyImageUrl').value = trophy.imageUrl || '';
     document.getElementById('trophyAutoRule').value = trophy.autoRule || 'manual_only';
+    document.getElementById('trophyAllowUserLink').checked = Number(trophy.allowUserLink) === 1;
     document.getElementById('trophyImageFile').value = '';
     document.getElementById('trophyFormTitle').textContent = `Editar troféu: ${trophy.name}`;
     document.getElementById('saveTrophyBtn').textContent = 'Salvar alterações';
@@ -1054,7 +1056,8 @@ function initTrophyAdmin() {
                 name,
                 description: String(document.getElementById('trophyDescription').value || '').trim(),
                 imageUrl,
-                autoRule: document.getElementById('trophyAutoRule').value
+                autoRule: document.getElementById('trophyAutoRule').value,
+                allowUserLink: document.getElementById('trophyAllowUserLink').checked
             };
             const result = await getTrophyAdminApi(editId ? `/admin/${editId}` : '/admin', {
                 method: editId ? 'PUT' : 'POST',
