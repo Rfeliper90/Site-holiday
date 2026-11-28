@@ -16,6 +16,8 @@ let achievementBackgrounds = {
     }
 };
 let isRankOrderMode = false;
+let isTrophyOrderMode = false;
+let draggedTrophyCard = null;
 let canOrderFixedRanks = false;
 let orderBtn = null; // Inicializar ao carregar a página
 let orderHint = null; // Inicializar ao carregar a página
@@ -56,42 +58,130 @@ function renderProfileTrophyViews(trophies = []) {
             const name = String(trophy.name || 'Troféu');
             const description = String(trophy.description || name).trim() || name;
             const tooltip = escapeHtmlAttributeValue(description);
-            const accessibleLabel = escapeHtmlAttributeValue(`${name}: ${description}`);
             const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
             const trophyId = Number(trophy.id);
             const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
             const image = `<img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;">`;
             const imageContent = linkUrl
-                ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
+                ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
                 : image;
-            const linkForm = canLink && Number.isInteger(trophyId) && trophyId > 0
-                ? `<form data-trophy-link-form="${trophyId}" style="width:100%;display:grid;gap:6px;margin-top:4px;padding-top:9px;border-top:1px solid rgba(245,158,11,.2);text-align:left;">
-                        <label for="profileTrophyLink-${trophyId}" style="color:#FBCFE8;font-size:11px;font-weight:600;">Seu link HTTPS</label>
-                        <input id="profileTrophyLink-${trophyId}" data-trophy-link-input type="url" maxlength="2048" value="${escapeHtmlAttributeValue(linkUrl)}" placeholder="https://..." aria-describedby="profileTrophyLinkStatus-${trophyId}" style="width:100%;min-width:0;box-sizing:border-box;padding:7px 8px;border:1px solid rgba(167,139,250,.5);border-radius:7px;background:rgba(8,8,28,.82);color:#F8FAFC;font-size:11px;">
-                        <button type="submit" class="btn-secondary" data-trophy-link-save style="padding:7px 10px;font-size:11px;">Salvar link</button>
-                        <small id="profileTrophyLinkStatus-${trophyId}" data-trophy-link-status role="status" aria-live="polite" style="min-height:14px;color:rgba(255,255,255,.62);font-size:10px;">Opcional; somente links HTTPS.</small>
-                    </form>`
-                : '';
-            const cardWidth = canLink ? 'min(100%, 260px)' : '112px';
-            const cardHeight = canLink ? 'min-height:190px' : 'min-height:110px';
-            return `<article class="profile-trophy-card tooltip-theme" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="width:${cardWidth};${cardHeight};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><div style="display:flex;align-items:center;justify-content:center;min-height:56px;">${imageContent}</div><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(name)}</strong>${linkForm}</article>`;
+            const canEditLink = canLink && Number.isInteger(trophyId) && trophyId > 0;
+            const accessibleLabel = escapeHtmlAttributeValue(
+                `${name}: ${description}${canEditLink ? '. Clique para adicionar ou editar o link' : ''}`
+            );
+            return `<article class="profile-trophy-card tooltip-theme" data-trophy-id="${Number.isInteger(trophyId) && trophyId > 0 ? trophyId : ''}" data-trophy-link-enabled="${canEditLink ? '1' : '0'}" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;cursor:${canEditLink ? 'pointer' : 'default'};"><div style="display:flex;align-items:center;justify-content:center;min-height:56px;">${imageContent}</div><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(name)}</strong></article>`;
         }).join('');
-        bindProfileTrophyLinkControls(cards);
+        bindProfileTrophyControls(cards);
+        bindProfileTrophyLinkDialog();
+        bindProfileTrophyOrderButton();
+        updateProfileTrophyOrderUi();
     }
 }
 
-function bindProfileTrophyLinkControls(cards) {
-    if (cards.dataset.trophyLinkHandlerBound === '1') return;
-    cards.dataset.trophyLinkHandlerBound = '1';
-    cards.addEventListener('submit', async (event) => {
-        const form = event.target.closest('[data-trophy-link-form]');
-        if (!form) return;
-        event.preventDefault();
+function bindProfileTrophyControls(cards) {
+    if (cards.dataset.trophyControlsBound === '1') return;
+    cards.dataset.trophyControlsBound = '1';
 
-        const trophyId = Number(form.dataset.trophyLinkForm);
-        const input = form.querySelector('[data-trophy-link-input]');
-        const button = form.querySelector('[data-trophy-link-save]');
-        const status = form.querySelector('[data-trophy-link-status]');
+    const getCard = (event) => {
+        const target = event.target instanceof Element ? event.target.closest('[data-trophy-id]') : null;
+        return target && cards.contains(target) ? target : null;
+    };
+
+    cards.addEventListener('click', (event) => {
+        if (isTrophyOrderMode || !(event.target instanceof Element) || event.target.closest('a')) return;
+        const card = getCard(event);
+        if (card?.dataset.trophyLinkEnabled === '1') {
+            openProfileTrophyLinkDialog(Number(card.dataset.trophyId));
+        }
+    });
+
+    cards.addEventListener('keydown', (event) => {
+        if (isTrophyOrderMode || !['Enter', ' '].includes(event.key)) return;
+        const card = getCard(event);
+        if (!card || event.target !== card || card.dataset.trophyLinkEnabled !== '1') return;
+        event.preventDefault();
+        openProfileTrophyLinkDialog(Number(card.dataset.trophyId));
+    });
+
+    cards.addEventListener('dragstart', (event) => {
+        const card = getCard(event);
+        if (!isTrophyOrderMode || !card) {
+            event.preventDefault();
+            return;
+        }
+        draggedTrophyCard = card;
+        card.classList.add('is-dragging');
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', card.dataset.trophyId || '');
+        }
+    });
+
+    cards.addEventListener('dragover', (event) => {
+        const targetCard = getCard(event);
+        if (!isTrophyOrderMode || !draggedTrophyCard || !targetCard || draggedTrophyCard === targetCard) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+        targetCard.classList.add('is-drop-target');
+        const rect = targetCard.getBoundingClientRect();
+        const after = event.clientY > rect.top + rect.height / 2
+            || (Math.abs(event.clientY - (rect.top + rect.height / 2)) < rect.height / 4
+                && event.clientX > rect.left + rect.width / 2);
+        cards.insertBefore(draggedTrophyCard, after ? targetCard.nextElementSibling : targetCard);
+    });
+
+    cards.addEventListener('dragleave', (event) => {
+        getCard(event)?.classList.remove('is-drop-target');
+    });
+
+    cards.addEventListener('drop', (event) => {
+        if (!isTrophyOrderMode || !draggedTrophyCard) return;
+        event.preventDefault();
+        cards.querySelectorAll('.is-drop-target').forEach((card) => card.classList.remove('is-drop-target'));
+    });
+
+    cards.addEventListener('dragend', () => {
+        cards.querySelectorAll('.is-dragging, .is-drop-target').forEach((card) => {
+            card.classList.remove('is-dragging', 'is-drop-target');
+        });
+        draggedTrophyCard = null;
+    });
+}
+
+function openProfileTrophyLinkDialog(trophyId) {
+    const trophy = currentUser?.trophies?.find((item) => Number(item.id) === Number(trophyId));
+    const dialog = document.getElementById('profileTrophyLinkDialog');
+    const title = document.getElementById('profileTrophyLinkTitle');
+    const input = document.getElementById('profileTrophyLinkInput');
+    const status = document.getElementById('profileTrophyLinkStatus');
+    if (!trophy || !(trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1) || !dialog || !input) return;
+
+    dialog.dataset.trophyId = String(trophyId);
+    if (title) title.textContent = `Link do troféu: ${trophy.name}`;
+    input.value = normalizeTrophyHttpsLink(trophy.linkUrl);
+    if (status) status.textContent = 'Opcional; somente links HTTPS.';
+    dialog.showModal();
+    input.focus();
+}
+
+function bindProfileTrophyLinkDialog() {
+    const dialog = document.getElementById('profileTrophyLinkDialog');
+    const form = document.getElementById('profileTrophyLinkForm');
+    const input = document.getElementById('profileTrophyLinkInput');
+    const status = document.getElementById('profileTrophyLinkStatus');
+    const saveButton = document.getElementById('saveProfileTrophyLinkBtn');
+    const cancelButton = document.getElementById('cancelProfileTrophyLinkBtn');
+    if (!dialog || !form || form.dataset.bound === '1') return;
+    form.dataset.bound = '1';
+
+    cancelButton?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const trophyId = Number(dialog.dataset.trophyId);
         const url = String(input?.value || '').trim();
         if (!Number.isInteger(trophyId) || trophyId <= 0) return;
         if (url && !normalizeTrophyHttpsLink(url)) {
@@ -99,7 +189,7 @@ function bindProfileTrophyLinkControls(cards) {
             return;
         }
 
-        if (button) button.disabled = true;
+        if (saveButton) saveButton.disabled = true;
         if (status) status.textContent = 'Salvando link...';
         try {
             const response = await fetch(`${API_URL}/trophies/me/${trophyId}/link`, {
@@ -114,16 +204,80 @@ function bindProfileTrophyLinkControls(cards) {
 
             const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
             if (trophy) trophy.linkUrl = result.linkUrl || '';
+            dialog.close();
             renderProfileTrophyViews(currentUser?.trophies || []);
-            const updatedStatus = cards.querySelector(`[data-trophy-link-form="${trophyId}"] [data-trophy-link-status]`);
-            if (updatedStatus) updatedStatus.textContent = result.message || 'Link do troféu salvo.';
             showNotification(result.message || 'Link do troféu salvo.', 'success');
         } catch (error) {
             console.error('[TROPHIES] Erro ao salvar link do troféu:', error);
             if (status) status.textContent = error.message;
             showNotification(error.message, 'error');
         } finally {
-            if (button?.isConnected) button.disabled = false;
+            if (saveButton?.isConnected) saveButton.disabled = false;
+        }
+    });
+}
+
+function updateProfileTrophyOrderUi() {
+    const cards = document.getElementById('profileTrophyCards');
+    const button = document.getElementById('toggleTrophyOrderBtn');
+    const hint = document.getElementById('trophyOrderHint');
+    const trophyCards = cards ? Array.from(cards.querySelectorAll('[data-trophy-id]')) : [];
+    if (trophyCards.length < 2) isTrophyOrderMode = false;
+
+    if (button) {
+        button.hidden = trophyCards.length < 2;
+        button.textContent = isTrophyOrderMode ? 'Salvar ordem' : 'Organizar';
+        button.classList.toggle('is-active', isTrophyOrderMode);
+    }
+    if (hint) hint.hidden = !isTrophyOrderMode;
+    if (cards) {
+        cards.classList.toggle('trophy-order-active', isTrophyOrderMode);
+        trophyCards.forEach((card) => {
+            card.draggable = isTrophyOrderMode;
+            card.classList.toggle('is-ordering', isTrophyOrderMode);
+        });
+    }
+}
+
+function bindProfileTrophyOrderButton() {
+    const button = document.getElementById('toggleTrophyOrderBtn');
+    const cards = document.getElementById('profileTrophyCards');
+    if (!button || !cards || button.dataset.bound === '1') return;
+    button.dataset.bound = '1';
+
+    button.addEventListener('click', async () => {
+        if (!isTrophyOrderMode) {
+            isTrophyOrderMode = true;
+            updateProfileTrophyOrderUi();
+            showNotification('Modo de organização ativado. Arraste os troféus e salve a ordem.', 'success');
+            return;
+        }
+
+        const trophyIds = Array.from(cards.querySelectorAll('[data-trophy-id]'))
+            .map((card) => Number(card.dataset.trophyId));
+        button.disabled = true;
+        try {
+            const response = await fetch(`${API_URL}/trophies/me/order`, {
+                method: 'PUT',
+                headers: AuthAPI.getHeaders(true),
+                body: JSON.stringify({ trophyIds })
+            });
+            const result = await response.json();
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.message || 'Não foi possível salvar a ordem dos troféus.');
+            }
+
+            const trophiesById = new Map((currentUser?.trophies || []).map((trophy) => [Number(trophy.id), trophy]));
+            currentUser.trophies = trophyIds.map((id) => trophiesById.get(id)).filter(Boolean);
+            isTrophyOrderMode = false;
+            renderProfileTrophyViews(currentUser.trophies);
+            showNotification('Ordem dos troféus salva com sucesso.', 'success');
+        } catch (error) {
+            console.error('[TROPHIES] Erro ao salvar ordem dos troféus:', error);
+            showNotification(error.message || 'Não foi possível salvar a ordem dos troféus.', 'error');
+        } finally {
+            button.disabled = false;
+            updateProfileTrophyOrderUi();
         }
     });
 }
