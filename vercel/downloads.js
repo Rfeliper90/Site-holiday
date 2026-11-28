@@ -2701,6 +2701,13 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
               avatarOffsetX: Number(download.avatarOffsetX) || 50,
               avatarOffsetY: Number(download.avatarOffsetY) || 50
           });
+        const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
+            .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
+            .map((trophy) => {
+                const title = escapeHtml(String(trophy.name || 'Troféu'));
+                const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
+                return `<span title="${title}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid rgba(245,158,11,.5);border-radius:999px;background:rgba(245,158,11,.12);color:#FDE68A;font-size:10px;font-weight:700;"><img src="${imageUrl}" alt="" width="17" height="17" loading="lazy" style="object-fit:contain;">${title}</span>`;
+            }).join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
             const baseLabel = links.length > 1 ? `LINK ${idx + 1}` : 'DOWNLOAD';
@@ -2781,6 +2788,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                            </div>
                            <div>
                                <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
+                               ${authorTrophiesHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${authorTrophiesHtml}</div>` : ''}
                                <div style="margin-top: 4px; display: flex; flex-direction: column; gap: 6px;">
                                    <div>${achievementsHTML}</div>
                                </div>
@@ -5190,6 +5198,14 @@ async function showUserMiniProfile(userId) {
         const safeFullName = escapeHtml(`${String(profile.firstName || '').trim()} ${String(profile.lastName || '').trim()}`.trim() || 'Usuário');
         const safeCustomTitle = profile.customTitle ? escapeHtml(String(profile.customTitle).trim()) : null;
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
+        const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
+            .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
+            .map((trophy) => {
+                const title = escapeHtml(String(trophy.name || 'Troféu'));
+                const description = escapeHtml(String(trophy.description || trophy.name || ''));
+                const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
+                return `<span title="${description}" style="display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid rgba(245,158,11,.55);border-radius:999px;background:rgba(245,158,11,.14);color:#FDE68A;font-size:11px;font-weight:700;"><img src="${imageUrl}" alt="" width="22" height="22" loading="lazy" style="object-fit:contain;">${title}</span>`;
+            }).join('');
 
         if (hasOrderedDisplayRanks) {
             profile.displayRanks.forEach(addMiniRank);
@@ -5266,6 +5282,7 @@ async function showUserMiniProfile(userId) {
                 ${safeBio ? `<p style="margin: 10px 0; font-size: 13px; color: #aaa; font-style: italic; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);">"${safeBio}"</p>` : ''}
                 
                 ${ranksHTML}
+                ${trophiesHTML ? `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:0 0 14px;" aria-label="Troféus conquistados">${trophiesHTML}</div>` : ''}
                 
                 ${profile.stats ? `
                     <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(236, 72, 153, 0.2);">
