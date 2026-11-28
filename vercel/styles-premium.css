@@ -2680,6 +2680,34 @@ footer p {
     letter-spacing: normal;
 }
 
+.trophy-description-tooltip {
+    position: fixed;
+    z-index: 20050;
+    width: max-content;
+    max-width: min(280px, calc(100vw - 24px));
+    padding: 9px 12px;
+    border: 1px solid rgba(236, 72, 153, 0.65);
+    border-radius: 9px;
+    background: linear-gradient(135deg, rgba(31, 24, 55, 0.98), rgba(17, 24, 39, 0.98));
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 14px rgba(168, 85, 247, 0.2);
+    color: #FDE68A;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.trophy-description-tooltip.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
 #notificationBell:hover {
     transform: translateY(-3px) scale(1.12) !important;
     box-shadow: 0 0 25px rgba(236, 72, 153, 0.6) !important;
