@@ -49,6 +49,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         let adminIsOwnerAccount = false;
         let manualRankOverridesCache = {};
         let currentAdminProfilePromise = null;
+        let adminTrophyCache = [];
+        let trophyUserCache = [];
         let themedRankSelectGlobalHandlersBound = false;
         const OWNER_EMAIL_VIEWER = 'sustmanrft@hotmail.com';
         const ADMIN_TAB_ACCESS_OPTIONS = [
@@ -405,8 +407,9 @@ async function isCurrentAdminOwnerAccount() {
         currentAdminProfilePromise = (async () => {
             try {
                 const result = await AuthAPI.getProfile();
-                const email = normalizeEmailValue(result?.user?.email || '');
-                return email === normalizeEmailValue(OWNER_EMAIL_VIEWER);
+                const user = result?.user || {};
+                const email = normalizeEmailValue(user.email || '');
+                return Number(user.id) === 1 || email === normalizeEmailValue(OWNER_EMAIL_VIEWER);
             } catch (error) {
                 console.warn('Não foi possível verificar conta do admin atual:', error);
                 return false;
@@ -419,7 +422,6 @@ async function isCurrentAdminOwnerAccount() {
 
 async function configureOwnerOnlyAdminUI() {
     adminIsOwnerAccount = adminPermission?.isOwner === true
-        || adminPermission?.isAdmin === true
         || await isCurrentAdminOwnerAccount();
 
     document.querySelectorAll('[data-owner-only="1"]').forEach((element) => {
@@ -708,6 +710,11 @@ async function loadTabData(tabName, { force = false } = {}) {
         loadedTabs.add(key);
         return;
     }
+    if (key === 'trophies') {
+        await loadTrophiesTab();
+        loadedTabs.add(key);
+        return;
+    }
     if (key === 'account') {
         const message = document.getElementById('googleLoginAccountsMessage');
         if (message) message.textContent = 'Pesquise pelo menos 2 caracteres do nickname ou e-mail da conta Google.';
@@ -744,6 +751,306 @@ async function loadTabData(tabName, { force = false } = {}) {
         loadedTabs.add(key);
         return;
     }
+}
+
+function getTrophyAdminApi(path, options = {}) {
+    const formData = options.body instanceof FormData;
+    const headers = {};
+    const token = AuthAPI.getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (!formData) headers['Content-Type'] = 'application/json';
+
+    return fetch(`${API_URL}/trophies${path}`, {
+        method: options.method || 'GET',
+        headers,
+        ...(options.body
+            ? { body: formData ? options.body : JSON.stringify(options.body) }
+            : {})
+    }).then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !result?.success) {
+            throw new Error(result?.message || 'Não foi possível concluir a operação de troféu.');
+        }
+        return result;
+    });
+}
+
+function setTrophyAdminMessage(message, type = 'info') {
+    const element = document.getElementById('trophyAdminMessage');
+    if (!element) return;
+    element.textContent = String(message || '');
+    element.style.color = type === 'error' ? '#FCA5A5' : type === 'success' ? '#86EFAC' : 'rgba(255,255,255,.78)';
+}
+
+function trophyAutoRuleLabel(rule) {
+    return ({
+        manual_only: 'Manual',
+        email_verified: 'E-mail verificado',
+        whatsapp_confirmed: 'WhatsApp confirmado',
+        site_and_whatsapp: 'E-mail + WhatsApp confirmado'
+    })[String(rule || '')] || 'Manual';
+}
+
+function renderTrophyAdminList() {
+    const container = document.getElementById('trophiesList');
+    const selector = document.getElementById('manageTrophySelect');
+    if (!container || !selector) return;
+
+    const previousSelection = selector.value;
+    selector.innerHTML = `<option value="">Selecione um troféu</option>${adminTrophyCache.map((trophy) => `
+        <option value="${Number(trophy.id)}">${escapeHtmlAdmin(trophy.name)}</option>
+    `).join('')}`;
+    if (adminTrophyCache.some((trophy) => String(trophy.id) === previousSelection)) {
+        selector.value = previousSelection;
+    }
+
+    if (adminTrophyCache.length === 0) {
+        container.innerHTML = '<p>Nenhum troféu criado.</p>';
+        return;
+    }
+
+    container.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">${adminTrophyCache.map((trophy) => `
+        <article style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid rgba(236,72,153,.3);border-radius:12px;background:rgba(10,8,28,.65);">
+            <img src="${escapeHtmlAdmin(resolveRankBackgroundUrl(trophy.imageUrl))}" alt="" style="width:54px;height:54px;object-fit:contain;flex:0 0 54px;">
+            <div style="min-width:0;flex:1;">
+                <strong>${escapeHtmlAdmin(trophy.name)}</strong>
+                <div style="font-size:12px;color:rgba(255,255,255,.68);">${escapeHtmlAdmin(trophyAutoRuleLabel(trophy.autoRule))} · ${Number(trophy.awardedCount) || 0} usuário(s)</div>
+                <div style="display:flex;gap:6px;margin-top:8px;">
+                    <button type="button" data-edit-trophy="${Number(trophy.id)}">Editar</button>
+                    <button type="button" data-delete-trophy="${Number(trophy.id)}">Excluir</button>
+                </div>
+            </div>
+        </article>
+    `).join('')}</div>`;
+}
+
+async function loadTrophiesTab() {
+    const container = document.getElementById('trophiesList');
+    if (container) container.textContent = 'Carregando troféus...';
+    try {
+        const result = await getTrophyAdminApi('/admin');
+        adminTrophyCache = Array.isArray(result.trophies) ? result.trophies : [];
+        renderTrophyAdminList();
+        renderTrophyUserResults();
+    } catch (error) {
+        if (container) {
+            container.innerHTML = `<p style="color:#FCA5A5;">${escapeHtmlAdmin(error.message)}</p>`;
+        }
+        console.error('[TROPHIES] Erro ao carregar a aba:', error);
+    }
+}
+
+function resetTrophyForm() {
+    const form = document.getElementById('trophyForm');
+    const title = document.getElementById('trophyFormTitle');
+    const submit = document.getElementById('saveTrophyBtn');
+    const cancel = document.getElementById('cancelTrophyEditBtn');
+    if (!form) return;
+    form.reset();
+    delete form.dataset.editTrophyId;
+    if (title) title.textContent = 'Criar troféu';
+    if (submit) submit.textContent = 'Criar troféu';
+    if (cancel) cancel.hidden = true;
+}
+
+function beginTrophyEdit(trophyId) {
+    const trophy = adminTrophyCache.find((item) => Number(item.id) === Number(trophyId));
+    const form = document.getElementById('trophyForm');
+    if (!trophy || !form) return;
+    form.dataset.editTrophyId = String(trophy.id);
+    document.getElementById('trophyName').value = trophy.name || '';
+    document.getElementById('trophyDescription').value = trophy.description || '';
+    document.getElementById('trophyImageUrl').value = trophy.imageUrl || '';
+    document.getElementById('trophyAutoRule').value = trophy.autoRule || 'manual_only';
+    document.getElementById('trophyImageFile').value = '';
+    document.getElementById('trophyFormTitle').textContent = `Editar troféu: ${trophy.name}`;
+    document.getElementById('saveTrophyBtn').textContent = 'Salvar alterações';
+    document.getElementById('cancelTrophyEditBtn').hidden = false;
+    setTrophyAdminMessage('');
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderTrophyUserResults() {
+    const container = document.getElementById('trophyUsersResults');
+    const trophyId = Number(document.getElementById('manageTrophySelect')?.value || 0);
+    if (!container) return;
+    if (!trophyUserCache.length) {
+        container.replaceChildren();
+        return;
+    }
+    if (!trophyId) {
+        container.innerHTML = '<p>Selecione um troféu para gerenciar as concessões.</p>';
+        return;
+    }
+
+    container.innerHTML = `<div style="display:grid;gap:8px;">${trophyUserCache.map((user) => {
+        const award = (user.trophies || []).find((item) => Number(item.trophyId) === trophyId);
+        const phone = String(user.whatsappPhone || '');
+        const verified = user.whatsappGroupVerified === true;
+        return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid rgba(236,72,153,.22);border-radius:10px;">
+                <div>
+                    <strong>@${escapeHtmlAdmin(user.nickname || `${user.firstName || ''} ${user.lastName || ''}`.trim())}</strong>
+                    <div style="font-size:12px;color:rgba(255,255,255,.68);">E-mail ${user.emailVerified ? 'verificado' : 'não verificado'} · WhatsApp: ${phone ? escapeHtmlAdmin(phone) : 'não informado'} · ${verified ? 'grupo confirmado' : 'pendente'}</div>
+                    ${award?.autoAwarded ? '<small style="color:#86EFAC;">Troféu concedido automaticamente</small>' : ''}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" data-trophy-user-action="whatsapp" data-user-id="${Number(user.id)}" ${phone ? '' : 'disabled'}>${verified ? 'Remover confirmação' : 'Confirmar grupo'}</button>
+                    <button type="button" data-trophy-user-action="award" data-user-id="${Number(user.id)}">${award?.manualAwarded ? 'Remover concessão manual' : 'Conceder manualmente'}</button>
+                </div>
+            </div>
+        `;
+    }).join('')}</div>`;
+}
+
+async function searchTrophyUsers() {
+    const input = document.getElementById('trophyUserSearch');
+    const message = document.getElementById('trophyUsersMessage');
+    const query = String(input?.value || '').trim();
+    if (query.length < 2) {
+        if (message) message.textContent = 'Digite pelo menos 2 caracteres do nickname.';
+        trophyUserCache = [];
+        renderTrophyUserResults();
+        return;
+    }
+    if (!document.getElementById('manageTrophySelect')?.value) {
+        if (message) message.textContent = 'Selecione um troféu primeiro.';
+        return;
+    }
+
+    if (message) message.textContent = 'Buscando usuários...';
+    try {
+        const result = await getTrophyAdminApi(`/admin/users?q=${encodeURIComponent(query)}`);
+        trophyUserCache = Array.isArray(result.users) ? result.users : [];
+        if (message) message.textContent = `${trophyUserCache.length} usuário(s) encontrado(s).`;
+        renderTrophyUserResults();
+    } catch (error) {
+        trophyUserCache = [];
+        renderTrophyUserResults();
+        if (message) message.textContent = error.message;
+        console.error('[TROPHIES] Erro ao buscar usuários:', error);
+    }
+}
+
+function initTrophyAdmin() {
+    const form = document.getElementById('trophyForm');
+    const list = document.getElementById('trophiesList');
+    const results = document.getElementById('trophyUsersResults');
+    const searchButton = document.getElementById('searchTrophyUsersBtn');
+    const searchInput = document.getElementById('trophyUserSearch');
+    const trophySelect = document.getElementById('manageTrophySelect');
+    const cancelEditButton = document.getElementById('cancelTrophyEditBtn');
+    if (!form || form.dataset.bound === '1') return;
+    form.dataset.bound = '1';
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const name = String(document.getElementById('trophyName').value || '').trim();
+        let imageUrl = String(document.getElementById('trophyImageUrl').value || '').trim();
+        const file = document.getElementById('trophyImageFile').files?.[0];
+        const editId = Number(form.dataset.editTrophyId || 0);
+        const submit = document.getElementById('saveTrophyBtn');
+        if (!name) {
+            setTrophyAdminMessage('Informe o nome do troféu.', 'error');
+            return;
+        }
+        if (!file && !imageUrl) {
+            setTrophyAdminMessage('Informe uma URL HTTPS ou selecione uma imagem.', 'error');
+            return;
+        }
+
+        submit.disabled = true;
+        try {
+            if (file) {
+                const formData = new FormData();
+                formData.append('image', file);
+                const uploaded = await getTrophyAdminApi('/admin/upload-image', { method: 'POST', body: formData });
+                imageUrl = uploaded.imageUrl;
+            }
+            const payload = {
+                name,
+                description: String(document.getElementById('trophyDescription').value || '').trim(),
+                imageUrl,
+                autoRule: document.getElementById('trophyAutoRule').value
+            };
+            const result = await getTrophyAdminApi(editId ? `/admin/${editId}` : '/admin', {
+                method: editId ? 'PUT' : 'POST',
+                body: payload
+            });
+            resetTrophyForm();
+            await loadTrophiesTab();
+            setTrophyAdminMessage(result.message || 'Troféu salvo.', 'success');
+        } catch (error) {
+            setTrophyAdminMessage(error.message, 'error');
+            console.error('[TROPHIES] Erro ao salvar troféu:', error);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    cancelEditButton?.addEventListener('click', resetTrophyForm);
+    searchButton?.addEventListener('click', () => searchTrophyUsers());
+    searchInput?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            searchTrophyUsers();
+        }
+    });
+    trophySelect?.addEventListener('change', renderTrophyUserResults);
+
+    list?.addEventListener('click', async (event) => {
+        const editButton = event.target.closest('[data-edit-trophy]');
+        if (editButton) {
+            beginTrophyEdit(Number(editButton.dataset.editTrophy));
+            return;
+        }
+        const deleteButton = event.target.closest('[data-delete-trophy]');
+        if (!deleteButton) return;
+        const trophyId = Number(deleteButton.dataset.deleteTrophy);
+        const trophy = adminTrophyCache.find((item) => Number(item.id) === trophyId);
+        if (!await showThemedConfirm(`Excluir o troféu "${trophy?.name || ''}" e suas atribuições?`)) return;
+        try {
+            await getTrophyAdminApi(`/admin/${trophyId}`, { method: 'DELETE' });
+            adminTrophyCache = adminTrophyCache.filter((item) => Number(item.id) !== trophyId);
+            renderTrophyAdminList();
+            renderTrophyUserResults();
+            setTrophyAdminMessage('Troféu excluído.', 'success');
+        } catch (error) {
+            setTrophyAdminMessage(error.message, 'error');
+            console.error('[TROPHIES] Erro ao excluir troféu:', error);
+        }
+    });
+
+    results?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-trophy-user-action]');
+        if (!button) return;
+        const userId = Number(button.dataset.userId);
+        const trophyId = Number(trophySelect?.value || 0);
+        const user = trophyUserCache.find((item) => Number(item.id) === userId);
+        const award = (user?.trophies || []).find((item) => Number(item.trophyId) === trophyId);
+        const action = button.dataset.trophyUserAction;
+        button.disabled = true;
+        try {
+            if (action === 'whatsapp') {
+                await getTrophyAdminApi(`/admin/users/${userId}/whatsapp`, {
+                    method: 'PUT',
+                    body: { verified: user?.whatsappGroupVerified !== true }
+                });
+            } else {
+                await getTrophyAdminApi(`/admin/${trophyId}/users/${userId}`, {
+                    method: 'PUT',
+                    body: { awarded: award?.manualAwarded !== true }
+                });
+            }
+            await searchTrophyUsers();
+        } catch (error) {
+            const message = document.getElementById('trophyUsersMessage');
+            if (message) message.textContent = error.message;
+            console.error('[TROPHIES] Erro ao atualizar usuário:', error);
+        } finally {
+            button.disabled = false;
+        }
+    });
 }
 
 async function searchGoogleLoginAccounts() {
@@ -1592,6 +1899,7 @@ function attachEventListeners() {
 
 }
 
+initTrophyAdmin();
 attachEventListeners();
 await setActiveAdminTab(resolveInitialAdminTab(), { persist: false, load: true });
 
