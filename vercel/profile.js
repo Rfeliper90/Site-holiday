@@ -34,24 +34,17 @@ function renderProfileTrophyViews(trophies = []) {
     const items = (Array.isArray(trophies) ? trophies : []).filter((trophy) => {
         return trophy && String(trophy.name || '').trim() && String(trophy.imageUrl || '').trim();
     });
-    const badges = document.getElementById('profileTrophyBadges');
     const collection = document.getElementById('profileTrophyCollection');
     const cards = document.getElementById('profileTrophyCards');
-
-    if (badges) {
-        badges.innerHTML = items.map((trophy) => {
-            const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
-            const title = escapeHtml(trophy.name);
-            return `<span title="${title}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid rgba(245,158,11,.5);border-radius:999px;background:rgba(245,158,11,.1);color:#FDE68A;font-size:11px;font-weight:700;"><img src="${escapeHtml(imageUrl)}" alt="" width="22" height="22" style="object-fit:contain;">${title}</span>`;
-        }).join('');
-        badges.hidden = items.length === 0;
-    }
 
     if (collection && cards) {
         collection.hidden = items.length === 0;
         cards.innerHTML = items.map((trophy) => {
             const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
-            return `<article title="${escapeHtml(trophy.description || trophy.name)}" style="width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(trophy.name)}" width="56" height="56" loading="lazy" style="object-fit:contain;"><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(trophy.name)}</strong></article>`;
+            const description = String(trophy.description || trophy.name);
+            const tooltip = escapeHtmlAttributeValue(description);
+            const accessibleLabel = escapeHtmlAttributeValue(`${trophy.name}: ${description}`);
+            return `<article class="profile-trophy-card tooltip-theme" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;"><img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;"><strong style="font-size:12px;color:#FDE68A;">${escapeHtml(trophy.name)}</strong></article>`;
         }).join('');
     }
 }
