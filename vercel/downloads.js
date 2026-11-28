@@ -464,6 +464,108 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+let activeTrophyTooltipTarget = null;
+let trophyDescriptionTooltip = null;
+
+function getTrophyDescriptionTooltip() {
+    if (trophyDescriptionTooltip) return trophyDescriptionTooltip;
+    trophyDescriptionTooltip = document.createElement('div');
+    trophyDescriptionTooltip.id = 'trophyDescriptionTooltip';
+    trophyDescriptionTooltip.className = 'trophy-description-tooltip';
+    trophyDescriptionTooltip.setAttribute('role', 'tooltip');
+    trophyDescriptionTooltip.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(trophyDescriptionTooltip);
+    return trophyDescriptionTooltip;
+}
+
+function positionTrophyDescriptionTooltip(target) {
+    const tooltip = getTrophyDescriptionTooltip();
+    const targetRect = target.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const gap = 9;
+    const padding = 12;
+
+    let left = targetRect.right + gap;
+    if (left + tooltipRect.width > window.innerWidth - padding) {
+        left = targetRect.left - tooltipRect.width - gap;
+    }
+    if (left < padding) {
+        left = Math.max(padding, Math.min(
+            targetRect.left + (targetRect.width - tooltipRect.width) / 2,
+            window.innerWidth - tooltipRect.width - padding
+        ));
+    }
+
+    const top = Math.max(
+        padding,
+        Math.min(
+            targetRect.top + (targetRect.height - tooltipRect.height) / 2,
+            window.innerHeight - tooltipRect.height - padding
+        )
+    );
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+}
+
+function showTrophyDescriptionTooltip(target) {
+    const text = String(target.dataset.trophyTooltip || '').trim();
+    if (!text) return;
+    activeTrophyTooltipTarget = target;
+    const tooltip = getTrophyDescriptionTooltip();
+    tooltip.textContent = text;
+    tooltip.setAttribute('aria-hidden', 'false');
+    tooltip.classList.add('is-visible');
+    positionTrophyDescriptionTooltip(target);
+}
+
+function hideTrophyDescriptionTooltip(target = null) {
+    if (target && activeTrophyTooltipTarget !== target) return;
+    if (!activeTrophyTooltipTarget) return;
+    activeTrophyTooltipTarget = null;
+    const tooltip = getTrophyDescriptionTooltip();
+    tooltip.setAttribute('aria-hidden', 'true');
+    tooltip.classList.remove('is-visible');
+}
+
+function bindTrophyDescriptionTooltips() {
+    const tooltip = getTrophyDescriptionTooltip();
+    if (tooltip.dataset.bound === '1') return;
+    tooltip.dataset.bound = '1';
+
+    document.addEventListener('pointerover', (event) => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[data-trophy-tooltip]')
+            : null;
+        if (target && target !== activeTrophyTooltipTarget) showTrophyDescriptionTooltip(target);
+    });
+    document.addEventListener('pointerout', (event) => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[data-trophy-tooltip]')
+            : null;
+        if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) {
+            hideTrophyDescriptionTooltip(target);
+        }
+    });
+    document.addEventListener('focusin', (event) => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[data-trophy-tooltip]')
+            : null;
+        if (target) showTrophyDescriptionTooltip(target);
+    });
+    document.addEventListener('focusout', (event) => {
+        const target = event.target instanceof Element
+            ? event.target.closest('[data-trophy-tooltip]')
+            : null;
+        if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) {
+            hideTrophyDescriptionTooltip(target);
+        }
+    });
+    window.addEventListener('resize', () => hideTrophyDescriptionTooltip());
+    window.addEventListener('scroll', () => hideTrophyDescriptionTooltip(), true);
+}
+
+bindTrophyDescriptionTooltips();
+
 const TAG_STYLE_OPTIONS = new Set([
     'none',
     'aurora',
@@ -2704,9 +2806,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
             .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
             .map((trophy) => {
-                const title = escapeHtml(String(trophy.name || 'Troféu'));
+                const title = String(trophy.name || 'Troféu');
+                const description = String(trophy.description || title);
                 const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
-                return `<span title="${title}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid rgba(245,158,11,.5);border-radius:999px;background:rgba(245,158,11,.12);color:#FDE68A;font-size:10px;font-weight:700;"><img src="${imageUrl}" alt="" width="17" height="17" loading="lazy" style="object-fit:contain;">${title}</span>`;
+                return `<span class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(`${title}: ${description}`)}" aria-describedby="trophyDescriptionTooltip" role="img" tabindex="0" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;"><img src="${imageUrl}" alt="" width="23" height="23" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></span>`;
             }).join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
@@ -2787,8 +2890,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                                ${userAvatarHtml}
                            </div>
                            <div>
-                               <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
-                               ${authorTrophiesHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${authorTrophiesHtml}</div>` : ''}
+                               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                                   <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
+                                   ${authorTrophiesHtml ? `<span style="display:inline-flex;align-items:center;gap:4px;" aria-label="Troféus conquistados">${authorTrophiesHtml}</span>` : ''}
+                               </div>
                                <div style="margin-top: 4px; display: flex; flex-direction: column; gap: 6px;">
                                    <div>${achievementsHTML}</div>
                                </div>
@@ -5201,10 +5306,10 @@ async function showUserMiniProfile(userId) {
         const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
             .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
             .map((trophy) => {
-                const title = escapeHtml(String(trophy.name || 'Troféu'));
-                const description = escapeHtml(String(trophy.description || trophy.name || ''));
+                const title = String(trophy.name || 'Troféu');
+                const description = String(trophy.description || title);
                 const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
-                return `<span title="${description}" style="display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid rgba(245,158,11,.55);border-radius:999px;background:rgba(245,158,11,.14);color:#FDE68A;font-size:11px;font-weight:700;"><img src="${imageUrl}" alt="" width="22" height="22" loading="lazy" style="object-fit:contain;">${title}</span>`;
+                return `<span class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(`${title}: ${description}`)}" aria-describedby="trophyDescriptionTooltip" role="img" tabindex="0" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;"><img src="${imageUrl}" alt="" width="25" height="25" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></span>`;
             }).join('');
 
         if (hasOrderedDisplayRanks) {
@@ -5273,7 +5378,7 @@ async function showUserMiniProfile(userId) {
                 <div style="position: relative; width: 100%; max-width: 160px; aspect-ratio: 1 / 1; margin: 0 auto 10px; border-radius: 50%; overflow: hidden; border: 3px solid #EC4899;">
                     ${miniProfileAvatarHtml}
                 </div>
-                <h3 style="margin: 10px 0; color: #EC4899; text-shadow: 0 0 8px rgba(0,0,0,0.8), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);">@${safeNickname}</h3>
+                <h3 style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#EC4899;text-shadow:0 0 8px rgba(0,0,0,0.8),0 0 4px rgba(0,0,0,0.9),2px 2px 4px rgba(0,0,0,0.8);"><span>@${safeNickname}</span>${trophiesHTML ? `<span style="display:inline-flex;align-items:center;gap:4px;" aria-label="Troféus conquistados">${trophiesHTML}</span>` : ''}</h3>
                 ${shouldShowFullName ? `<p style="margin: 5px 0; font-size: 14px; color: #ccc; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 3px rgba(0,0,0,0.8);">${safeFullName}</p>` : ''}
                 ${safeCustomTitle ? `<p class="custom-title-tooltip" style="margin: 5px 0; font-size: 14px; color: #F472B6; font-weight: 600; cursor: pointer; text-shadow: 0 0 8px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);" data-custom-title-subtitle="${safeCustomTitleSubtitle}">${safeCustomTitle}</p>` : ''}
                 
@@ -5282,7 +5387,6 @@ async function showUserMiniProfile(userId) {
                 ${safeBio ? `<p style="margin: 10px 0; font-size: 13px; color: #aaa; font-style: italic; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);">"${safeBio}"</p>` : ''}
                 
                 ${ranksHTML}
-                ${trophiesHTML ? `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:0 0 14px;" aria-label="Troféus conquistados">${trophiesHTML}</div>` : ''}
                 
                 ${profile.stats ? `
                     <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(236, 72, 153, 0.2);">
