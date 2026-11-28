@@ -464,6 +464,34 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function normalizeTrophyHttpsLink(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
+        return parsed.href;
+    } catch (error) {
+        return '';
+    }
+}
+
+function renderDownloadTrophyIcon(trophy, size, imageSize) {
+    const title = String(trophy.name || 'Troféu');
+    const description = String(trophy.description || title);
+    const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
+    const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
+    const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
+    const ariaLabel = linkUrl
+        ? `${title}: ${description}. Abrir link do troféu`
+        : `${title}: ${description}`;
+    const tagName = linkUrl ? 'a' : 'span';
+    const linkAttributes = linkUrl
+        ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer"`
+        : 'role="img" tabindex="0"';
+    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 ${size}px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="${imageSize}" height="${imageSize}" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></${tagName}>`;
+}
+
 let activeTrophyTooltipTarget = null;
 let trophyDescriptionTooltip = null;
 
@@ -2805,12 +2833,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
           });
         const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
             .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
-            .map((trophy) => {
-                const title = String(trophy.name || 'Troféu');
-                const description = String(trophy.description || title);
-                const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
-                return `<span class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(`${title}: ${description}`)}" aria-describedby="trophyDescriptionTooltip" role="img" tabindex="0" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 28px;"><img src="${imageUrl}" alt="" width="23" height="23" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></span>`;
-            }).join('');
+            .map((trophy) => renderDownloadTrophyIcon(trophy, 28, 23))
+            .join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
             const baseLabel = links.length > 1 ? `LINK ${idx + 1}` : 'DOWNLOAD';
@@ -5305,12 +5329,8 @@ async function showUserMiniProfile(userId) {
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
         const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
             .filter((trophy) => trophy && String(trophy.imageUrl || '').trim())
-            .map((trophy) => {
-                const title = String(trophy.name || 'Troféu');
-                const description = String(trophy.description || title);
-                const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
-                return `<span class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(`${title}: ${description}`)}" aria-describedby="trophyDescriptionTooltip" role="img" tabindex="0" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;"><img src="${imageUrl}" alt="" width="25" height="25" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></span>`;
-            }).join('');
+            .map((trophy) => renderDownloadTrophyIcon(trophy, 30, 25))
+            .join('');
 
         if (hasOrderedDisplayRanks) {
             profile.displayRanks.forEach(addMiniRank);
