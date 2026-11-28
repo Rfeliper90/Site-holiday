@@ -345,7 +345,6 @@ function buildMemberRow(member) {
         <button type="button" class="members-row" data-user-id="${Number.isFinite(userId) ? userId : ''}">
             <span class="members-row-identity">
                 <span class="members-row-name">${escapeHtml(display)}</span>
-                ${buildMemberTrophyBadges(member.trophies, 'member-trophy-list members-row-trophies')}
             </span>
             <span class="members-row-meta">${joined ? `Membro desde: ${escapeHtml(joined)}` : ''}</span>
         </button>
