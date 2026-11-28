@@ -10,6 +10,56 @@
     <link rel="stylesheet" href="styles-premium.css?v=20261128-trophy-tooltip-1">
     <link rel="stylesheet" href="profile.css?v=20261122-giphy-cover-1">
     <link rel="stylesheet" href="profile-animation-preferences.css?v=20261122-account-motion-1">
+    <style>
+        #profileTrophyLinkDialog {
+            width: min(420px, calc(100% - 32px));
+            max-width: 420px;
+            padding: 22px;
+            border: 1px solid rgba(236, 72, 153, .6);
+            border-radius: 14px;
+            background: linear-gradient(145deg, #1a1034, #10152b);
+            color: #F8FAFC;
+            box-shadow: 0 20px 70px rgba(0, 0, 0, .6), 0 0 28px rgba(236, 72, 153, .2);
+        }
+
+        #profileTrophyLinkDialog::backdrop {
+            background: rgba(5, 5, 18, .76);
+            backdrop-filter: blur(5px);
+        }
+
+        #profileTrophyLinkDialog input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            border: 1px solid rgba(167, 139, 250, .55);
+            border-radius: 8px;
+            background: rgba(8, 8, 28, .9);
+            color: #F8FAFC;
+        }
+
+        #profileTrophyLinkDialog .trophy-link-dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        #profileTrophyCards.trophy-order-active .profile-trophy-card {
+            cursor: grab !important;
+            border-style: dashed !important;
+            touch-action: none;
+        }
+
+        #profileTrophyCards .profile-trophy-card.is-dragging {
+            opacity: .4;
+            cursor: grabbing !important;
+        }
+
+        #profileTrophyCards .profile-trophy-card.is-drop-target {
+            outline: 2px solid #EC4899;
+            outline-offset: 3px;
+        }
+    </style>
 </head>
 <body>
     <div class="animated-background">
@@ -165,7 +215,11 @@
             <div class="profile-section">
                 <h2>Minhas conquistas</h2>
                 <section id="profileTrophyCollection" hidden style="margin:0 0 18px;padding:14px;border:1px solid rgba(245,158,11,.35);border-radius:12px;background:rgba(245,158,11,.06);">
-                    <h3 style="margin:0 0 12px;color:#FBBF24;">Troféus</h3>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                        <h3 style="margin:0;color:#FBBF24;">Troféus</h3>
+                        <button id="toggleTrophyOrderBtn" type="button" class="btn-secondary" hidden style="padding:7px 12px;font-size:12px;">Organizar</button>
+                    </div>
+                    <p id="trophyOrderHint" hidden style="margin:0 0 12px;color:#FBCFE8;font-size:12px;">Arraste os troféus para organizar e clique em Salvar ordem.</p>
                     <div id="profileTrophyCards" style="display:flex;flex-wrap:wrap;gap:12px;"></div>
                 </section>
                 <div class="ranks-history" id="ranksHistory">
@@ -826,6 +880,20 @@
         </div>
     </div>
 
+    <dialog id="profileTrophyLinkDialog" aria-labelledby="profileTrophyLinkTitle" aria-describedby="profileTrophyLinkHelp">
+        <form id="profileTrophyLinkForm" novalidate>
+            <h3 id="profileTrophyLinkTitle" style="margin:0 0 10px;color:#F9A8D4;">Link do troféu</h3>
+            <p id="profileTrophyLinkHelp" style="margin:0 0 16px;color:rgba(226,232,240,.78);font-size:13px;line-height:1.5;">Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.</p>
+            <label for="profileTrophyLinkInput" style="display:block;margin-bottom:7px;color:#FBCFE8;font-size:12px;font-weight:600;">Seu link HTTPS</label>
+            <input id="profileTrophyLinkInput" type="url" maxlength="2048" placeholder="https://..." autocomplete="url">
+            <small id="profileTrophyLinkStatus" role="status" aria-live="polite" style="display:block;min-height:16px;margin-top:8px;color:rgba(255,255,255,.65);font-size:11px;">Opcional; somente links HTTPS.</small>
+            <div class="trophy-link-dialog-actions">
+                <button id="cancelProfileTrophyLinkBtn" type="button" class="btn-secondary">Cancelar</button>
+                <button id="saveProfileTrophyLinkBtn" type="submit" class="btn-primary">Salvar link</button>
+            </div>
+        </form>
+    </dialog>
+
     <!-- Toast Notification -->
     <div id="notificationToast"></div>
     <footer>
@@ -841,7 +909,7 @@
     <script src="profile-animation-preferences.js?v=20261122-account-motion-2"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-    <script src="profile.js?v=20261128-trophy-placement-1"></script>
+    <script src="profile.js?v=20261128-trophy-click-order-1"></script>
 </body>
 </html>
 
