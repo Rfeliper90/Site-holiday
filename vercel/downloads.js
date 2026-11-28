@@ -476,7 +476,7 @@ function normalizeTrophyHttpsLink(value) {
     }
 }
 
-function renderDownloadTrophyIcon(trophy, size, imageSize) {
+function renderDownloadTrophyIcon(trophy) {
     const title = String(trophy.name || 'Troféu');
     const description = String(trophy.description || title);
     const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
@@ -489,7 +489,7 @@ function renderDownloadTrophyIcon(trophy, size, imageSize) {
     const linkAttributes = linkUrl
         ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer"`
         : 'role="img" tabindex="0"';
-    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 ${size}px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="${imageSize}" height="${imageSize}" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></${tagName}>`;
+    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" title="${escapeHtml(title)}" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;max-width:160px;height:34px;flex:0 1 auto;padding:4px 8px;box-sizing:border-box;border:1px solid rgba(245,158,11,.5);border-radius:8px;background:rgba(8,11,28,.72);color:#FDE68A;${linkUrl ? 'text-decoration:none;' : ''}"><span style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;flex:0 0 24px;"><img src="${imageUrl}" alt="" width="22" height="22" loading="lazy" style="display:block;width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.2;font-weight:700;">${escapeHtml(title)}</span></${tagName}>`;
 }
 
 function shouldShowDownloadTrophy(trophy) {
@@ -2839,7 +2839,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
           });
         const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
             .filter(shouldShowDownloadTrophy)
-            .map((trophy) => renderDownloadTrophyIcon(trophy, 28, 23))
+            .map((trophy) => renderDownloadTrophyIcon(trophy))
             .join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
@@ -5335,7 +5335,7 @@ async function showUserMiniProfile(userId) {
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
         const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
             .filter(shouldShowDownloadTrophy)
-            .map((trophy) => renderDownloadTrophyIcon(trophy, 30, 25))
+            .map((trophy) => renderDownloadTrophyIcon(trophy))
             .join('');
 
         if (hasOrderedDisplayRanks) {
