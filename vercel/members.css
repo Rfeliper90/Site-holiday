@@ -99,10 +99,32 @@
     outline-offset: 2px;
 }
 
+.members-row-identity {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
 .members-row-name {
     font-size: 15px;
     font-weight: 800;
     letter-spacing: 0.2px;
+}
+
+.member-trophy-list {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.member-trophy-icon {
+    display: block;
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 3px rgba(245, 158, 11, 0.38));
 }
 
 .members-row-meta {
@@ -225,6 +247,30 @@
     font-size: 12px;
     font-weight: 900;
     letter-spacing: 0.2px;
+}
+
+.members-profile-trophies {
+    margin: 10px 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(245, 158, 11, 0.2);
+    background: rgba(15, 18, 45, 0.32);
+}
+
+.members-profile-trophies .members-profile-block-title {
+    margin-bottom: 8px;
+    color: #FCD34D;
+}
+
+.members-profile-trophy-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.members-profile-trophy-list .member-trophy-icon {
+    width: 32px;
+    height: 32px;
 }
 
 .members-profile-block {
