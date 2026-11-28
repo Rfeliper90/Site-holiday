@@ -489,7 +489,7 @@ function renderDownloadTrophyIcon(trophy) {
     const linkAttributes = linkUrl
         ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer"`
         : 'role="img" tabindex="0"';
-    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="24" height="24" loading="lazy" style="display:block;width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></${tagName}>`;
+    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border:1px solid rgba(251,191,36,.58);border-radius:10px;background:radial-gradient(circle at 50% 28%,rgba(251,191,36,.22),transparent 70%),linear-gradient(145deg,rgba(74,54,18,.78),rgba(22,18,36,.96));box-shadow:0 0 12px rgba(245,158,11,.2),inset 0 1px 4px rgba(255,230,150,.12);${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="24" height="24" loading="lazy" style="display:block;width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8));"></${tagName}>`;
 }
 
 function shouldShowDownloadTrophy(trophy) {
