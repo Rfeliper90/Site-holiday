@@ -826,6 +826,79 @@ function renderTrophyAdminList() {
     `).join('')}</div>`;
 }
 
+function renderTrophyEntryEventTrophyOptions() {
+    const select = document.getElementById('trophyEntryEventAward');
+    if (!select) return;
+    const previousValue = select.value;
+    select.innerHTML = `<option value="">Selecione um troféu existente</option>${adminTrophyCache.map((trophy) => `
+        <option value="${Number(trophy.id)}">${escapeHtmlAdmin(trophy.name)}</option>
+    `).join('')}`;
+    if (adminTrophyCache.some((trophy) => String(trophy.id) === previousValue)) {
+        select.value = previousValue;
+    }
+}
+
+function formatTrophyEntryEventDate(value) {
+    const dateOnly = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return 'Data inválida';
+    const [year, month, day] = dateOnly.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('pt-BR');
+}
+
+function renderTrophyEntryEvents(events = []) {
+    const container = document.getElementById('trophyEntryEventsList');
+    if (!container) return;
+    if (!events.length) {
+        container.innerHTML = '<p style="margin:0;color:rgba(255,255,255,.62);font-size:13px;">Nenhum evento de entrada criado ainda.</p>';
+        return;
+    }
+
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    container.innerHTML = events.map((entryEvent) => {
+        const startDate = String(entryEvent.startDate || '').slice(0, 10);
+        const endDate = String(entryEvent.endDate || '').slice(0, 10);
+        const isCancelled = Number(entryEvent.isCancelled) === 1;
+        const status = isCancelled
+            ? { label: 'Cancelado', color: '#FCA5A5' }
+            : today < startDate
+                ? { label: 'Agendado', color: '#93C5FD' }
+                : today > endDate
+                    ? { label: 'Encerrado', color: '#C4B5FD' }
+                    : { label: 'Em andamento', color: '#86EFAC' };
+        const canCancel = !isCancelled && today <= endDate;
+        return `
+            <article style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid rgba(236,72,153,.28);border-radius:10px;background:rgba(10,8,28,.55);">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <img src="${escapeHtmlAdmin(resolveRankBackgroundUrl(entryEvent.trophyImageUrl || ''))}" alt="" style="width:42px;height:42px;object-fit:contain;flex:0 0 42px;">
+                    <div style="min-width:0;">
+                        <strong style="display:block;color:#FBCFE8;">${escapeHtmlAdmin(entryEvent.name || 'Evento de entrada')}</strong>
+                        <span style="font-size:12px;color:rgba(255,255,255,.72);">${escapeHtmlAdmin(entryEvent.trophyName || 'Troféu')} · ${formatTrophyEntryEventDate(startDate)} a ${formatTrophyEntryEventDate(endDate)}</span>
+                        <small style="display:block;margin-top:3px;color:rgba(255,255,255,.58);">${Number(entryEvent.eligibleUsers) || 0} conta(s) cadastrada(s) no período</small>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span style="color:${status.color};font-size:12px;font-weight:700;">${status.label}</span>
+                    ${canCancel ? `<button type="button" data-entry-event-cancel="${Number(entryEvent.id)}" style="padding:7px 10px;">Cancelar evento</button>` : ''}
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+async function loadTrophyEntryEvents() {
+    const container = document.getElementById('trophyEntryEventsList');
+    if (!container) return;
+    container.textContent = 'Carregando eventos...';
+    try {
+        const result = await getTrophyAdminApi('/admin/entry-events');
+        renderTrophyEntryEvents(Array.isArray(result.events) ? result.events : []);
+    } catch (error) {
+        container.innerHTML = `<p style="margin:0;color:#FCA5A5;">${escapeHtmlAdmin(error.message)}</p>`;
+        console.error('[TROPHIES] Erro ao carregar eventos de entrada:', error);
+    }
+}
+
 async function loadTrophiesTab() {
     const container = document.getElementById('trophiesList');
     if (container) container.textContent = 'Carregando troféus...';
@@ -834,13 +907,14 @@ async function loadTrophiesTab() {
         adminTrophyCache = Array.isArray(result.trophies) ? result.trophies : [];
         renderTrophyAdminList();
         renderTrophyUserResults();
+        renderTrophyEntryEventTrophyOptions();
     } catch (error) {
         if (container) {
             container.innerHTML = `<p style="color:#FCA5A5;">${escapeHtmlAdmin(error.message)}</p>`;
         }
         console.error('[TROPHIES] Erro ao carregar a aba:', error);
     }
-    await loadWhatsappTrophyVisibilitySettings();
+    await Promise.all([loadWhatsappTrophyVisibilitySettings(), loadTrophyEntryEvents()]);
 }
 
 async function loadWhatsappTrophyVisibilitySettings() {
@@ -1013,6 +1087,8 @@ async function searchTrophyUsers() {
 
 function initTrophyAdmin() {
     const form = document.getElementById('trophyForm');
+    const entryEventForm = document.getElementById('trophyEntryEventForm');
+    const entryEventsList = document.getElementById('trophyEntryEventsList');
     const list = document.getElementById('trophiesList');
     const results = document.getElementById('trophyUsersResults');
     const searchButton = document.getElementById('searchTrophyUsersBtn');
@@ -1027,6 +1103,71 @@ function initTrophyAdmin() {
     const visibilityResults = document.getElementById('whatsappTrophyVisibilityResults');
     if (!form || form.dataset.bound === '1') return;
     form.dataset.bound = '1';
+
+    entryEventForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const name = String(document.getElementById('trophyEntryEventName')?.value || '').trim();
+        const trophyId = Number(document.getElementById('trophyEntryEventAward')?.value || 0);
+        const startDate = String(document.getElementById('trophyEntryEventStart')?.value || '').trim();
+        const endDate = String(document.getElementById('trophyEntryEventEnd')?.value || '').trim();
+        const submitButton = document.getElementById('createTrophyEntryEventBtn');
+        const message = document.getElementById('trophyEntryEventMessage');
+        if (message) {
+            message.textContent = 'Criando evento e concedendo o troféu às contas elegíveis...';
+            message.style.color = 'rgba(255,255,255,.78)';
+        }
+        if (submitButton) submitButton.disabled = true;
+        try {
+            const result = await getTrophyAdminApi('/admin/entry-events', {
+                method: 'POST',
+                body: { name, trophyId, startDate, endDate }
+            });
+            entryEventForm.reset();
+            if (message) {
+                message.textContent = result.message || 'Evento criado.';
+                message.style.color = '#86EFAC';
+            }
+            await loadTrophyEntryEvents();
+        } catch (error) {
+            if (message) {
+                message.textContent = error.message;
+                message.style.color = '#FCA5A5';
+            }
+            console.error('[TROPHIES] Erro ao criar evento de entrada:', error);
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
+    });
+
+    entryEventsList?.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-entry-event-cancel]');
+        if (!button) return;
+        const eventId = Number(button.dataset.entryEventCancel || 0);
+        if (!eventId || !window.confirm('Cancelar este evento? Os troféus já concedidos serão mantidos.')) return;
+
+        button.disabled = true;
+        try {
+            const result = await getTrophyAdminApi(`/admin/entry-events/${eventId}`, {
+                method: 'PATCH',
+                body: { action: 'cancel' }
+            });
+            const message = document.getElementById('trophyEntryEventMessage');
+            if (message) {
+                message.textContent = result.message || 'Evento cancelado.';
+                message.style.color = '#86EFAC';
+            }
+            await loadTrophyEntryEvents();
+        } catch (error) {
+            const message = document.getElementById('trophyEntryEventMessage');
+            if (message) {
+                message.textContent = error.message;
+                message.style.color = '#FCA5A5';
+            }
+            console.error('[TROPHIES] Erro ao cancelar evento de entrada:', error);
+        } finally {
+            button.disabled = false;
+        }
+    });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
