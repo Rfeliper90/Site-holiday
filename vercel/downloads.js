@@ -476,7 +476,7 @@ function normalizeTrophyHttpsLink(value) {
     }
 }
 
-function renderDownloadTrophyIcon(trophy) {
+function renderDownloadTrophyIcon(trophy, { size = 34, imageSize = 24 } = {}) {
     const title = String(trophy.name || 'Troféu');
     const description = String(trophy.description || title);
     const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
@@ -489,7 +489,7 @@ function renderDownloadTrophyIcon(trophy) {
     const linkAttributes = linkUrl
         ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer"`
         : 'role="img" tabindex="0"';
-    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="24" height="24" loading="lazy" style="display:block;width:24px;height:24px;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.82)) drop-shadow(0 0 4px rgba(245,158,11,.5));"></${tagName}>`;
+    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 ${size}px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="${imageSize}" height="${imageSize}" loading="lazy" style="display:block;width:${imageSize}px;height:${imageSize}px;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.82)) drop-shadow(0 0 4px rgba(245,158,11,.5));"></${tagName}>`;
 }
 
 function shouldShowDownloadTrophy(trophy) {
@@ -5335,7 +5335,7 @@ async function showUserMiniProfile(userId) {
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
         const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
             .filter(shouldShowDownloadTrophy)
-            .map((trophy) => renderDownloadTrophyIcon(trophy))
+            .map((trophy) => renderDownloadTrophyIcon(trophy, { size: 44, imageSize: 36 }))
             .join('');
 
         if (hasOrderedDisplayRanks) {
@@ -5404,7 +5404,8 @@ async function showUserMiniProfile(userId) {
                 <div style="position: relative; width: 100%; max-width: 160px; aspect-ratio: 1 / 1; margin: 0 auto 10px; border-radius: 50%; overflow: hidden; border: 3px solid #EC4899;">
                     ${miniProfileAvatarHtml}
                 </div>
-                <h3 style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:10px 0;color:#EC4899;text-shadow:0 0 8px rgba(0,0,0,0.8),0 0 4px rgba(0,0,0,0.9),2px 2px 4px rgba(0,0,0,0.8);"><span>@${safeNickname}</span>${trophiesHTML ? `<span style="display:inline-flex;align-items:center;gap:4px;" aria-label="Troféus conquistados">${trophiesHTML}</span>` : ''}</h3>
+                <h3 style="margin:10px 0 4px;color:#EC4899;text-shadow:0 0 8px rgba(0,0,0,0.8),0 0 4px rgba(0,0,0,0.9),2px 2px 4px rgba(0,0,0,0.8);">@${safeNickname}</h3>
+                ${trophiesHTML ? `<div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:0 0 8px;" aria-label="Troféus conquistados">${trophiesHTML}</div>` : ''}
                 ${shouldShowFullName ? `<p style="margin: 5px 0; font-size: 14px; color: #ccc; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 3px rgba(0,0,0,0.8);">${safeFullName}</p>` : ''}
                 ${safeCustomTitle ? `<p class="custom-title-tooltip" style="margin: 5px 0; font-size: 14px; color: #F472B6; font-weight: 600; cursor: pointer; text-shadow: 0 0 8px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);" data-custom-title-subtitle="${safeCustomTitleSubtitle}">${safeCustomTitle}</p>` : ''}
                 
