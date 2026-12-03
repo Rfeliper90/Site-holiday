@@ -1347,6 +1347,10 @@ header h1:hover {
     filter: brightness(0) saturate(100%) invert(100%) drop-shadow(0 0 0.8px #FFFFFF) !important;
 }
 
+.navbar-buttons .icon-btn img.navbar-icon:not([src]) {
+    display: none !important;
+}
+
 .navbar-buttons .btn-discord .navbar-icon {
     width: 24px !important;
     height: 24px !important;
