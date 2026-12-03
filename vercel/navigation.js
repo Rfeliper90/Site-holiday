@@ -1,4 +1,4 @@
-﻿// Shared navigation script (menu only)
+// Shared navigation script (menu only)
 document.addEventListener('DOMContentLoaded', () => {
     const hamburger = document.getElementById('hamburger');
     const navLinks = document.querySelector('.nav-links');
@@ -197,7 +197,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // Aplicar tema de evento ativo (se houver)
     (async () => {
         try {
-            const resp = await fetch('/api/events/active');
+            const apiBase = String(window.HOLIDAY_API_URL || '').replace(/\/+$/, '');
+            if (!apiBase) throw new Error('HOLIDAY_API_URL não configurada');
+
+            const resp = await fetch(`${apiBase}/events/active`);
+            if (!resp.ok) throw new Error(`Falha ao buscar evento ativo: HTTP ${resp.status}`);
             const data = await resp.json();
             if (data?.success && data?.event) {
                 const ev = data.event;
