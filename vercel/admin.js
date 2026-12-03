@@ -816,7 +816,7 @@ function renderTrophyAdminList() {
             <div style="min-width:0;flex:1;">
                 <strong>${escapeHtmlAdmin(trophy.name)}</strong>
                 <div style="font-size:12px;color:rgba(255,255,255,.68);">${escapeHtmlAdmin(trophyAutoRuleLabel(trophy.autoRule))} · ${Number(trophy.awardedCount) || 0} usuário(s)</div>
-                <small style="display:block;margin-top:3px;color:${Number(trophy.allowUserLink) === 1 ? '#86EFAC' : 'rgba(255,255,255,.52)'};">${Number(trophy.allowUserLink) === 1 ? 'Link do titular habilitado' : 'Sem link do titular'}</small>
+                <small style="display:block;margin-top:3px;color:${Number(trophy.allowUserLink) === 1 ? '#86EFAC' : 'rgba(255,255,255,.52)'};">${Number(trophy.allowUserLink) === 1 ? `Link do titular · ${trophy.linkValidationType === 'page' ? `${escapeHtmlAdmin(trophy.linkValidationHost)}${escapeHtmlAdmin(trophy.linkValidationPath)}${trophy.linkValidationQueryParam ? `?${escapeHtmlAdmin(trophy.linkValidationQueryParam)} obrigatório` : ''}` : 'HTTPS'}` : 'Sem link do titular'}</small>
                 <div style="display:flex;gap:6px;margin-top:8px;">
                     <button type="button" data-edit-trophy="${Number(trophy.id)}">Editar</button>
                     <button type="button" data-delete-trophy="${Number(trophy.id)}">Excluir</button>
@@ -992,6 +992,17 @@ async function searchWhatsappTrophyVisibilityUsers() {
     }
 }
 
+function updateTrophyUserLinkSettingsUi() {
+    const allowUserLink = document.getElementById('trophyAllowUserLink');
+    const settings = document.getElementById('trophyUserLinkSettings');
+    const validationEnabled = document.getElementById('trophyLinkValidationEnabled');
+    const validationFields = document.getElementById('trophyPageValidationFields');
+    if (settings) settings.hidden = !allowUserLink?.checked;
+    if (validationFields) {
+        validationFields.hidden = !allowUserLink?.checked || !validationEnabled?.checked;
+    }
+}
+
 function resetTrophyForm() {
     const form = document.getElementById('trophyForm');
     const title = document.getElementById('trophyFormTitle');
@@ -1003,6 +1014,7 @@ function resetTrophyForm() {
     if (title) title.textContent = 'Criar troféu';
     if (submit) submit.textContent = 'Criar troféu';
     if (cancel) cancel.hidden = true;
+    updateTrophyUserLinkSettingsUi();
 }
 
 function beginTrophyEdit(trophyId) {
@@ -1015,7 +1027,18 @@ function beginTrophyEdit(trophyId) {
     document.getElementById('trophyImageUrl').value = trophy.imageUrl || '';
     document.getElementById('trophyAutoRule').value = trophy.autoRule || 'manual_only';
     document.getElementById('trophyAllowUserLink').checked = Number(trophy.allowUserLink) === 1;
+    document.getElementById('trophyLinkDialogTitle').value = trophy.linkDialogTitle || 'Link do troféu: {name}';
+    document.getElementById('trophyLinkDialogHelp').value = trophy.linkDialogHelp || '';
+    document.getElementById('trophyLinkInputLabel').value = trophy.linkInputLabel || 'Seu link HTTPS';
+    document.getElementById('trophyLinkValidationEnabled').checked = trophy.linkValidationType === 'page';
+    document.getElementById('trophyLinkValidationHint').value = trophy.linkValidationType === 'page'
+        ? trophy.linkValidationHint || 'Válido somente para a página configurada.'
+        : '';
+    document.getElementById('trophyLinkAllowedHost').value = trophy.linkValidationHost || '';
+    document.getElementById('trophyLinkAllowedPath').value = trophy.linkValidationPath || '';
+    document.getElementById('trophyLinkRequiredQueryParam').value = trophy.linkValidationQueryParam || '';
     document.getElementById('trophyImageFile').value = '';
+    updateTrophyUserLinkSettingsUi();
     document.getElementById('trophyFormTitle').textContent = `Editar troféu: ${trophy.name}`;
     document.getElementById('saveTrophyBtn').textContent = 'Salvar alterações';
     document.getElementById('cancelTrophyEditBtn').hidden = false;
@@ -1103,6 +1126,9 @@ function initTrophyAdmin() {
     const visibilityResults = document.getElementById('whatsappTrophyVisibilityResults');
     if (!form || form.dataset.bound === '1') return;
     form.dataset.bound = '1';
+    document.getElementById('trophyAllowUserLink')?.addEventListener('change', updateTrophyUserLinkSettingsUi);
+    document.getElementById('trophyLinkValidationEnabled')?.addEventListener('change', updateTrophyUserLinkSettingsUi);
+    updateTrophyUserLinkSettingsUi();
 
     entryEventForm?.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -1184,6 +1210,15 @@ function initTrophyAdmin() {
             setTrophyAdminMessage('Informe uma URL HTTPS ou selecione uma imagem.', 'error');
             return;
         }
+        const allowUserLink = document.getElementById('trophyAllowUserLink').checked;
+        const validateSpecificPage = allowUserLink
+            && document.getElementById('trophyLinkValidationEnabled').checked;
+        if (validateSpecificPage
+            && (!String(document.getElementById('trophyLinkAllowedHost').value || '').trim()
+                || !String(document.getElementById('trophyLinkAllowedPath').value || '').trim())) {
+            setTrophyAdminMessage('Informe o domínio e o caminho da página permitida.', 'error');
+            return;
+        }
 
         submit.disabled = true;
         try {
@@ -1198,7 +1233,23 @@ function initTrophyAdmin() {
                 description: String(document.getElementById('trophyDescription').value || '').trim(),
                 imageUrl,
                 autoRule: document.getElementById('trophyAutoRule').value,
-                allowUserLink: document.getElementById('trophyAllowUserLink').checked
+                allowUserLink,
+                linkDialogTitle: String(document.getElementById('trophyLinkDialogTitle').value || '').trim(),
+                linkDialogHelp: String(document.getElementById('trophyLinkDialogHelp').value || '').trim(),
+                linkInputLabel: String(document.getElementById('trophyLinkInputLabel').value || '').trim(),
+                linkValidationHint: validateSpecificPage
+                    ? String(document.getElementById('trophyLinkValidationHint').value || '').trim()
+                    : '',
+                linkValidationType: validateSpecificPage ? 'page' : 'https',
+                linkValidationHost: validateSpecificPage
+                    ? String(document.getElementById('trophyLinkAllowedHost').value || '').trim()
+                    : '',
+                linkValidationPath: validateSpecificPage
+                    ? String(document.getElementById('trophyLinkAllowedPath').value || '').trim()
+                    : '',
+                linkValidationQueryParam: validateSpecificPage
+                    ? String(document.getElementById('trophyLinkRequiredQueryParam').value || '').trim()
+                    : ''
             };
             const result = await getTrophyAdminApi(editId ? `/admin/${editId}` : '/admin', {
                 method: editId ? 'PUT' : 'POST',
