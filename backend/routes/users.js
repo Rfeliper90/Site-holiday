@@ -1,6 +1,7 @@
 import express from 'express';
 import User from '../models/User.js';
 import Rank from '../models/Rank.js';
+import Trophy from '../models/Trophy.js';
 import Download from '../models/Download.js';
 import multer from 'multer';
 import path from 'path';
@@ -2169,71 +2170,6 @@ router.put('/notification-settings', protect, checkBanStatus, async (req, res) =
     }
 });
 
-// GET - Preferência de animações de perfil e cards para o usuário atual
-router.get('/profile-animation-settings', protect, checkBanStatus, async (req, res) => {
-    try {
-        const row = await new Promise((resolve, reject) => {
-            db.get(
-                'SELECT profileAnimationMode FROM users WHERE id = ?',
-                [req.user.id],
-                (err, data) => {
-                    if (err) reject(err);
-                    else resolve(data || null);
-                }
-            );
-        });
-
-        if (!row) {
-            return res.status(404).json({ success: false, message: 'Usuário não encontrado' });
-        }
-
-        const allowedModes = ['normal', 'pause', 'off'];
-        const profileAnimationMode = allowedModes.includes(row.profileAnimationMode)
-            ? row.profileAnimationMode
-            : 'normal';
-
-        res.json({ success: true, settings: { profileAnimationMode } });
-    } catch (error) {
-        console.error('Erro ao buscar preferência de animações do perfil:', error);
-        res.status(500).json({ success: false, message: 'Erro no servidor' });
-    }
-});
-
-// PUT - Atualizar preferência de animações de perfil e cards do usuário atual
-router.put('/profile-animation-settings', protect, checkBanStatus, async (req, res) => {
-    try {
-        const profileAnimationMode = req.body?.profileAnimationMode;
-        const allowedModes = ['normal', 'pause', 'off'];
-
-        if (!allowedModes.includes(profileAnimationMode)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Modo de animação inválido'
-            });
-        }
-
-        await new Promise((resolve, reject) => {
-            db.run(
-                'UPDATE users SET profileAnimationMode = ? WHERE id = ?',
-                [profileAnimationMode, req.user.id],
-                (err) => {
-                    if (err) reject(err);
-                    else resolve();
-                }
-            );
-        });
-
-        res.json({
-            success: true,
-            message: 'Preferência de animações salva',
-            settings: { profileAnimationMode }
-        });
-    } catch (error) {
-        console.error('Erro ao atualizar preferência de animações do perfil:', error);
-        res.status(500).json({ success: false, message: 'Erro no servidor' });
-    }
-});
-
 // GET - Configuração de visibilidade de postagens +18
 router.get('/adult-post-settings', protect, checkBanStatus, async (req, res) => {
     try {
@@ -2320,6 +2256,75 @@ router.put('/adult-post-settings', protect, checkBanStatus, async (req, res) => 
         });
     } catch (error) {
         console.error('Erro ao salvar configuração +18:', error);
+        res.status(500).json({ success: false, message: 'Erro no servidor' });
+    }
+});
+
+const PROFILE_ANIMATION_MODES = new Set(['normal', 'pause', 'off']);
+
+// GET - Preferência de animações do perfil
+router.get('/profile-animation-settings', protect, checkBanStatus, async (req, res) => {
+    try {
+        const row = await new Promise((resolve, reject) => {
+            db.get(
+                `SELECT profileAnimationMode FROM users WHERE id = ?`,
+                [req.user.id],
+                (err, data) => {
+                    if (err) reject(err);
+                    else resolve(data || null);
+                }
+            );
+        });
+
+        if (!row) {
+            return res.status(404).json({ success: false, message: 'Usuário não encontrado' });
+        }
+
+        const profileAnimationMode = PROFILE_ANIMATION_MODES.has(row.profileAnimationMode)
+            ? row.profileAnimationMode
+            : 'normal';
+        res.json({ success: true, settings: { profileAnimationMode } });
+    } catch (error) {
+        console.error('Erro ao buscar preferência de animações do perfil:', error);
+        res.status(500).json({ success: false, message: 'Erro no servidor' });
+    }
+});
+
+// PUT - Atualizar preferência de animações do perfil
+router.put('/profile-animation-settings', protect, checkBanStatus, async (req, res) => {
+    try {
+        const profileAnimationMode = typeof req.body?.profileAnimationMode === 'string'
+            ? req.body.profileAnimationMode.trim().toLowerCase()
+            : '';
+        if (!PROFILE_ANIMATION_MODES.has(profileAnimationMode)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Modo de animação inválido. Use normal, pause ou off.'
+            });
+        }
+
+        const changes = await new Promise((resolve, reject) => {
+            db.run(
+                `UPDATE users SET profileAnimationMode = ? WHERE id = ?`,
+                [profileAnimationMode, req.user.id],
+                function (err) {
+                    if (err) reject(err);
+                    else resolve(this.changes || 0);
+                }
+            );
+        });
+
+        if (!changes) {
+            return res.status(404).json({ success: false, message: 'Usuário não encontrado' });
+        }
+
+        res.json({
+            success: true,
+            message: 'Preferência de animações salva',
+            settings: { profileAnimationMode }
+        });
+    } catch (error) {
+        console.error('Erro ao salvar preferência de animações do perfil:', error);
         res.status(500).json({ success: false, message: 'Erro no servidor' });
     }
 });
@@ -2621,6 +2626,13 @@ router.get('/members', protect, checkBanStatus, async (req, res) => {
                FROM users
                ORDER BY createdAt DESC`
         );
+        const trophyRows = await Trophy.getTrophiesForUsers(users.map((user) => user.id));
+        const trophiesByUserId = new Map();
+        trophyRows.forEach((trophy) => {
+            const userId = Number(trophy.userId);
+            if (!trophiesByUserId.has(userId)) trophiesByUserId.set(userId, []);
+            trophiesByUserId.get(userId).push(trophy);
+        });
 
         const members = await Promise.all(users.map(async (user) => {
             const [rankComplete, stats, favoritesReceivedRow, favoritesMadeRow] = await Promise.all([
@@ -2678,6 +2690,7 @@ router.get('/members', protect, checkBanStatus, async (req, res) => {
                     totalFavoritesReceived: Number(favoritesReceivedRow?.count || 0),
                     totalFavoritesMade: Number(favoritesMadeRow?.count || 0)
                 },
+                trophies: trophiesByUserId.get(Number(user.id)) || [],
                 achievements
             };
         }));
@@ -2698,12 +2711,14 @@ router.get('/:username', async (req, res) => {
         }
 
         const rank = await Rank.getUserRank(user.id);
+        const trophies = await Trophy.getUserTrophies(user.id, { visibleOnly: true });
 
         res.json({
             success: true,
             user: {
                 id: user.id,
                 username: user.username,
+                nickname: user.nickname,
                 avatar: user.avatar,
                 banner: user.banner,
                 bio: user.bio,
@@ -2717,9 +2732,11 @@ router.get('/:username', async (req, res) => {
                 profileTagGradientStart: user.profileTagGradientStart,
                 profileTagGradientEnd: user.profileTagGradientEnd,
                 profileTagUseGradient: normalizeProfileTagBool(user.profileTagUseGradient),
-                createdAt: user.createdAt
+                createdAt: user.createdAt,
+                trophies
             },
-            rank
+            rank,
+            trophies
         });
 
     } catch (error) {
