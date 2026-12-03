@@ -108,15 +108,6 @@ db.serialize(() => {
 
     db.run(`
         INSERT OR IGNORE INTO site_settings (settingKey, settingValue)
-        VALUES ('download_uploads_enabled', '0')
-    `, (err) => {
-        if (err) {
-            console.log('seed download_uploads_enabled:', err.message);
-        }
-    });
-
-    db.run(`
-        INSERT OR IGNORE INTO site_settings (settingKey, settingValue)
         VALUES ('achievement_bg_progression', '')
     `, (err) => {
         if (err) {
@@ -148,6 +139,14 @@ db.serialize(() => {
     `, (err) => {
         if (err) {
             console.log('seed achievement_bg_progression_cards:', err.message);
+        }
+    });
+    db.run(`
+        INSERT OR IGNORE INTO site_settings (settingKey, settingValue)
+        VALUES ('whatsapp_trophy_link_visibility', 'show')
+    `, (err) => {
+        if (err) {
+            console.error('seed whatsapp_trophy_link_visibility:', err.message);
         }
     });
     // Tabela de usu�rios
@@ -186,7 +185,6 @@ db.serialize(() => {
             manualRankColor TEXT DEFAULT NULL,
             isAdmin BOOLEAN DEFAULT 0,
             canPostDownloads BOOLEAN DEFAULT 1,
-            canUploadDownloads BOOLEAN DEFAULT 0,
             canOrderFixedRanks BOOLEAN DEFAULT 0,
             canAccessAdminPanel BOOLEAN DEFAULT 0,
             adminTabRanks BOOLEAN NOT NULL DEFAULT 0,
@@ -208,7 +206,6 @@ db.serialize(() => {
             canUseAnimatedProfileCustomGif BOOLEAN DEFAULT 0,
             showAdultPosts BOOLEAN DEFAULT 0,
             showFullNameInMiniProfile BOOLEAN DEFAULT 1,
-            profileAnimationMode TEXT NOT NULL DEFAULT 'normal',
             animatedProfileEnabled BOOLEAN DEFAULT 1,
             animatedMiniProfileEnabled BOOLEAN DEFAULT 1,
             animatedDownloadCardEnabled BOOLEAN DEFAULT 0,
@@ -216,6 +213,7 @@ db.serialize(() => {
             animatedProfileVisualMode TEXT DEFAULT 'theme',
             animatedProfileGifUrl TEXT DEFAULT NULL,
             animatedProfileGiphyId TEXT DEFAULT NULL,
+            profileAnimationMode TEXT NOT NULL DEFAULT 'normal',
             avatarScale REAL DEFAULT 1,
             avatarOffsetX REAL DEFAULT 50,
             avatarOffsetY REAL DEFAULT 50,
@@ -510,12 +508,6 @@ db.serialize(() => {
         } 
     });
 
-    db.run(`ALTER TABLE users ADD COLUMN canUploadDownloads BOOLEAN DEFAULT 0`, (err) => {
-        if (err && !err.message.includes('duplicate column')) {
-            console.log('canUploadDownloads column:', err.message);
-        }
-    });
-
     // Adicionar n�vel de conquista por postagens
     db.run(`ALTER TABLE users ADD COLUMN postageRankLevel INTEGER DEFAULT 0`, (err) => {
         if (err && !err.message.includes('duplicate column')) {
@@ -603,11 +595,6 @@ db.serialize(() => {
             console.log('showFullNameInMiniProfile column:', err.message);
         } 
     });
-    db.run(`ALTER TABLE users ADD COLUMN profileAnimationMode TEXT NOT NULL DEFAULT 'normal'`, (err) => {
-        if (err && !err.message.includes('duplicate column')) {
-            console.log('profileAnimationMode column:', err.message);
-        }
-    });
     db.run(`ALTER TABLE users ADD COLUMN lastBirthdayNotificationYear INTEGER DEFAULT NULL`, (err) => {
         if (err && !err.message.includes('duplicate column')) {
             console.log('lastBirthdayNotificationYear column:', err.message);
@@ -643,6 +630,12 @@ db.serialize(() => {
         if (err && !err.message.includes('duplicate column')) {
             console.log('animatedProfileVisualMode column:', err.message);
         } 
+    });
+
+    db.run(`ALTER TABLE users ADD COLUMN profileAnimationMode TEXT NOT NULL DEFAULT 'normal'`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('profileAnimationMode column:', err.message);
+        }
     });
 
     db.run(`ALTER TABLE users ADD COLUMN animatedProfileGifUrl TEXT DEFAULT NULL`, (err) => {
@@ -816,6 +809,21 @@ db.serialize(() => {
             console.log('customTitleSubtitle column:', err.message);
         }
     });
+    db.run(`ALTER TABLE users ADD COLUMN whatsappPhone TEXT DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('whatsappPhone column:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE users ADD COLUMN whatsappGroupVerified BOOLEAN NOT NULL DEFAULT 0`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('whatsappGroupVerified column:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE users ADD COLUMN whatsappTrophyLinkVisibility TEXT NOT NULL DEFAULT 'inherit'`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('whatsappTrophyLinkVisibility column:', err.message);
+        }
+    });
     // Tabela de junção: usuários com múltiplos conquistas customizáveis
     db.run(`
         CREATE TABLE IF NOT EXISTS user_custom_ranks (
@@ -831,6 +839,175 @@ db.serialize(() => {
     `, (err) => {
         if (err) {
             console.error('Tabela user_custom_ranks:', err.message);
+        }
+    });
+    db.run(`
+        CREATE TABLE IF NOT EXISTS trophies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            description TEXT NOT NULL DEFAULT '',
+            imageUrl TEXT NOT NULL,
+            autoRule TEXT NOT NULL DEFAULT 'manual_only',
+            allowUserLink BOOLEAN NOT NULL DEFAULT 0,
+            linkDialogTitle TEXT NOT NULL DEFAULT 'Link do troféu: {name}',
+            linkDialogHelp TEXT NOT NULL DEFAULT '',
+            linkInputLabel TEXT NOT NULL DEFAULT '',
+            linkValidationHint TEXT NOT NULL DEFAULT '',
+            linkValidationType TEXT NOT NULL DEFAULT 'https',
+            linkValidationHost TEXT NOT NULL DEFAULT '',
+            linkValidationPath TEXT NOT NULL DEFAULT '',
+            linkValidationQueryParam TEXT NOT NULL DEFAULT '',
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    `, (err) => {
+        if (err) {
+            console.error('Tabela trophies:', err.message);
+        }
+    });
+    db.run(`
+        CREATE TABLE IF NOT EXISTS trophy_entry_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            trophyId INTEGER NOT NULL,
+            startDate TEXT NOT NULL,
+            endDate TEXT NOT NULL,
+            isCancelled BOOLEAN NOT NULL DEFAULT 0,
+            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(trophyId) REFERENCES trophies(id) ON DELETE CASCADE
+        )
+    `, (err) => {
+        if (err) {
+            console.error('Tabela trophy_entry_events:', err.message);
+        }
+    });
+    db.run(`CREATE INDEX IF NOT EXISTS idx_trophy_entry_events_dates ON trophy_entry_events(isCancelled, startDate, endDate)`, (err) => {
+        if (err) {
+            console.error('Índice trophy_entry_events:', err.message);
+        }
+    });
+    db.run(`
+        CREATE TABLE IF NOT EXISTS user_trophies (
+            userId INTEGER NOT NULL,
+            trophyId INTEGER NOT NULL,
+            manualAwarded BOOLEAN NOT NULL DEFAULT 0,
+            autoAwarded BOOLEAN NOT NULL DEFAULT 0,
+            linkUrl TEXT DEFAULT NULL,
+            displayOrder INTEGER DEFAULT NULL,
+            displayVisible BOOLEAN NOT NULL DEFAULT 1,
+            assignedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userId, trophyId),
+            FOREIGN KEY(userId) REFERENCES users(id),
+            FOREIGN KEY(trophyId) REFERENCES trophies(id)
+        )
+    `, (err) => {
+        if (err) {
+            console.error('Tabela user_trophies:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN allowUserLink BOOLEAN NOT NULL DEFAULT 0`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('allowUserLink(trophies) column:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkDialogTitle TEXT NOT NULL DEFAULT 'Link do troféu: {name}'`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkDialogTitle(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkDialogHelp TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkDialogHelp(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkInputLabel TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkInputLabel(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkValidationHint TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkValidationHint(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkValidationType TEXT NOT NULL DEFAULT 'https'`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkValidationType(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkValidationHost TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkValidationHost(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkValidationPath TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkValidationPath(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE trophies ADD COLUMN linkValidationQueryParam TEXT NOT NULL DEFAULT ''`, (err) => {
+        if (err && !err.message.includes('duplicate column')) console.error('linkValidationQueryParam(trophies) column:', err.message);
+    });
+    db.run(`ALTER TABLE user_trophies ADD COLUMN linkUrl TEXT DEFAULT NULL`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('linkUrl(user_trophies) column:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE user_trophies ADD COLUMN displayOrder INTEGER DEFAULT NULL`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('displayOrder(user_trophies) column:', err.message);
+        }
+    });
+    db.run(`ALTER TABLE user_trophies ADD COLUMN displayVisible BOOLEAN NOT NULL DEFAULT 1`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.error('displayVisible(user_trophies) column:', err.message);
+        }
+    });
+    const aqwLinkRuleMigrationKey = 'trophy_aqw_charpage_link_v1';
+    db.get(
+        'SELECT settingValue FROM site_settings WHERE settingKey = ?',
+        [aqwLinkRuleMigrationKey],
+        (settingError, migration) => {
+            if (settingError) {
+                console.error('[DB] Não foi possível verificar a migração do Char Page AQW:', settingError.message);
+                return;
+            }
+            if (migration) return;
+            db.run(
+                `UPDATE trophies
+                 SET linkDialogTitle = CASE
+                         WHEN linkDialogTitle = 'Link do troféu: {name}' THEN 'Troféu: {name}'
+                         ELSE linkDialogTitle
+                     END,
+                     linkDialogHelp = CASE
+                         WHEN linkDialogHelp = '' THEN 'Adicione o link do seu Char Page abaixo. Deixe vazio e salve para remover o link.'
+                         ELSE linkDialogHelp
+                     END,
+                     linkInputLabel = CASE
+                         WHEN linkInputLabel = '' THEN 'Coloque seu link do char page em baixo'
+                         ELSE linkInputLabel
+                     END,
+                     linkValidationHint = CASE
+                         WHEN linkValidationHint = '' THEN 'Válido somente para links do Adventure Quest Worlds.'
+                         ELSE linkValidationHint
+                     END,
+                     linkValidationType = 'page',
+                     linkValidationHost = 'account.aq.com',
+                     linkValidationPath = '/CharPage',
+                     linkValidationQueryParam = 'id'
+                 WHERE name = ? COLLATE NOCASE
+                   AND linkValidationType = 'https'
+                   AND linkValidationHost = ''`,
+                ['Adventure Quest Worlds'],
+                (updateError) => {
+                    if (updateError) {
+                        console.error('[DB] Não foi possível configurar a validação do Char Page AQW:', updateError.message);
+                        return;
+                    }
+                    db.run(
+                        `INSERT INTO site_settings (settingKey, settingValue)
+                         VALUES (?, '1')
+                         ON CONFLICT(settingKey) DO UPDATE SET settingValue = excluded.settingValue`,
+                        [aqwLinkRuleMigrationKey],
+                        (markerError) => {
+                            if (markerError) {
+                                console.error('[DB] Não foi possível registrar a migração do Char Page AQW:', markerError.message);
+                            }
+                        }
+                    );
+                }
+            );
+        }
+    );
+    db.run(`CREATE INDEX IF NOT EXISTS idx_user_trophies_trophy_id ON user_trophies(trophyId)`, (err) => {
+        if (err) {
+            console.error('Índice user_trophies:', err.message);
         }
     });
     db.run(`ALTER TABLE user_custom_ranks ADD COLUMN customColor TEXT DEFAULT NULL`, (err) => {
@@ -1054,56 +1231,6 @@ db.serialize(() => {
     `, (err) => {
         if (err && !err.message.includes('already exists')) {
             console.error('Tabela download_comments:', err.message);
-        }
-    });
-
-    db.run(`
-        CREATE TABLE IF NOT EXISTS download_upload_reservations (
-            uploadId TEXT PRIMARY KEY,
-            userId INTEGER NOT NULL,
-            objectKey TEXT NOT NULL UNIQUE,
-            originalName TEXT NOT NULL,
-            contentType TEXT NOT NULL,
-            expectedSize INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'uploaded', 'attached')),
-            downloadId INTEGER DEFAULT NULL,
-            expiresAt INTEGER DEFAULT NULL,
-            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(userId) REFERENCES users(id) ON DELETE CASCADE,
-            FOREIGN KEY(downloadId) REFERENCES downloads(id) ON DELETE SET NULL
-        )
-    `, (err) => {
-        if (err) {
-            console.error('Tabela download_upload_reservations:', err.message);
-        }
-    });
-
-    db.run(
-        `ALTER TABLE download_upload_reservations
-         ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'`,
-        (err) => {
-            if (err && !err.message.includes('duplicate column name')) {
-                console.error('Migração download_upload_reservations.status:', err.message);
-            }
-        }
-    );
-
-    db.run(
-        `ALTER TABLE download_upload_reservations
-         ADD COLUMN downloadId INTEGER DEFAULT NULL`,
-        (err) => {
-            if (err && !err.message.includes('duplicate column name')) {
-                console.error('Migração download_upload_reservations.downloadId:', err.message);
-            }
-        }
-    );
-
-    db.run(`
-        CREATE INDEX IF NOT EXISTS idx_download_upload_reservations_expiry
-        ON download_upload_reservations(expiresAt)
-    `, (err) => {
-        if (err) {
-            console.error('Índice download_upload_reservations:', err.message);
         }
     });
 
