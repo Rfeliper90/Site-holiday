@@ -2717,7 +2717,44 @@
                         <input id="trophyAllowUserLink" type="checkbox">
                         Permitir que o titular adicione um link a este troféu
                     </label>
-                    <small class="trophy-user-link-help">O titular poderá informar qualquer URL HTTPS no perfil; a imagem do troféu ficará clicável.</small>
+                    <div id="trophyUserLinkSettings" hidden style="display:grid;gap:10px;padding:12px;border:1px solid rgba(236,72,153,.28);border-radius:10px;background:rgba(15,8,35,.48);">
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Título da janela <small style="color:rgba(255,255,255,.62);">Use {name} para inserir o nome do troféu.</small>
+                            <input id="trophyLinkDialogTitle" type="text" maxlength="120" value="Link do troféu: {name}" placeholder="Troféu: {name}" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Texto abaixo do título
+                            <textarea id="trophyLinkDialogHelp" maxlength="240" placeholder="Orientação para o usuário..." style="width:100%;box-sizing:border-box;min-height:54px;"></textarea>
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Rótulo do campo de link
+                            <input id="trophyLinkInputLabel" type="text" maxlength="80" value="Seu link HTTPS" placeholder="Ex.: Coloque seu link do Char Page aqui" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label class="trophy-user-link-option">
+                            <input id="trophyLinkValidationEnabled" type="checkbox">
+                            Restringir o link a um domínio e página específicos
+                        </label>
+                        <div id="trophyPageValidationFields" hidden style="display:grid;gap:10px;padding:10px;border-radius:8px;background:rgba(4,4,18,.4);">
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Domínio permitido
+                                <input id="trophyLinkAllowedHost" type="text" maxlength="253" placeholder="account.aq.com" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Caminho permitido
+                                <input id="trophyLinkAllowedPath" type="text" maxlength="200" placeholder="/CharPage" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Parâmetro obrigatório (opcional)
+                                <input id="trophyLinkRequiredQueryParam" type="text" maxlength="64" placeholder="id" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Texto de validação exibido no perfil
+                                <input id="trophyLinkValidationHint" type="text" maxlength="160" placeholder="Ex.: Válido somente para links do Adventure Quest Worlds" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <small style="color:rgba(255,255,255,.62);">O link também precisa usar HTTPS. O domínio e o caminho devem corresponder exatamente.</small>
+                        </div>
+                        <small class="trophy-user-link-help">O titular poderá informar um link no perfil; a imagem do troféu ficará clicável.</small>
+                    </div>
                     <div style="display:flex;gap:10px;flex-wrap:wrap;">
                         <button id="saveTrophyBtn" type="submit">Criar troféu</button>
                         <button id="cancelTrophyEditBtn" type="button" hidden>Cancelar edição</button>
