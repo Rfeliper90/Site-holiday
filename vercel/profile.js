@@ -46,6 +46,33 @@ function normalizeTrophyHttpsLink(value) {
     }
 }
 
+function isAdventureQuestWorldsTrophy(trophy) {
+    return String(trophy?.name || '').trim().toLowerCase() === 'adventure quest worlds';
+}
+
+function normalizeAdventureQuestWorldsCharPageLink(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'https:'
+            || parsed.hostname.toLowerCase() !== 'account.aq.com'
+            || parsed.pathname !== '/CharPage'
+            || !parsed.searchParams.get('id')?.trim()
+            || parsed.username
+            || parsed.password) return '';
+        return parsed.href;
+    } catch (error) {
+        return '';
+    }
+}
+
+function normalizeTrophyUserLink(trophy, value) {
+    return isAdventureQuestWorldsTrophy(trophy)
+        ? normalizeAdventureQuestWorldsCharPageLink(value)
+        : normalizeTrophyHttpsLink(value);
+}
+
 function renderProfileTrophyViews(trophies = []) {
     const items = (Array.isArray(trophies) ? trophies : []).filter((trophy) => {
         return trophy && String(trophy.name || '').trim() && String(trophy.imageUrl || '').trim();
@@ -63,7 +90,7 @@ function renderProfileTrophyViews(trophies = []) {
             const tooltip = escapeHtmlAttributeValue(description);
             const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
             const trophyId = Number(trophy.id);
-            const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
+            const linkUrl = canLink ? normalizeTrophyUserLink(trophy, trophy.linkUrl) : '';
             const image = `<span style="display:inline-flex;align-items:center;justify-content:center;width:66px;height:66px;"><img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.8)) drop-shadow(0 0 5px rgba(245,158,11,.48));"></span>`;
             const imageContent = linkUrl
                 ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
@@ -119,7 +146,7 @@ function bindProfileTrophyControls(cards) {
         const trophyId = Number(checkbox.closest('[data-trophy-id]')?.dataset.trophyId);
         const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
         const canLink = trophy?.allowUserLink === true || Number(trophy?.allowUserLink) === 1;
-        if (canLink && !normalizeTrophyHttpsLink(trophy.linkUrl)
+        if (canLink && !normalizeTrophyUserLink(trophy, trophy.linkUrl)
             && !openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox: checkbox })) {
             checkbox.checked = false;
         }
@@ -183,23 +210,36 @@ function openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox = null } = {
     const dialog = document.getElementById('profileTrophyLinkDialog');
     const title = document.getElementById('profileTrophyLinkTitle');
     const help = document.getElementById('profileTrophyLinkHelp');
+    const label = document.getElementById('profileTrophyLinkLabel');
     const input = document.getElementById('profileTrophyLinkInput');
     const status = document.getElementById('profileTrophyLinkStatus');
     if (!trophy || !(trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1) || !dialog || !input) return false;
+    const isAqwTrophy = isAdventureQuestWorldsTrophy(trophy);
 
     pendingTrophyVisibilityCheckbox = visibilityCheckbox;
     dialog.dataset.trophyId = String(trophyId);
-    if (title) title.textContent = `Link do troféu: ${trophy.name}`;
+    if (title) title.textContent = isAqwTrophy
+        ? `Troféu: ${trophy.name}`
+        : `Link do troféu: ${trophy.name}`;
     if (help) {
-        help.textContent = visibilityCheckbox
-            ? 'Adicione um link HTTPS para exibir este troféu nos downloads e cards.'
-            : 'Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.';
+        help.textContent = isAqwTrophy
+            ? 'Adicione o link do seu Char Page abaixo. Deixe vazio e salve para remover o troféu.'
+            : visibilityCheckbox
+                ? 'Adicione um link HTTPS para exibir este troféu nos downloads e cards.'
+                : 'Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.';
     }
-    input.value = normalizeTrophyHttpsLink(trophy.linkUrl);
+    if (label) {
+        label.textContent = isAqwTrophy
+            ? 'Coloque seu link do char page em baixo'
+            : 'Seu link HTTPS';
+    }
+    input.value = normalizeTrophyUserLink(trophy, trophy.linkUrl);
     if (status) {
-        status.textContent = visibilityCheckbox
-            ? 'O link é necessário para exibir este troféu.'
-            : 'Opcional; somente links HTTPS.';
+        status.textContent = isAqwTrophy
+            ? 'Válido somente para links do Adventure Quest Worlds.'
+            : visibilityCheckbox
+                ? 'O link é necessário para exibir este troféu.'
+                : 'Opcional; somente links HTTPS.';
     }
     dialog.showModal();
     input.focus();
@@ -231,13 +271,19 @@ function bindProfileTrophyLinkDialog() {
         event.preventDefault();
         const trophyId = Number(dialog.dataset.trophyId);
         const url = String(input?.value || '').trim();
+        const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
+        const isAqwTrophy = isAdventureQuestWorldsTrophy(trophy);
         if (!Number.isInteger(trophyId) || trophyId <= 0) return;
-        if (url && !normalizeTrophyHttpsLink(url)) {
-            if (status) status.textContent = 'Informe um link HTTPS válido.';
+        if (url && !normalizeTrophyUserLink(trophy, url)) {
+            if (status) status.textContent = isAqwTrophy
+                ? 'Informe um link válido do Adventure Quest Worlds no formato https://account.aq.com/CharPage?id=...'
+                : 'Informe um link HTTPS válido.';
             return;
         }
-        if (pendingTrophyVisibilityCheckbox && !normalizeTrophyHttpsLink(url)) {
-            if (status) status.textContent = 'Informe um link HTTPS para exibir este troféu.';
+        if (pendingTrophyVisibilityCheckbox && !normalizeTrophyUserLink(trophy, url)) {
+            if (status) status.textContent = isAqwTrophy
+                ? 'Informe o link do seu CharPage para exibir este troféu.'
+                : 'Informe um link HTTPS para exibir este troféu.';
             return;
         }
 
@@ -254,7 +300,6 @@ function bindProfileTrophyLinkDialog() {
                 throw new Error(result?.message || 'Não foi possível salvar o link deste troféu.');
             }
 
-            const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
             if (trophy) {
                 trophy.linkUrl = result.linkUrl || '';
                 if (pendingTrophyVisibilityCheckbox) trophy.displayVisible = true;
