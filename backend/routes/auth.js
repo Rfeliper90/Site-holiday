@@ -5,6 +5,7 @@ import validator from 'validator';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
 import Rank from '../models/Rank.js';
+import Trophy from '../models/Trophy.js';
 import AchievementNotification from '../models/AchievementNotification.js';
 import { calculateRankProgress } from '../config/ranks.js';
 import { protect, checkBanStatus } from '../middleware/auth.js';
@@ -12,9 +13,9 @@ import { loginRateLimiter } from '../middleware/rate-limit.js';
 import { getJwtSecret } from '../config/jwt-secret.js';
 import db from '../config/database.js';
 import { canAccessMembersDirectory } from '../utils/staff-hierarchy.js';
-import { googleClientId } from '../config/env.js';
+import nodemailer from 'nodemailer';
+import { emailUser, emailPass, emailHost, emailPort, googleClientId } from '../config/env.js';
 import { buildCodeEmail } from '../utils/transactional-email.js';
-import { sendEmail } from '../utils/mailer.js';
 
 const router = express.Router();
 const JWT_SECRET = getJwtSecret();
@@ -70,6 +71,31 @@ const LEGACY_GIF_THEMES = new Set([
     'theme-stilo'
 ]);
 const ALLOWED_ANIMATED_VISUAL_MODES = new Set(['theme', 'gif']);
+
+// Configurar nodemailer (usar Gmail ou outro serviço)
+console.log('[INIT] Carregando credenciais de email...');
+console.log('[INIT] EMAIL_USER:', emailUser);
+console.log('[INIT] EMAIL_PASS:', emailPass ? '***' : 'NÃO DEFINIDO');
+
+const transporter = nodemailer.createTransport({
+    host: emailHost,
+    port: emailPort,
+    secure: true,
+    auth: {
+        user: emailUser,
+        pass: emailPass
+    }
+});
+
+const emailFrom = `"HOLIDAY Guild" <${emailUser}>`;
+const emailReplyTo = emailUser;
+
+console.log('[AUTH] Email transporter config:', {
+    host: emailHost,
+    port: emailPort,
+    user: emailUser,
+    pass: emailPass ? '***' : 'NOT SET'
+});
 
 // Gerar token JWT
 function generateToken(id) {
@@ -768,11 +794,11 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
 async function buildFixedProfileRanks(userId, rankComplete, userHasBetaRank = false) {
     const fixedRanks = [];
     
-    const autoDisplayRank = (rankComplete?.automatic || rankComplete?.automaticCompleted)
+    const autoDisplayRank = (rankComplete?.automaticCompleted || rankComplete?.automatic)
         ? {
             id: FIXED_AUTO_RANK_KEY,
-            ...(rankComplete?.automatic || rankComplete?.automaticCompleted),
-            description: (rankComplete?.automatic || rankComplete?.automaticCompleted)?.description || 'Conquista automática concluída',
+            ...(rankComplete?.automaticCompleted || rankComplete?.automatic),
+            description: (rankComplete?.automaticCompleted || rankComplete?.automatic)?.description || 'Conquista automática concluída',
             customText: '',
             backgroundImage: null,
             isVisible: 0,
@@ -1014,6 +1040,11 @@ router.post('/register', async (req, res) => {
             birthDate,
             password 
         });
+        try {
+            await Trophy.syncEntryEventAwards(newUser.id);
+        } catch (eventAwardError) {
+            console.error('[AUTH] Erro ao conceder troféus de eventos no cadastro:', eventAwardError);
+        }
 
         // Se for a primeira conta (ID 1), atribuir automaticamente "Fundador"
         if (newUser.id === 1) {
@@ -1041,7 +1072,14 @@ router.post('/register', async (req, res) => {
                 notice: 'Se você não criou uma conta na HOLIDAY Guild, ignore esta mensagem. Nenhuma ação será realizada sem o código.',
                 noticeTitle: 'Não foi você?'
             });
-            await sendEmail(email, 'Confirme seu e-mail | HOLIDAY Guild', emailMessage.html, [], emailMessage.text);
+            await transporter.sendMail({
+                from: emailFrom,
+                replyTo: emailReplyTo,
+                to: email,
+                subject: 'Confirme seu e-mail | HOLIDAY Guild',
+                text: emailMessage.text,
+                html: emailMessage.html
+            });
         } catch (emailError) {
             emailSent = false;
             console.log('Erro ao enviar email de verificação após criação:', emailError.message);
@@ -1263,6 +1301,11 @@ router.post('/google/complete-profile', loginRateLimiter, async (req, res) => {
             googleSubject: googleProfile.sub,
             emailVerified: 1
         });
+        try {
+            await Trophy.syncEntryEventAwards(user.id);
+        } catch (eventAwardError) {
+            console.error('[AUTH] Erro ao conceder troféus de eventos no cadastro Google:', eventAwardError);
+        }
 
         if (user.id === 1) {
             await User.setManualRank(user.id, 'Fundador');
@@ -1703,7 +1746,14 @@ router.post('/2fa/send-email-code', loginRateLimiter, async (req, res) => {
                 notice: 'Se você não iniciou este login, não informe o código a ninguém. Recomendamos alterar sua senha se suspeitar de acesso não autorizado.',
                 noticeTitle: 'Você não tentou entrar?'
             });
-            await sendEmail(user.email, 'Seu código de acesso | HOLIDAY Guild', emailMessage.html, [], emailMessage.text);
+            await transporter.sendMail({
+                from: emailFrom,
+                replyTo: emailReplyTo,
+                to: user.email,
+                subject: 'Seu código de acesso | HOLIDAY Guild',
+                text: emailMessage.text,
+                html: emailMessage.html
+            });
         } catch (emailError) {
             await dbRun(
                 `UPDATE users
@@ -1923,7 +1973,14 @@ router.post('/resend-verification', async (req, res) => {
                 notice: 'Se você não solicitou este código, ignore a mensagem e não o compartilhe.',
                 noticeTitle: 'Aviso de segurança'
             });
-            await sendEmail(email, 'Novo código de verificação | HOLIDAY Guild', emailMessage.html, [], emailMessage.text);
+            await transporter.sendMail({
+                from: emailFrom,
+                replyTo: emailReplyTo,
+                to: email,
+                subject: 'Novo código de verificação | HOLIDAY Guild',
+                text: emailMessage.text,
+                html: emailMessage.html
+            });
         } catch (emailError) {
             console.log('Erro ao enviar email de reenviar verificação:', emailError.message);
             return res.status(500).json({
@@ -1972,7 +2029,14 @@ router.post('/forgot-password', async (req, res) => {
                 notice: 'Se você não solicitou a redefinição, ignore este e-mail. Sua senha permanecerá a mesma. Nunca compartilhe este código.',
                 noticeTitle: 'Proteja sua conta'
             });
-            await sendEmail(normalizedEmail, 'Redefinição de senha | HOLIDAY Guild', emailMessage.html, [], emailMessage.text);
+            await transporter.sendMail({
+                from: emailFrom,
+                replyTo: emailReplyTo,
+                to: normalizedEmail,
+                subject: 'Redefinição de senha | HOLIDAY Guild',
+                text: emailMessage.text,
+                html: emailMessage.html
+            });
         } catch (emailError) {
             console.log('Erro ao enviar email:', emailError.message);
             return res.status(502).json({
@@ -2089,7 +2153,14 @@ router.post('/resend-reset', async (req, res) => {
                 notice: 'Este novo código substitui o anterior. Se você não pediu outro código, ignore este e-mail e não compartilhe o código.',
                 noticeTitle: 'Proteja sua conta'
             });
-            await sendEmail(normalizedEmail, 'Novo código para redefinir sua senha | HOLIDAY Guild', emailMessage.html, [], emailMessage.text);
+            await transporter.sendMail({
+                from: emailFrom,
+                replyTo: emailReplyTo,
+                to: normalizedEmail,
+                subject: 'Novo código para redefinir sua senha | HOLIDAY Guild',
+                text: emailMessage.text,
+                html: emailMessage.html
+            });
         } catch (emailError) {
             console.log('Erro ao reenviar email de reset:', emailError.message);
             return res.status(502).json({
@@ -2131,6 +2202,8 @@ router.get('/profile', protect, checkBanStatus, async (req, res) => {
         const rank = await Rank.getUserRank(user.id);
         const rankComplete = await Rank.getUserRankComplete(user.id);
         const rankHistory = await Rank.getRankHistory(user.id);
+        await Trophy.syncAutomaticAwards(user.id);
+        const trophies = await Trophy.getUserTrophies(user.id);
         
         // Calcular progresso de dias
         const rankProgress = calculateRankProgress(user.createdAt);
@@ -2219,6 +2292,15 @@ router.get('/profile', protect, checkBanStatus, async (req, res) => {
         const isAdult = userAge >= 18;
         const showAdultPosts = isAdult ? Number(user.showAdultPosts) === 1 : false;
         const canAccessMembersPage = await canAccessMembersDirectory(user.id);
+        const whatsappTrophyLinkVisibility = ['show', 'hide'].includes(user.whatsappTrophyLinkVisibility)
+            ? user.whatsappTrophyLinkVisibility
+            : 'inherit';
+        const whatsappVisibilitySetting = await dbGet(
+            'SELECT settingValue FROM site_settings WHERE settingKey = ?',
+            ['whatsapp_trophy_link_visibility']
+        );
+        const whatsappLinkVisible = whatsappTrophyLinkVisibility === 'show' ||
+            (whatsappTrophyLinkVisibility === 'inherit' && whatsappVisibilitySetting?.settingValue !== 'hide');
 
         // Obter conquistas na ordem oficial de exibição do perfil
         const selectedRanks = await getOrderedProfileDisplayRanks(user.id, rankComplete, canOrderFixedRanks);
@@ -2256,7 +2338,6 @@ router.get('/profile', protect, checkBanStatus, async (req, res) => {
                 emailVerified: user.emailVerified,
                 createdAt: user.createdAt,
                 manualRank: user.manualRank,
-                canUploadDownloads: Number(user.canUploadDownloads) === 1,
                 canOrderFixedRanks,
                 canChangeRankColor,
                 canUseAnimatedProfile,
@@ -2274,7 +2355,12 @@ router.get('/profile', protect, checkBanStatus, async (req, res) => {
                 animatedProfileGifUrl,
                 animatedProfileGiphyId,
                 twoFactorEnabled: Boolean(user.twoFactorEnabled) && Boolean(user.twoFactorSecret),
-                twoFactorRememberDays: getRememberDaysOrDefault(user.twoFactorRememberDays)
+                twoFactorRememberDays: getRememberDaysOrDefault(user.twoFactorRememberDays),
+                whatsappPhone: user.whatsappPhone || '',
+                whatsappGroupVerified: Number(user.whatsappGroupVerified) === 1,
+                whatsappTrophyLinkVisibility,
+                whatsappLinkVisible,
+                trophies
             },
             rank,
             rankComplete,
