@@ -1897,7 +1897,7 @@ class AuthAPI {
     }
 
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
-    static async uploadDownloadFile(file) {
+    static async uploadDownloadFile(file, onProgress = null) {
         try {
             const token = localStorage.getItem('token') || '';
             if (!token) {
@@ -1906,29 +1906,65 @@ class AuthAPI {
 
             const form = new FormData();
             form.append('file', file);
-            const response = await fetch(`${API_URL}/downloads/upload-file`, {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${token}` },
-                body: form
+
+            return await new Promise((resolve) => {
+                const request = new XMLHttpRequest();
+                request.open('POST', `${API_URL}/downloads/upload-file`);
+                request.setRequestHeader('Authorization', `Bearer ${token}`);
+
+                request.upload.addEventListener('progress', (event) => {
+                    if (typeof onProgress === 'function') {
+                        onProgress({
+                            loaded: event.loaded,
+                            total: event.total,
+                            lengthComputable: event.lengthComputable
+                        });
+                    }
+                });
+
+                request.addEventListener('load', () => {
+                    const text = request.responseText || '';
+                    let result;
+                    try {
+                        result = JSON.parse(text);
+                    } catch {
+                        const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
+                        resolve({
+                            success: false,
+                            message: detail
+                                ? `Upload do arquivo falhou (HTTP ${request.status}): ${detail}`
+                                : `Upload do arquivo falhou (HTTP ${request.status}).`
+                        });
+                        return;
+                    }
+
+                    if (request.status < 200 || request.status >= 300 || result?.success === false) {
+                        resolve({
+                            success: false,
+                            message: result?.message || `Upload do arquivo falhou (HTTP ${request.status}).`
+                        });
+                        return;
+                    }
+
+                    resolve(result);
+                });
+
+                request.addEventListener('error', () => {
+                    resolve({
+                        success: false,
+                        message: 'A conexão com o servidor foi interrompida durante o upload. Isso pode ser instabilidade ou um limite da hospedagem. Verifique se a postagem apareceu antes de tentar novamente.'
+                    });
+                });
+
+                request.addEventListener('abort', () => {
+                    resolve({
+                        success: false,
+                        message: 'O envio do arquivo foi interrompido. Verifique se a postagem apareceu antes de tentar novamente.'
+                    });
+                });
+
+                request.send(form);
             });
-
-            const text = await response.text();
-            let result;
-            try {
-                result = JSON.parse(text);
-            } catch {
-                const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
-                throw new Error(
-                    detail
-                        ? `Upload do arquivo falhou (HTTP ${response.status}): ${detail}`
-                        : `Upload do arquivo falhou (HTTP ${response.status}).`
-                );
-            }
-
-            if (!response.ok || result?.success === false) {
-                throw new Error(result?.message || `Upload do arquivo falhou (HTTP ${response.status}).`);
-            }
-            return result;
         } catch (error) {
             console.error('Erro ao enviar arquivo do download:', error);
             return { success: false, message: error?.message || 'Erro de conexão durante o upload.' };
