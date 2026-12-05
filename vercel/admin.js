@@ -1917,12 +1917,16 @@ function attachEventListeners() {
                 throw new Error(settings?.message || 'Não foi possível carregar a configuração.');
             }
             const maxFileSizeMb = Number(settings.maxFileSizeMb ?? 100);
-            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 100) {
+            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 2048) {
                 throw new Error('O servidor retornou um limite de upload inválido.');
             }
             globalDownloadUploadsEnabled.checked = settings.enabled === true;
             downloadUploadLimitMb.value = String(maxFileSizeMb);
-            if (downloadUploadLimitValue) downloadUploadLimitValue.textContent = `${maxFileSizeMb} MB`;
+            if (downloadUploadLimitValue) {
+                downloadUploadLimitValue.textContent = maxFileSizeMb >= 1024 && maxFileSizeMb % 1024 === 0
+                    ? `${maxFileSizeMb / 1024} GB`
+                    : `${maxFileSizeMb} MB`;
+            }
             setDownloadUploadSettingsDisabled(false);
             setDownloadUploadSettingsStatus('');
         }).catch((error) => {
@@ -1932,14 +1936,17 @@ function attachEventListeners() {
     }
     downloadUploadLimitMb?.addEventListener('input', () => {
         if (downloadUploadLimitValue) {
-            downloadUploadLimitValue.textContent = `${downloadUploadLimitMb.value} MB`;
+            const sizeMb = Number(downloadUploadLimitMb.value);
+            downloadUploadLimitValue.textContent = sizeMb >= 1024 && sizeMb % 1024 === 0
+                ? `${sizeMb / 1024} GB`
+                : `${sizeMb} MB`;
         }
     });
     if (saveGlobalDownloadUploadsEnabled && globalDownloadUploadsEnabled && downloadUploadLimitMb) {
         saveGlobalDownloadUploadsEnabled.addEventListener('click', async () => {
             const maxFileSizeMb = Number(downloadUploadLimitMb.value);
-            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 100) {
-                setDownloadUploadSettingsStatus('Escolha um limite entre 1 e 100 MB.', true);
+            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 2048) {
+                setDownloadUploadSettingsStatus('Escolha um limite entre 1 MB e 2 GB.', true);
                 return;
             }
             setDownloadUploadSettingsDisabled(true);
