@@ -2053,16 +2053,35 @@ class AuthAPI {
                 finalizationPending = true;
                 const statusUrl = `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/status`;
                 const timeoutAt = Date.now() + 30 * 60 * 1000;
+                const reportFinalizationProgress = (status) => {
+                    if (typeof onProgress !== 'function') return;
+                    const total = Number(status?.totalBytes) || file.size;
+                    const loaded = Math.min(file.size, Math.max(0, Number(status?.progressBytes) || 0));
+                    onProgress({
+                        phase: 'finalizing',
+                        loaded,
+                        total,
+                        lengthComputable: true
+                    });
+                };
+                reportFinalizationProgress({ progressBytes: 0, totalBytes: file.size });
 
                 while (Date.now() < timeoutAt) {
                     await new Promise((resolve) => setTimeout(resolve, 3000));
                     const statusResponse = await fetch(statusUrl, { method: 'GET', headers });
                     finalResult = await parseResponse(statusResponse, 'Confirmação do upload');
                     if (finalResult?.file?.url) {
+                        reportFinalizationProgress({
+                            progressBytes: file.size,
+                            totalBytes: file.size
+                        });
                         finalizationPending = false;
                         break;
                     }
-                    if (finalResult?.processing === true) continue;
+                    if (finalResult?.processing === true) {
+                        reportFinalizationProgress(finalResult);
+                        continue;
+                    }
 
                     finalizationPending = false;
                     throw new Error(finalResult?.message || 'Não foi possível finalizar o upload.');
