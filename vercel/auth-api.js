@@ -1899,6 +1899,7 @@ class AuthAPI {
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
     static async uploadDownloadFile(file, onProgress = null) {
         let uploadId = '';
+        let finalizationPending = false;
         try {
             const token = localStorage.getItem('token') || '';
             if (!token) {
@@ -2047,13 +2048,38 @@ class AuthAPI {
                 { method: 'POST', headers }
             );
             const completeResult = await parseResponse(completeResponse, 'Finalização do upload');
-            if (!completeResult?.success || !completeResult?.file?.url) {
-                throw new Error(completeResult?.message || 'Não foi possível finalizar o upload.');
+            let finalResult = completeResult;
+            if (completeResult?.processing === true) {
+                finalizationPending = true;
+                const statusUrl = `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/status`;
+                const timeoutAt = Date.now() + 30 * 60 * 1000;
+
+                while (Date.now() < timeoutAt) {
+                    await new Promise((resolve) => setTimeout(resolve, 3000));
+                    const statusResponse = await fetch(statusUrl, { method: 'GET', headers });
+                    finalResult = await parseResponse(statusResponse, 'Confirmação do upload');
+                    if (finalResult?.file?.url) {
+                        finalizationPending = false;
+                        break;
+                    }
+                    if (finalResult?.processing === true) continue;
+
+                    finalizationPending = false;
+                    throw new Error(finalResult?.message || 'Não foi possível finalizar o upload.');
+                }
+
+                if (finalizationPending) {
+                    throw new Error('O servidor ainda está finalizando o arquivo. Aguarde um pouco e tente novamente.');
+                }
             }
-            return completeResult;
+
+            if (!finalResult?.success || !finalResult?.file?.url) {
+                throw new Error(finalResult?.message || 'Não foi possível finalizar o upload.');
+            }
+            return finalResult;
         } catch (error) {
             console.error('Erro ao enviar arquivo do download:', error);
-            if (uploadId) {
+            if (uploadId && !finalizationPending) {
                 await this.abortDownloadFile(`local-${uploadId}`);
             }
             return {
