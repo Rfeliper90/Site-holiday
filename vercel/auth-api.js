@@ -1952,7 +1952,13 @@ class AuthAPI {
                 throw new Error('O servidor retornou uma configuração de blocos inválida.');
             }
 
-            const sendChunk = (chunkIndex, start, end) => new Promise((resolve) => {
+            const chunkLoadedBytes = new Array(chunkCount).fill(0);
+            const reportUploadProgress = () => {
+                if (typeof onProgress !== 'function') return;
+                const loaded = chunkLoadedBytes.reduce((total, chunkBytes) => total + chunkBytes, 0);
+                onProgress({ loaded, total: file.size, lengthComputable: true });
+            };
+            const sendChunk = (chunkIndex, start, end, onChunkProgress) => new Promise((resolve) => {
                 const request = new XMLHttpRequest();
                 const chunk = file.slice(start, end, file.type);
                 const form = new FormData();
@@ -1964,13 +1970,7 @@ class AuthAPI {
                 request.setRequestHeader('Authorization', `Bearer ${token}`);
 
                 request.upload.addEventListener('progress', (event) => {
-                    if (typeof onProgress === 'function') {
-                        onProgress({
-                            loaded: Math.min(end, start + event.loaded),
-                            total: file.size,
-                            lengthComputable: true
-                        });
-                    }
+                    if (typeof onChunkProgress === 'function') onChunkProgress(event.loaded);
                 });
 
                 request.addEventListener('load', () => {
@@ -2021,27 +2021,48 @@ class AuthAPI {
                 request.send(form);
             });
 
-            for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-                const start = chunkIndex * chunkSize;
-                const end = Math.min(file.size, start + chunkSize);
-                let chunkResult;
+            let nextChunkIndex = 0;
+            let uploadFailure = null;
+            const uploadWorker = async () => {
+                while (!uploadFailure) {
+                    const chunkIndex = nextChunkIndex;
+                    nextChunkIndex += 1;
+                    if (chunkIndex >= chunkCount) return;
 
-                for (let attempt = 0; attempt < 3; attempt += 1) {
-                    chunkResult = await sendChunk(chunkIndex, start, end);
-                    if (chunkResult?.success) break;
-                    if (!chunkResult?.retryable || attempt === 2) {
-                        throw new Error(chunkResult?.message || `Não foi possível enviar o bloco ${chunkIndex + 1}/${chunkCount}.`);
+                    const start = chunkIndex * chunkSize;
+                    const end = Math.min(file.size, start + chunkSize);
+                    let chunkResult;
+
+                    for (let attempt = 0; attempt < 3; attempt += 1) {
+                        chunkLoadedBytes[chunkIndex] = 0;
+                        reportUploadProgress();
+                        chunkResult = await sendChunk(chunkIndex, start, end, (loaded) => {
+                            chunkLoadedBytes[chunkIndex] = Math.min(
+                                end - start,
+                                Math.max(0, Number(loaded) || 0)
+                            );
+                            reportUploadProgress();
+                        });
+                        if (chunkResult?.success) {
+                            chunkLoadedBytes[chunkIndex] = end - start;
+                            reportUploadProgress();
+                            break;
+                        }
+                        if (!chunkResult?.retryable || attempt === 2) {
+                            uploadFailure = new Error(
+                                chunkResult?.message
+                                    || `Não foi possível enviar o bloco ${chunkIndex + 1}/${chunkCount}.`
+                            );
+                            return;
+                        }
                     }
                 }
+            };
 
-                if (typeof onProgress === 'function') {
-                    onProgress({
-                        loaded: end,
-                        total: file.size,
-                        lengthComputable: true
-                    });
-                }
-            }
+            await Promise.all(
+                Array.from({ length: Math.min(2, chunkCount) }, () => uploadWorker())
+            );
+            if (uploadFailure) throw uploadFailure;
 
             const completeResponse = await fetch(
                 `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/complete`,
