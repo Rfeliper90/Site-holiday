@@ -4817,6 +4817,19 @@ function updatePostDownloadUploadProgress(file, progress) {
     const percent = document.getElementById('postDownloadUploadProgressPercent');
     const detail = document.getElementById('postDownloadUploadProgressDetail');
 
+    if (progress.phase === 'finalizing') {
+        const total = Number(progress.total) || file.size;
+        const loaded = Math.min(total, Math.max(0, Number(progress.loaded) || 0));
+        const currentPercent = total > 0 ? Math.round((loaded / total) * 100) : 0;
+        if (progressBar) progressBar.value = currentPercent;
+        if (percent) percent.textContent = `Montando ${currentPercent}%`;
+        if (message) message.textContent = 'Upload recebido; montando arquivo no servidor...';
+        if (detail) {
+            detail.textContent = `${formatFileSize(loaded)} de ${formatFileSize(total)} montados.`;
+        }
+        return;
+    }
+
     if (!progress.lengthComputable || progress.total <= 0) {
         if (progressBar) progressBar.removeAttribute('value');
         if (percent) percent.textContent = 'Enviando...';
