@@ -30,6 +30,7 @@ const ENABLE_ANIMATED_DOWNLOAD_CARDS = true;
 
 const MAX_DOWNLOAD_LINKS = 3;
 const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 100;
+const VIRUSTOTAL_LOW_CONSENSUS_MAX = 3;
 let globalDownloadUploadMaxSizeMb = MAX_DOWNLOAD_UPLOAD_SIZE_MB;
 let MAX_DOWNLOAD_FILE_BYTES = globalDownloadUploadMaxSizeMb * 1024 * 1024;
 const PROFILE_TAGLINE_MAX_LENGTH = 100;
@@ -3080,10 +3081,19 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 const malicious = Number(stats.malicious) || 0;
                 const suspicious = Number(stats.suspicious) || 0;
                 const harmless = Number(stats.harmless) || 0;
-                card?.classList.toggle('virus-scan-flagged', malicious > 0 || suspicious > 0);
-                if (malicious > 0) {
+                card?.classList.toggle(
+                    'virus-scan-flagged',
+                    malicious > VIRUSTOTAL_LOW_CONSENSUS_MAX || suspicious > 0
+                );
+                if (malicious > VIRUSTOTAL_LOW_CONSENSUS_MAX) {
                     status.dataset.state = 'danger';
                     status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Baixe por sua conta e risco.`;
+                } else if (malicious > 0) {
+                    status.dataset.state = 'warning';
+                    const suspiciousSummary = suspicious > 0
+                        ? ` Também houve ${suspicious} sinalização(ões) suspeita(s).`
+                        : '';
+                    status.textContent = `Sinalização baixa: ${malicious} mecanismo(s) marcaram o link. Pode ser falso positivo; isso não confirma que o arquivo seja malicioso.${suspiciousSummary}`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
