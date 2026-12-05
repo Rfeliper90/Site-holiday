@@ -1898,102 +1898,38 @@ class AuthAPI {
 
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
     static async uploadDownloadFile(file) {
-        let token = '';
-        let pendingUploadId = '';
         try {
-            token = localStorage.getItem('token') || '';
+            const token = localStorage.getItem('token') || '';
             if (!token) {
                 return { success: false, message: 'Faça login para enviar arquivos.' };
             }
 
-            const hostname = String(window.location.hostname || '').toLowerCase();
-            const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
-            const parseApiResponse = async (response, operation) => {
-                const text = await response.text();
-                let result;
-                try {
-                    result = JSON.parse(text);
-                } catch {
-                    const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
-                    throw new Error(
-                        detail
-                            ? `${operation} falhou (HTTP ${response.status}): ${detail}`
-                            : `${operation} falhou (HTTP ${response.status}).`
-                    );
-                }
-
-                if (!response.ok || result?.success === false) {
-                    throw new Error(result?.message || `${operation} falhou (HTTP ${response.status}).`);
-                }
-                return result;
-            };
-
-            if (isLocal) {
-                const form = new FormData();
-                form.append('file', file);
-                const response = await fetch(`${API_URL}/downloads/upload-file`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                    body: form
-                });
-                return await parseApiResponse(response, 'Upload do arquivo');
-            }
-
-            const ticketResponse = await fetch(`${API_URL}/downloads/upload-ticket`, {
+            const form = new FormData();
+            form.append('file', file);
+            const response = await fetch(`${API_URL}/downloads/upload-file`, {
                 method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    filename: file.name,
-                    contentType: file.type,
-                    size: file.size
-                })
+                headers: { Authorization: `Bearer ${token}` },
+                body: form
             });
-            const ticketResult = await parseApiResponse(ticketResponse, 'Preparação do upload');
-            const upload = ticketResult.upload;
-            pendingUploadId = String(upload?.uploadId || '');
-            if (!upload?.uploadId || !upload?.uploadUrl || !upload?.headers) {
-                throw new Error('O servidor não retornou os dados necessários para enviar o arquivo.');
-            }
 
-            const storageResponse = await fetch(upload.uploadUrl, {
-                method: 'PUT',
-                headers: upload.headers,
-                body: file
-            });
-            if (!storageResponse.ok) {
-                const detail = (await storageResponse.text()).replace(/\s+/g, ' ').trim().slice(0, 180);
+            const text = await response.text();
+            let result;
+            try {
+                result = JSON.parse(text);
+            } catch {
+                const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
                 throw new Error(
                     detail
-                        ? `O armazenamento recusou o arquivo (HTTP ${storageResponse.status}): ${detail}`
-                        : `O armazenamento recusou o arquivo (HTTP ${storageResponse.status}).`
+                        ? `Upload do arquivo falhou (HTTP ${response.status}): ${detail}`
+                        : `Upload do arquivo falhou (HTTP ${response.status}).`
                 );
             }
 
-            const completeResponse = await fetch(`${API_URL}/downloads/upload-complete`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ uploadId: upload.uploadId })
-            });
-            const completeResult = await parseApiResponse(completeResponse, 'Confirmação do upload');
-            pendingUploadId = '';
-            return completeResult;
-        } catch (error) {
-            if (pendingUploadId && token) {
-                try {
-                    await fetch(`${API_URL}/downloads/upload/${encodeURIComponent(pendingUploadId)}`, {
-                        method: 'DELETE',
-                        headers: { Authorization: `Bearer ${token}` }
-                    });
-                } catch (cleanupError) {
-                    console.error('Erro ao limpar upload incompleto do R2:', cleanupError);
-                }
+            if (!response.ok || result?.success === false) {
+                throw new Error(result?.message || `Upload do arquivo falhou (HTTP ${response.status}).`);
             }
+            return result;
+        } catch (error) {
             console.error('Erro ao enviar arquivo do download:', error);
             return { success: false, message: error?.message || 'Erro de conexão durante o upload.' };
         }
