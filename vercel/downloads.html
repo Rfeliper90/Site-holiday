@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles-premium.css?v=20261128-trophy-icons-1">
-    <link rel="stylesheet" href="downloads-colors.css?v=20261122-mobile-performance-2">
+    <link rel="stylesheet" href="downloads-colors.css?v=20261205-upload-progress-1">
     <link rel="stylesheet" href="profile-animation-preferences.css?v=20261122-account-motion-1">
 </head>
 <body>
@@ -250,7 +250,15 @@
                 <div id="postLinksLimitHint" class="post-links-limit-hint" role="status" aria-live="polite" hidden>
                     M&aacute;ximo de 3 links por postagem.
                 </div>
-                <button type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin-top: 10px;">Postar Download</button>
+                <div id="postDownloadUploadProgress" class="post-download-upload-progress" hidden>
+                    <div class="post-download-upload-progress-heading">
+                        <span id="postDownloadUploadProgressMessage" role="status" aria-live="polite">Enviando arquivo...</span>
+                        <span id="postDownloadUploadProgressPercent">0%</span>
+                    </div>
+                    <progress id="postDownloadUploadProgressBar" max="100" value="0" aria-label="Progresso do envio do arquivo"></progress>
+                    <small id="postDownloadUploadProgressDetail">Mantenha esta janela aberta durante o envio.</small>
+                </div>
+                <button id="submitDownloadButton" type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin-top: 10px;">Postar Download</button>
                 <div id="postErrorMessage" style="color: #EF4444; display: none; text-align: center;"></div>
             </form>
         </div>
@@ -330,11 +338,11 @@
     </footer>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261204-download-limit-1"></script>
+    <script src="auth-api.js?v=20261205-upload-progress-1"></script>
     <script src="auth-manager.js"></script>
     <script src="profile-animation-preferences.js?v=20261122-account-motion-1"></script>
     <script src="navigation.js?v=20261203-event-api-1"></script>
-    <script src="downloads.js?v=20261204-download-limit-1"></script>
+    <script src="downloads.js?v=20261205-upload-progress-1"></script>
 </body>
 </html>
 
