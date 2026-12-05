@@ -1371,7 +1371,7 @@ function isDownloadFileUrl(rawUrl) {
     }
 }
 
-async function cleanupUnattachedR2Uploads(uploadIds) {
+async function cleanupUnattachedUploads(uploadIds) {
     const uniqueUploadIds = [...new Set((Array.isArray(uploadIds) ? uploadIds : []).filter(Boolean))];
     for (const uploadId of uniqueUploadIds) {
         const result = await AuthAPI.abortDownloadFile(uploadId);
@@ -4559,11 +4559,11 @@ function showEditDownloadForm(download) {
                 modal.remove();
                 loadDownloads();
             } else {
-                await cleanupUnattachedR2Uploads(uploadedFileIds);
+                await cleanupUnattachedUploads(uploadedFileIds);
                 showNotification(response.message || 'Erro ao atualizar download', 'error');
             }
         } catch (error) {
-            await cleanupUnattachedR2Uploads(uploadedFileIds);
+            await cleanupUnattachedUploads(uploadedFileIds);
             showNotification(error?.message || 'Erro ao atualizar download', 'error');
         } finally {
             if (saveButton) {
@@ -4941,12 +4941,12 @@ async function submitDownload() {
             // Recarregar downloads
             await loadDownloads();
         } else {
-            await cleanupUnattachedR2Uploads(uploadedFileIds);
+            await cleanupUnattachedUploads(uploadedFileIds);
             errorDiv.textContent = response.message || 'Erro ao postar download';
             errorDiv.style.display = 'block';
         }
     } catch (error) {
-        await cleanupUnattachedR2Uploads(uploadedFileIds);
+        await cleanupUnattachedUploads(uploadedFileIds);
         console.error('Erro ao postar download:', error);
         errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
         errorDiv.style.display = 'block';
