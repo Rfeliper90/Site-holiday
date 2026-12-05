@@ -2322,6 +2322,7 @@
             <button class="tab-btn" data-tab="sendmail" data-admin-tab-access="sendmail" hidden>Sendmail<small>Email manual e verificacoes</small></button>
             <button class="tab-btn" data-tab="staff-hierarchy" data-admin-tab-access="staffHierarchy" data-hierarchy-view="1" hidden>Hierarquia<small>Staff e niveis</small></button>
             <button class="tab-btn" data-tab="post-permissions" data-admin-tab-access="postPermissions" hidden>Permissoes<small>Downloads e acessos</small></button>
+            <button class="tab-btn" data-tab="download-upload-limit" data-admin-tab-access="postPermissions" hidden>Limite upload<small>Tamanho e disponibilidade</small></button>
             <button class="tab-btn" data-tab="navbar" data-admin-tab-access="navbar" hidden>Navbar<small>Links e descrições</small></button>
             <button class="tab-btn" data-tab="bans" data-admin-tab-access="bans" hidden>Moderacao<small>Banimentos e suspensoes</small></button>
             <button class="tab-btn" data-tab="suspended-posts" data-admin-tab-access="suspendedPosts" hidden>Postagens Suspensas<small>Revisar e gerenciar</small></button>
@@ -2928,14 +2929,6 @@
             </div>
             <div class="admin-section">
                 <h2>Conceder Permissoes Individuais</h2>
-                <div style="width: 100%; margin-bottom: 18px; padding: 14px; border: 1px solid rgba(167,139,250,.45); border-radius: 8px; background: rgba(167,139,250,.08);">
-                    <label style="display: flex; align-items: center; gap: 9px; color: #C4B5FD; font-weight: 700;">
-                        <input type="checkbox" id="globalDownloadUploadsEnabled" style="width: 18px; height: 18px;">
-                        <span>Ativar Enviar arquivo para todos os usuarios</span>
-                    </label>
-                    <small style="display: block; margin-top: 8px; color: rgba(255,255,255,.58);">Ative esta opcao para liberar ou desativar o envio de arquivos no site inteiro.</small>
-                    <button type="button" id="saveGlobalDownloadUploadsEnabled" style="margin-top: 12px; padding: 9px 14px; background: #7C3AED; border: none; border-radius: 6px; color: white; font-weight: 700; cursor: pointer;">Salvar opcao global</button>
-                </div>
                 <form class="form-group" id="grantPermissionForm" style="flex-direction: column; align-items: flex-start;">
                     <div style="width: 100%;">
                         <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Nickname/E-mail do Usuário *</label>
@@ -2975,6 +2968,38 @@
             <div class="admin-section">
                 <h2>Conquistas de Postagens (Progressão)</h2>
                 <div id="postageRanksContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;"></div>
+            </div>
+        </div>
+
+        <div id="download-upload-limit-tab" class="tab-content" data-admin-tab-access="postPermissions" hidden>
+            <div class="admin-tab-intro">
+                <h2>Limite upload</h2>
+                <p>Defina o tamanho máximo dos arquivos enviados nas postagens de Downloads e se esse recurso fica disponível no site.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Máximo de 100 MB</span>
+                    <span class="admin-tab-tag">Controle global</span>
+                    <span class="admin-tab-tag">Indisponível quando desativado</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Configuração de envio de arquivos</h2>
+                <label style="display:flex;align-items:center;gap:9px;color:#C4B5FD;font-weight:700;">
+                    <input type="checkbox" id="globalDownloadUploadsEnabled" style="width:18px;height:18px;" disabled>
+                    <span>Ativar “Enviar arquivo” para todos os usuários</span>
+                </label>
+                <p style="color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;">
+                    Quando desativado, o botão de envio permanece visível, mas bloqueado e marcado como “Indisponível”.
+                </p>
+                <label for="downloadUploadLimitMb" style="display:block;margin-top:18px;color:#F9A8D4;font-weight:700;">
+                    Tamanho máximo por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb" aria-live="polite">100 MB</output>
+                </label>
+                <input id="downloadUploadLimitMb" type="range" min="1" max="100" step="1" value="100" disabled style="width:100%;max-width:560px;accent-color:#EC4899;">
+                <div style="display:flex;justify-content:space-between;max-width:560px;color:rgba(255,255,255,.58);font-size:12px;">
+                    <span>1 MB</span>
+                    <span>100 MB</span>
+                </div>
+                <button type="button" id="saveGlobalDownloadUploadsEnabled" disabled style="margin-top:16px;padding:9px 14px;background:#7C3AED;border:none;border-radius:6px;color:white;font-weight:700;cursor:pointer;">Salvar configuração</button>
+                <p id="downloadUploadSettingsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
             </div>
         </div>
 
@@ -3104,8 +3129,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261120-upload-permission-1"></script>
+    <script src="auth-api.js?v=20261204-download-limit-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261128-trophy-entry-events-1"></script>
+    <script src="admin.js?v=20261204-download-limit-1"></script>
 </body>
 </html>
