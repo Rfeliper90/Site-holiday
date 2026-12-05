@@ -7,6 +7,7 @@ let globalDownloadUploadsEnabled = false;
 let showingFavoritesOnly = false;
 let filteredDownloadsCache = [];
 let currentDownloadsPage = 1;
+let isSubmittingDownloadPost = false;
 const DOWNLOADS_PER_PAGE = 15;
 const ANIMATED_PROFILE_CARD_THEMES = [
     'theme-aurora',
@@ -1932,11 +1933,13 @@ async function openPostDownloadModal() {
 
     const errorDiv = document.getElementById('postErrorMessage');
     if (errorDiv) errorDiv.style.display = 'none';
+    resetPostDownloadUploadProgress();
     postModal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
 
-function closePostDownloadModal() {
+function closePostDownloadModal(force = false) {
+    if (isSubmittingDownloadPost && !force) return;
     const postModal = document.getElementById('postDownloadModal');
     if (!postModal) return;
     postModal.style.display = 'none';
@@ -4781,7 +4784,75 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 
 // Inicializar página
 // Enviar novo download
+function resetPostDownloadUploadProgress() {
+    const container = document.getElementById('postDownloadUploadProgress');
+    const progressBar = document.getElementById('postDownloadUploadProgressBar');
+    const percent = document.getElementById('postDownloadUploadProgressPercent');
+    if (container) container.hidden = true;
+    if (progressBar) {
+        progressBar.value = 0;
+        progressBar.setAttribute('value', '0');
+    }
+    if (percent) percent.textContent = '0%';
+}
+
+function showPostDownloadUploadProgress(file) {
+    const container = document.getElementById('postDownloadUploadProgress');
+    const message = document.getElementById('postDownloadUploadProgressMessage');
+    const progressBar = document.getElementById('postDownloadUploadProgressBar');
+    const percent = document.getElementById('postDownloadUploadProgressPercent');
+    const detail = document.getElementById('postDownloadUploadProgressDetail');
+    if (!container) return;
+
+    container.hidden = false;
+    if (message) message.textContent = `Enviando ${file.name}...`;
+    if (progressBar) progressBar.removeAttribute('value');
+    if (percent) percent.textContent = 'Iniciando...';
+    if (detail) detail.textContent = `Arquivo: ${formatFileSize(file.size)}. Mantenha esta janela aberta.`;
+}
+
+function updatePostDownloadUploadProgress(file, progress) {
+    const message = document.getElementById('postDownloadUploadProgressMessage');
+    const progressBar = document.getElementById('postDownloadUploadProgressBar');
+    const percent = document.getElementById('postDownloadUploadProgressPercent');
+    const detail = document.getElementById('postDownloadUploadProgressDetail');
+
+    if (!progress.lengthComputable || progress.total <= 0) {
+        if (progressBar) progressBar.removeAttribute('value');
+        if (percent) percent.textContent = 'Enviando...';
+        if (message) message.textContent = `Enviando ${file.name}...`;
+        if (detail) detail.textContent = 'O navegador está enviando o arquivo. Mantenha esta janela aberta.';
+        return;
+    }
+
+    const currentPercent = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
+    if (progressBar) progressBar.value = currentPercent;
+    if (percent) percent.textContent = `${currentPercent}%`;
+    if (message) {
+        message.textContent = currentPercent >= 100
+            ? 'Arquivo enviado; aguardando confirmação do servidor...'
+            : `Enviando ${file.name}...`;
+    }
+    if (detail) {
+        detail.textContent = `${formatFileSize(progress.loaded)} de ${formatFileSize(progress.total)} enviados.`;
+    }
+}
+
+function setPostDownloadUploadFinalizing() {
+    const message = document.getElementById('postDownloadUploadProgressMessage');
+    const progressBar = document.getElementById('postDownloadUploadProgressBar');
+    const percent = document.getElementById('postDownloadUploadProgressPercent');
+    const detail = document.getElementById('postDownloadUploadProgressDetail');
+
+    if (message) message.textContent = 'Upload concluído; finalizando a postagem...';
+    if (progressBar) progressBar.value = 100;
+    if (percent) percent.textContent = '100%';
+    if (detail) detail.textContent = 'Aguarde a confirmação do servidor antes de fechar esta janela.';
+}
+
 async function submitDownload() {
+    if (isSubmittingDownloadPost) return;
+
     const name = document.getElementById('downloadName').value.trim();
     const description = document.getElementById('downloadDesc').value;
     const isAdult = document.getElementById('downloadIsAdult')?.checked === true;
@@ -4804,6 +4875,18 @@ async function submitDownload() {
     }
 
     const uploadedFileIds = [];
+    const hasFileUpload = entries.some((entry) => entry.type === 'file');
+    const submitButton = document.getElementById('submitDownloadButton');
+    const closeButton = document.getElementById('closeBtnPostForm');
+    resetPostDownloadUploadProgress();
+    isSubmittingDownloadPost = true;
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+        submitButton.textContent = hasFileUpload ? 'Enviando arquivo...' : 'Postando...';
+    }
+    if (closeButton) closeButton.disabled = true;
+
     try {
         const links = [];
         for (const entry of entries) {
@@ -4821,7 +4904,10 @@ async function submitDownload() {
                 throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
             }
 
-            const uploadResponse = await AuthAPI.uploadDownloadFile(file);
+            showPostDownloadUploadProgress(file);
+            const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
+                updatePostDownloadUploadProgress(file, progress);
+            });
             if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                 throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
             }
@@ -4834,6 +4920,9 @@ async function submitDownload() {
             });
         }
 
+        if (hasFileUpload) {
+            setPostDownloadUploadFinalizing();
+        }
         const response = await AuthAPI.createDownload(name, description, { links, isAdult, membersOnly });
 
         if (response.success) {
@@ -4845,7 +4934,7 @@ async function submitDownload() {
             
             // Limpar formulário
             document.getElementById('postDownloadForm').reset();
-            closePostDownloadModal();
+            closePostDownloadModal(true);
             resetPostLinksUi();
             updateAddLinkButtonState();
             
@@ -4861,6 +4950,14 @@ async function submitDownload() {
         console.error('Erro ao postar download:', error);
         errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
         errorDiv.style.display = 'block';
+    } finally {
+        isSubmittingDownloadPost = false;
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.removeAttribute('aria-busy');
+            submitButton.textContent = 'Postar Download';
+        }
+        if (closeButton) closeButton.disabled = false;
     }
 }
 
