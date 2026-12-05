@@ -1643,16 +1643,16 @@ class AuthAPI {
             return await response.json();
         } catch (error) {
             console.error('Erro ao carregar configuração de envio de arquivos:', error);
-            return { success: false, enabled: false };
+            return { success: false, enabled: false, maxFileSizeMb: 100 };
         }
     }
 
-    static async updateDownloadUploadSettings(enabled) {
+    static async updateDownloadUploadSettings(enabled, maxFileSizeMb = 100) {
         try {
             const response = await fetch(`${API_URL}/admin/download-upload-settings`, {
                 method: 'PUT',
                 headers: this.getHeaders(true),
-                body: JSON.stringify({ enabled: Boolean(enabled) })
+                body: JSON.stringify({ enabled: Boolean(enabled), maxFileSizeMb: Number(maxFileSizeMb) })
             });
             return await response.json();
         } catch (error) {
