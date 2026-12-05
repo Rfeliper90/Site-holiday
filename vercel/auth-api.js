@@ -1898,26 +1898,76 @@ class AuthAPI {
 
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
     static async uploadDownloadFile(file, onProgress = null) {
+        let uploadId = '';
         try {
             const token = localStorage.getItem('token') || '';
             if (!token) {
                 return { success: false, message: 'Faça login para enviar arquivos.' };
             }
 
-            const form = new FormData();
-            form.append('file', file);
+            const headers = { Authorization: `Bearer ${token}` };
+            const parseResponse = async (response, operation) => {
+                const text = await response.text();
+                let result;
+                try {
+                    result = JSON.parse(text);
+                } catch {
+                    const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
+                    return {
+                        success: false,
+                        message: detail
+                            ? `${operation} falhou (HTTP ${response.status}): ${detail}`
+                            : `${operation} falhou (HTTP ${response.status}).`
+                    };
+                }
 
-            return await new Promise((resolve) => {
+                if (!response.ok || result?.success === false) {
+                    return {
+                        success: false,
+                        message: result?.message || `${operation} falhou (HTTP ${response.status}).`
+                    };
+                }
+                return result;
+            };
+
+            const startResponse = await fetch(`${API_URL}/downloads/upload-file/start`, {
+                method: 'POST',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    filename: file.name,
+                    contentType: file.type,
+                    size: file.size
+                })
+            });
+            const startResult = await parseResponse(startResponse, 'Preparação do upload');
+            if (!startResult?.success || !startResult?.upload) return startResult;
+
+            uploadId = String(startResult.upload.uploadId || '');
+            const chunkSize = Number(startResult.upload.chunkSize);
+            const chunkCount = Number(startResult.upload.chunkCount);
+            if (!uploadId || !Number.isSafeInteger(chunkSize) || chunkSize <= 0
+                || !Number.isSafeInteger(chunkCount) || chunkCount <= 0
+                || chunkCount !== Math.ceil(file.size / chunkSize)) {
+                throw new Error('O servidor retornou uma configuração de blocos inválida.');
+            }
+
+            const sendChunk = (chunkIndex, start, end) => new Promise((resolve) => {
                 const request = new XMLHttpRequest();
-                request.open('POST', `${API_URL}/downloads/upload-file`);
+                const chunk = file.slice(start, end, file.type);
+                const form = new FormData();
+                form.append('chunk', chunk, `chunk-${chunkIndex}.part`);
+                request.open(
+                    'POST',
+                    `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/chunks/${chunkIndex}`
+                );
                 request.setRequestHeader('Authorization', `Bearer ${token}`);
 
                 request.upload.addEventListener('progress', (event) => {
                     if (typeof onProgress === 'function') {
                         onProgress({
-                            loaded: event.loaded,
-                            total: event.total,
-                            lengthComputable: event.lengthComputable
+                            loaded: Math.min(end, start + event.loaded),
+                            total: file.size,
+                            lengthComputable: true
                         });
                     }
                 });
@@ -1931,9 +1981,10 @@ class AuthAPI {
                         const detail = text.replace(/\s+/g, ' ').trim().slice(0, 180);
                         resolve({
                             success: false,
+                            retryable: request.status === 0 || request.status >= 500,
                             message: detail
-                                ? `Upload do arquivo falhou (HTTP ${request.status}): ${detail}`
-                                : `Upload do arquivo falhou (HTTP ${request.status}).`
+                                ? `Bloco ${chunkIndex + 1}/${chunkCount} falhou (HTTP ${request.status}): ${detail}`
+                                : `Bloco ${chunkIndex + 1}/${chunkCount} falhou (HTTP ${request.status}).`
                         });
                         return;
                     }
@@ -1941,7 +1992,8 @@ class AuthAPI {
                     if (request.status < 200 || request.status >= 300 || result?.success === false) {
                         resolve({
                             success: false,
-                            message: result?.message || `Upload do arquivo falhou (HTTP ${request.status}).`
+                            retryable: request.status === 0 || request.status >= 500,
+                            message: result?.message || `Bloco ${chunkIndex + 1}/${chunkCount} falhou (HTTP ${request.status}).`
                         });
                         return;
                     }
@@ -1952,22 +2004,62 @@ class AuthAPI {
                 request.addEventListener('error', () => {
                     resolve({
                         success: false,
-                        message: 'A conexão com o servidor foi interrompida durante o upload. Isso pode ser instabilidade ou um limite da hospedagem. Verifique se a postagem apareceu antes de tentar novamente.'
+                        retryable: true,
+                        message: `A conexão caiu ao enviar o bloco ${chunkIndex + 1}/${chunkCount}.`
                     });
                 });
 
                 request.addEventListener('abort', () => {
                     resolve({
                         success: false,
-                        message: 'O envio do arquivo foi interrompido. Verifique se a postagem apareceu antes de tentar novamente.'
+                        retryable: false,
+                        message: `O envio do bloco ${chunkIndex + 1}/${chunkCount} foi interrompido.`
                     });
                 });
 
                 request.send(form);
             });
+
+            for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
+                const start = chunkIndex * chunkSize;
+                const end = Math.min(file.size, start + chunkSize);
+                let chunkResult;
+
+                for (let attempt = 0; attempt < 3; attempt += 1) {
+                    chunkResult = await sendChunk(chunkIndex, start, end);
+                    if (chunkResult?.success) break;
+                    if (!chunkResult?.retryable || attempt === 2) {
+                        throw new Error(chunkResult?.message || `Não foi possível enviar o bloco ${chunkIndex + 1}/${chunkCount}.`);
+                    }
+                }
+
+                if (typeof onProgress === 'function') {
+                    onProgress({
+                        loaded: end,
+                        total: file.size,
+                        lengthComputable: true
+                    });
+                }
+            }
+
+            const completeResponse = await fetch(
+                `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/complete`,
+                { method: 'POST', headers }
+            );
+            const completeResult = await parseResponse(completeResponse, 'Finalização do upload');
+            if (!completeResult?.success || !completeResult?.file?.url) {
+                throw new Error(completeResult?.message || 'Não foi possível finalizar o upload.');
+            }
+            return completeResult;
         } catch (error) {
             console.error('Erro ao enviar arquivo do download:', error);
-            return { success: false, message: error?.message || 'Erro de conexão durante o upload.' };
+            if (uploadId) {
+                await this.abortDownloadFile(`local-${uploadId}`);
+            }
+            return {
+                success: false,
+                message: error?.message || 'Erro de conexão durante o upload em partes.'
+            };
         }
     }
 
@@ -1976,7 +2068,10 @@ class AuthAPI {
         if (!safeUploadId) return { success: true };
 
         try {
-            const response = await fetch(`${API_URL}/downloads/upload/${encodeURIComponent(safeUploadId)}`, {
+            const isLocalUpload = safeUploadId.startsWith('local-');
+            const serverUploadId = isLocalUpload ? safeUploadId.slice('local-'.length) : safeUploadId;
+            const uploadPath = isLocalUpload ? 'upload-file' : 'upload';
+            const response = await fetch(`${API_URL}/downloads/${uploadPath}/${encodeURIComponent(serverUploadId)}`, {
                 method: 'DELETE',
                 headers: this.getHeaders(true)
             });
