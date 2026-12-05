@@ -29,9 +29,10 @@ const ANIMATED_PROFILE_CARD_THEMES = [
 const ENABLE_ANIMATED_DOWNLOAD_CARDS = true;
 
 const MAX_DOWNLOAD_LINKS = 3;
-const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 100;
+const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 2048;
+const DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB = 100;
 const VIRUSTOTAL_LOW_CONSENSUS_MAX = 3;
-let globalDownloadUploadMaxSizeMb = MAX_DOWNLOAD_UPLOAD_SIZE_MB;
+let globalDownloadUploadMaxSizeMb = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB;
 let MAX_DOWNLOAD_FILE_BYTES = globalDownloadUploadMaxSizeMb * 1024 * 1024;
 const PROFILE_TAGLINE_MAX_LENGTH = 100;
 const DOWNLOAD_FILE_ACCEPT = [
@@ -58,7 +59,17 @@ const DOWNLOAD_FILE_ACCEPT = [
 ].join(',');
 
 function getDownloadUploadSizeLimitMessage() {
-    return `Arquivo muito grande. Limite de ${globalDownloadUploadMaxSizeMb} MB para uploads de download.`;
+    const sizeLabel = globalDownloadUploadMaxSizeMb >= 1024 && globalDownloadUploadMaxSizeMb % 1024 === 0
+        ? `${globalDownloadUploadMaxSizeMb / 1024} GB`
+        : `${globalDownloadUploadMaxSizeMb} MB`;
+    return `Arquivo muito grande. Limite de ${sizeLabel} para uploads de download.`;
+}
+
+function formatDownloadUploadSize(maxFileSizeMb) {
+    const sizeMb = Number(maxFileSizeMb);
+    return sizeMb >= 1024 && sizeMb % 1024 === 0
+        ? `${sizeMb / 1024} GB`
+        : `${sizeMb} MB`;
 }
 const DOWNLOAD_LINK_FORMAT_OPTIONS = [
     { value: 'auto', label: 'Auto (detectar)' },
@@ -1441,14 +1452,14 @@ function buildPostLinkRowHtml(withRemoveButton = true) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${globalDownloadUploadMaxSizeMb} MB</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
             </div>
 
             <div class="download-file-picker" hidden>
                 <input type="file" class="downloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
-                <small class="download-file-hint">Máx.: ${globalDownloadUploadMaxSizeMb} MB</small>
+                <small class="download-file-hint">Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
             </div>
         </div>
     `;
@@ -1553,7 +1564,7 @@ function syncPostLinkRowMode(row) {
         fileButton.textContent = canUpload ? 'Escolher arquivo' : 'Indisponível';
     }
     if (fileHint) {
-        fileHint.textContent = canUpload ? `Máx.: ${globalDownloadUploadMaxSizeMb} MB` : 'Indisponível';
+        fileHint.textContent = canUpload ? `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}` : 'Indisponível';
     }
     if (!useFile && fileInput) {
         fileInput.value = '';
@@ -1717,7 +1728,7 @@ function syncDownloadUploadPermissionUi() {
         }
         if (picker) picker.hidden = canUpload && useFileToggle?.checked !== true;
         if (hint) hint.textContent = canUpload
-            ? (row.dataset.existingFileUrl ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${globalDownloadUploadMaxSizeMb} MB`)
+            ? (row.dataset.existingFileUrl ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`)
             : 'Indisponível';
     });
 
@@ -1725,7 +1736,7 @@ function syncDownloadUploadPermissionUi() {
         const hint = row.querySelector('small');
         if (!hint) return;
         hint.textContent = canUpload
-            ? `Arquivo até ${globalDownloadUploadMaxSizeMb} MB`
+            ? `Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`
             : 'Indisponível';
         hint.hidden = false;
         hint.style.cssText = 'color:rgba(255,255,255,.65);font-weight:600;';
@@ -1967,7 +1978,7 @@ async function loadGlobalDownloadUploadsSetting() {
         if (response?.success !== true) {
             throw new Error(response?.message || 'Não foi possível carregar as configurações de envio.');
         }
-        const maxFileSizeMb = Number(response.maxFileSizeMb ?? MAX_DOWNLOAD_UPLOAD_SIZE_MB);
+        const maxFileSizeMb = Number(response.maxFileSizeMb ?? DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB);
         if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > MAX_DOWNLOAD_UPLOAD_SIZE_MB) {
             throw new Error('O servidor retornou um limite de upload inválido.');
         }
@@ -1978,8 +1989,8 @@ async function loadGlobalDownloadUploadsSetting() {
     } catch (error) {
         console.error('[DOWNLOADS] Erro ao carregar configurações de envio:', error);
         globalDownloadUploadsEnabled = false;
-        globalDownloadUploadMaxSizeMb = MAX_DOWNLOAD_UPLOAD_SIZE_MB;
-        MAX_DOWNLOAD_FILE_BYTES = MAX_DOWNLOAD_UPLOAD_SIZE_MB * 1024 * 1024;
+        globalDownloadUploadMaxSizeMb = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB;
+        MAX_DOWNLOAD_FILE_BYTES = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB * 1024 * 1024;
         syncDownloadUploadPermissionUi();
     }
 }
@@ -4234,13 +4245,13 @@ function showEditDownloadForm(download) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${globalDownloadUploadMaxSizeMb} MB</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
             </div>
             <div class="download-file-picker edit-download-file-picker" ${useFile ? '' : 'hidden'}>
                 <input type="file" class="editDownloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn edit-download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(normalizedUrl.split('/').pop() || 'Arquivo atual mantido') : 'Nenhum arquivo escolhido'}</span>
-                    <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${globalDownloadUploadMaxSizeMb} MB`}</small>
+                    <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`}</small>
             </div>
         `;
         row.querySelector('.editDownloadLinkInput').value = useLink ? normalizedUrl : '';
@@ -4290,7 +4301,7 @@ function showEditDownloadForm(download) {
         if (filePicker) filePicker.hidden = canUpload && !useFile;
         const fileHint = row.querySelector('.download-file-hint');
         if (fileHint) fileHint.textContent = canUpload
-            ? (existingFileUrl && useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${globalDownloadUploadMaxSizeMb} MB`)
+            ? (existingFileUrl && useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`)
             : 'Indisponível';
 
         if (!useFile && fileInput) {
