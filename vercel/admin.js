@@ -1897,26 +1897,67 @@ function attachEventListeners() {
     // Gerenciar permissões de postagem
     const globalDownloadUploadsEnabled = document.getElementById('globalDownloadUploadsEnabled');
     const saveGlobalDownloadUploadsEnabled = document.getElementById('saveGlobalDownloadUploadsEnabled');
-    if (globalDownloadUploadsEnabled) {
+    const downloadUploadLimitMb = document.getElementById('downloadUploadLimitMb');
+    const downloadUploadLimitValue = document.getElementById('downloadUploadLimitValue');
+    const downloadUploadSettingsStatus = document.getElementById('downloadUploadSettingsStatus');
+    const setDownloadUploadSettingsStatus = (message, isError = false) => {
+        if (!downloadUploadSettingsStatus) return;
+        downloadUploadSettingsStatus.textContent = message;
+        downloadUploadSettingsStatus.style.color = isError ? '#FCA5A5' : 'rgba(255,255,255,.72)';
+    };
+    const setDownloadUploadSettingsDisabled = (disabled) => {
+        if (globalDownloadUploadsEnabled) globalDownloadUploadsEnabled.disabled = disabled;
+        if (downloadUploadLimitMb) downloadUploadLimitMb.disabled = disabled;
+        if (saveGlobalDownloadUploadsEnabled) saveGlobalDownloadUploadsEnabled.disabled = disabled;
+    };
+    if (globalDownloadUploadsEnabled && downloadUploadLimitMb && saveGlobalDownloadUploadsEnabled) {
+        setDownloadUploadSettingsStatus('Carregando configuração...');
         AuthAPI.getDownloadUploadSettings().then((settings) => {
-            if (settings.success) {
-                globalDownloadUploadsEnabled.checked = settings.enabled === true;
+            if (settings?.success !== true) {
+                throw new Error(settings?.message || 'Não foi possível carregar a configuração.');
             }
+            const maxFileSizeMb = Number(settings.maxFileSizeMb ?? 100);
+            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 100) {
+                throw new Error('O servidor retornou um limite de upload inválido.');
+            }
+            globalDownloadUploadsEnabled.checked = settings.enabled === true;
+            downloadUploadLimitMb.value = String(maxFileSizeMb);
+            if (downloadUploadLimitValue) downloadUploadLimitValue.textContent = `${maxFileSizeMb} MB`;
+            setDownloadUploadSettingsDisabled(false);
+            setDownloadUploadSettingsStatus('');
         }).catch((error) => {
-            console.error('[ADMIN] Erro ao carregar configuração global de arquivos:', error);
+            console.error('[ADMIN] Erro ao carregar configuração de arquivos:', error);
+            setDownloadUploadSettingsStatus(error.message || 'Erro ao carregar configuração.', true);
         });
     }
-    if (saveGlobalDownloadUploadsEnabled) {
+    downloadUploadLimitMb?.addEventListener('input', () => {
+        if (downloadUploadLimitValue) {
+            downloadUploadLimitValue.textContent = `${downloadUploadLimitMb.value} MB`;
+        }
+    });
+    if (saveGlobalDownloadUploadsEnabled && globalDownloadUploadsEnabled && downloadUploadLimitMb) {
         saveGlobalDownloadUploadsEnabled.addEventListener('click', async () => {
-            saveGlobalDownloadUploadsEnabled.disabled = true;
+            const maxFileSizeMb = Number(downloadUploadLimitMb.value);
+            if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 100) {
+                setDownloadUploadSettingsStatus('Escolha um limite entre 1 e 100 MB.', true);
+                return;
+            }
+            setDownloadUploadSettingsDisabled(true);
+            setDownloadUploadSettingsStatus('Salvando configuração...');
             try {
-                const settings = await AuthAPI.updateDownloadUploadSettings(globalDownloadUploadsEnabled?.checked === true);
-                showMessage(
-                    settings.success ? settings.message : (settings.message || 'Não foi possível salvar a configuração global.'),
-                    settings.success ? 'success' : 'error'
+                const settings = await AuthAPI.updateDownloadUploadSettings(
+                    globalDownloadUploadsEnabled.checked,
+                    maxFileSizeMb
                 );
+                if (settings?.success !== true) {
+                    throw new Error(settings?.message || 'Não foi possível salvar a configuração.');
+                }
+                setDownloadUploadSettingsStatus(settings.message || 'Configuração salva.');
+            } catch (error) {
+                console.error('[ADMIN] Erro ao salvar configuração de arquivos:', error);
+                setDownloadUploadSettingsStatus(error.message || 'Erro ao salvar configuração.', true);
             } finally {
-                saveGlobalDownloadUploadsEnabled.disabled = false;
+                setDownloadUploadSettingsDisabled(false);
             }
         });
     }
