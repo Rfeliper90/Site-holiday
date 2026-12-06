@@ -1986,9 +1986,11 @@ async function loadGlobalDownloadUploadsSetting() {
                 headers: AuthAPI.getHeaders(true)
             });
             if (settingsResponse.status === 404) {
-                throw new Error('A API ainda não tem limites individuais. Atualize o backend da Discloud.');
+                console.warn('[DOWNLOADS] A API ainda não oferece limites individuais; usando a configuração global até a atualização da Discloud.');
+                response = await AuthAPI.getDownloadUploadSettings();
+            } else {
+                response = await settingsResponse.json();
             }
-            response = await settingsResponse.json();
         } else {
             response = await AuthAPI.getDownloadUploadSettings();
         }
