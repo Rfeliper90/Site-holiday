@@ -1898,8 +1898,17 @@ function attachEventListeners() {
     const globalDownloadUploadsEnabled = document.getElementById('globalDownloadUploadsEnabled');
     const saveGlobalDownloadUploadsEnabled = document.getElementById('saveGlobalDownloadUploadsEnabled');
     const downloadUploadLimitMb = document.getElementById('downloadUploadLimitMb');
+    const downloadUploadLimitMbInput = document.getElementById('downloadUploadLimitMbInput');
     const downloadUploadLimitValue = document.getElementById('downloadUploadLimitValue');
     const downloadUploadSettingsStatus = document.getElementById('downloadUploadSettingsStatus');
+    const downloadUploadUserSearch = document.getElementById('downloadUploadUserSearch');
+    const downloadUploadUserLimitsList = document.getElementById('downloadUploadUserLimitsList');
+    const downloadUploadUserLimitsStatus = document.getElementById('downloadUploadUserLimitsStatus');
+    const downloadUploadUserLimits = new Map();
+    let downloadUploadUsers = [];
+    const formatUploadLimitLabel = (sizeMb) => sizeMb >= 1024 && sizeMb % 1024 === 0
+        ? `${sizeMb / 1024} GB`
+        : `${sizeMb} MB`;
     const setDownloadUploadSettingsStatus = (message, isError = false) => {
         if (!downloadUploadSettingsStatus) return;
         downloadUploadSettingsStatus.textContent = message;
@@ -1908,7 +1917,11 @@ function attachEventListeners() {
     const setDownloadUploadSettingsDisabled = (disabled) => {
         if (globalDownloadUploadsEnabled) globalDownloadUploadsEnabled.disabled = disabled;
         if (downloadUploadLimitMb) downloadUploadLimitMb.disabled = disabled;
+        if (downloadUploadLimitMbInput) downloadUploadLimitMbInput.disabled = disabled;
         if (saveGlobalDownloadUploadsEnabled) saveGlobalDownloadUploadsEnabled.disabled = disabled;
+    };
+    const updateDownloadUploadLimitValue = (sizeMb) => {
+        if (downloadUploadLimitValue) downloadUploadLimitValue.textContent = formatUploadLimitLabel(sizeMb);
     };
     if (globalDownloadUploadsEnabled && downloadUploadLimitMb && saveGlobalDownloadUploadsEnabled) {
         setDownloadUploadSettingsStatus('Carregando configuração...');
@@ -1921,30 +1934,35 @@ function attachEventListeners() {
                 throw new Error('O servidor retornou um limite de upload inválido.');
             }
             globalDownloadUploadsEnabled.checked = settings.enabled === true;
-            downloadUploadLimitMb.value = String(maxFileSizeMb);
-            if (downloadUploadLimitValue) {
-                downloadUploadLimitValue.textContent = maxFileSizeMb >= 1024 && maxFileSizeMb % 1024 === 0
-                    ? `${maxFileSizeMb / 1024} GB`
-                    : `${maxFileSizeMb} MB`;
+            if (downloadUploadLimitMbInput) {
+                downloadUploadLimitMbInput.value = String(maxFileSizeMb);
             }
+            downloadUploadLimitMb.value = String(Math.min(2048, Math.max(10, Math.round(maxFileSizeMb / 10) * 10)));
+            updateDownloadUploadLimitValue(maxFileSizeMb);
             setDownloadUploadSettingsDisabled(false);
             setDownloadUploadSettingsStatus('');
+            renderDownloadUploadUserLimits();
         }).catch((error) => {
             console.error('[ADMIN] Erro ao carregar configuração de arquivos:', error);
             setDownloadUploadSettingsStatus(error.message || 'Erro ao carregar configuração.', true);
         });
     }
     downloadUploadLimitMb?.addEventListener('input', () => {
-        if (downloadUploadLimitValue) {
-            const sizeMb = Number(downloadUploadLimitMb.value);
-            downloadUploadLimitValue.textContent = sizeMb >= 1024 && sizeMb % 1024 === 0
-                ? `${sizeMb / 1024} GB`
-                : `${sizeMb} MB`;
+        const sizeMb = Number(downloadUploadLimitMb.value);
+        if (downloadUploadLimitMbInput) downloadUploadLimitMbInput.value = String(sizeMb);
+        updateDownloadUploadLimitValue(sizeMb);
+    });
+    downloadUploadLimitMbInput?.addEventListener('input', () => {
+        const sizeMb = Number(downloadUploadLimitMbInput.value);
+        if (!Number.isInteger(sizeMb) || sizeMb < 1 || sizeMb > 2048) return;
+        if (downloadUploadLimitMb) {
+            downloadUploadLimitMb.value = String(Math.min(2048, Math.max(10, Math.round(sizeMb / 10) * 10)));
         }
+        updateDownloadUploadLimitValue(sizeMb);
     });
     if (saveGlobalDownloadUploadsEnabled && globalDownloadUploadsEnabled && downloadUploadLimitMb) {
         saveGlobalDownloadUploadsEnabled.addEventListener('click', async () => {
-            const maxFileSizeMb = Number(downloadUploadLimitMb.value);
+            const maxFileSizeMb = Number(downloadUploadLimitMbInput?.value ?? downloadUploadLimitMb.value);
             if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 2048) {
                 setDownloadUploadSettingsStatus('Escolha um limite entre 1 MB e 2 GB.', true);
                 return;
@@ -1960,6 +1978,7 @@ function attachEventListeners() {
                     throw new Error(settings?.message || 'Não foi possível salvar a configuração.');
                 }
                 setDownloadUploadSettingsStatus(settings.message || 'Configuração salva.');
+                renderDownloadUploadUserLimits();
             } catch (error) {
                 console.error('[ADMIN] Erro ao salvar configuração de arquivos:', error);
                 setDownloadUploadSettingsStatus(error.message || 'Erro ao salvar configuração.', true);
@@ -1968,6 +1987,121 @@ function attachEventListeners() {
             }
         });
     }
+
+    const setDownloadUploadUserLimitsStatus = (message, isError = false) => {
+        if (!downloadUploadUserLimitsStatus) return;
+        downloadUploadUserLimitsStatus.textContent = message;
+        downloadUploadUserLimitsStatus.style.color = isError ? '#FCA5A5' : 'rgba(255,255,255,.72)';
+    };
+    const renderDownloadUploadUserLimits = () => {
+        if (!downloadUploadUserLimitsList) return;
+        const searchTerm = String(downloadUploadUserSearch?.value || '').trim().toLowerCase();
+        const filteredUsers = downloadUploadUsers.filter((user) => {
+            const userId = Number(user.id);
+            const displayName = String(user.nickname || [user.firstName, user.lastName].filter(Boolean).join(' ') || '').trim();
+            return !searchTerm || displayName.toLowerCase().includes(searchTerm) || String(userId).includes(searchTerm);
+        });
+
+        if (filteredUsers.length === 0) {
+            downloadUploadUserLimitsList.innerHTML = '<p style="color:rgba(255,255,255,.68);">Nenhum usuário encontrado.</p>';
+            return;
+        }
+
+        const defaultLimitMb = Number(downloadUploadLimitMbInput?.value || downloadUploadLimitMb?.value || 100);
+        downloadUploadUserLimitsList.innerHTML = filteredUsers.map((user) => {
+            const userId = Number(user.id);
+            if (!Number.isSafeInteger(userId) || userId < 1) return '';
+            const name = String(user.nickname || [user.firstName, user.lastName].filter(Boolean).join(' ') || `Usuário ${userId}`);
+            const override = downloadUploadUserLimits.get(userId);
+            const hasOverride = Number.isInteger(override);
+            const currentLimitLabel = hasOverride
+                ? formatUploadLimitLabel(override)
+                : `Padrão global (${formatUploadLimitLabel(defaultLimitMb)})`;
+            return `
+                <div role="listitem" data-user-id="${userId}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid rgba(236,72,153,.28);border-radius:8px;background:rgba(0,0,0,.16);">
+                    <div style="min-width:180px;flex:1;">
+                        <strong>${escapeHtmlAdmin(name)}</strong>
+                        <small style="display:block;margin-top:3px;color:rgba(255,255,255,.62);">ID ${userId} · Limite atual: ${escapeHtmlAdmin(currentLimitLabel)}</small>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                        <label for="downloadUploadUserLimit-${userId}" style="color:rgba(255,255,255,.75);">Novo limite:</label>
+                        <input id="downloadUploadUserLimit-${userId}" class="download-upload-user-limit-input" type="number" min="1" max="2048" step="1" value="${hasOverride ? override : ''}" placeholder="${defaultLimitMb}" aria-label="Limite de upload em MB para ${escapeHtmlAdmin(name)}" style="width:100px;padding:7px;border:1px solid rgba(236,72,153,.55);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                        <span style="color:rgba(255,255,255,.7);">MB</span>
+                        <button type="button" data-action="save" style="padding:7px 10px;border:0;border-radius:6px;background:#7C3AED;color:white;font-weight:700;cursor:pointer;">Salvar</button>
+                        <button type="button" data-action="reset" ${hasOverride ? '' : 'disabled'} style="padding:7px 10px;border:1px solid rgba(255,255,255,.2);border-radius:6px;background:rgba(255,255,255,.08);color:white;cursor:${hasOverride ? 'pointer' : 'not-allowed'};opacity:${hasOverride ? '1' : '.5'};">Usar padrão</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    };
+    const loadDownloadUploadUserLimits = async () => {
+        if (!downloadUploadUserLimitsList) return;
+        try {
+            const [usersResult, limitsResult] = await Promise.all([
+                AuthAPI.getAdminUsers(),
+                AuthAPI.getDownloadUploadUserLimits()
+            ]);
+            if (usersResult?.success !== true || !Array.isArray(usersResult.users)) {
+                throw new Error(usersResult?.message || 'Não foi possível carregar a lista de usuários.');
+            }
+            if (limitsResult?.success !== true || !Array.isArray(limitsResult.userLimits)) {
+                throw new Error(limitsResult?.message || 'Não foi possível carregar os limites individuais.');
+            }
+            downloadUploadUsers = usersResult.users.filter((user) => user.isExampleEmail !== true);
+            downloadUploadUserLimits.clear();
+            limitsResult.userLimits.forEach((entry) => {
+                const userId = Number(entry.userId);
+                const maxFileSizeMb = Number(entry.maxFileSizeMb);
+                if (Number.isSafeInteger(userId) && userId > 0 && Number.isInteger(maxFileSizeMb) && maxFileSizeMb >= 1 && maxFileSizeMb <= 2048) {
+                    downloadUploadUserLimits.set(userId, maxFileSizeMb);
+                }
+            });
+            renderDownloadUploadUserLimits();
+            setDownloadUploadUserLimitsStatus('');
+        } catch (error) {
+            console.error('[ADMIN] Erro ao carregar limites individuais de upload:', error);
+            downloadUploadUserLimitsList.innerHTML = `<p style="color:#FCA5A5;">${escapeHtmlAdmin(error.message || 'Erro ao carregar limites individuais.')}</p>`;
+        }
+    };
+    downloadUploadUserSearch?.addEventListener('input', renderDownloadUploadUserLimits);
+    downloadUploadUserLimitsList?.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action]');
+        const row = button?.closest('[data-user-id]');
+        if (!button || !row) return;
+        const userId = Number(row.dataset.userId);
+        if (!Number.isSafeInteger(userId) || userId < 1) return;
+
+        button.disabled = true;
+        setDownloadUploadUserLimitsStatus(button.dataset.action === 'reset' ? 'Restaurando limite padrão...' : 'Salvando limite individual...');
+        try {
+            let result;
+            if (button.dataset.action === 'reset') {
+                result = await AuthAPI.resetDownloadUploadUserLimit(userId);
+            } else {
+                const input = row.querySelector('.download-upload-user-limit-input');
+                const maxFileSizeMb = Number(input?.value);
+                if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 2048) {
+                    throw new Error('Informe um limite inteiro entre 1 e 2048 MB.');
+                }
+                result = await AuthAPI.setDownloadUploadUserLimit(userId, maxFileSizeMb);
+            }
+            if (result?.success !== true) {
+                throw new Error(result?.message || 'Não foi possível salvar o limite individual.');
+            }
+            if (button.dataset.action === 'reset') {
+                downloadUploadUserLimits.delete(userId);
+            } else {
+                downloadUploadUserLimits.set(userId, Number(result.maxFileSizeMb));
+            }
+            renderDownloadUploadUserLimits();
+            setDownloadUploadUserLimitsStatus(result.message || 'Limite individual atualizado.');
+        } catch (error) {
+            setDownloadUploadUserLimitsStatus(error.message || 'Erro ao atualizar limite individual.', true);
+        } finally {
+            button.disabled = false;
+        }
+    });
+    loadDownloadUploadUserLimits();
 
     const grantPermissionForm = document.getElementById('grantPermissionForm');
     if (grantPermissionForm) {
