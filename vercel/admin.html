@@ -2977,7 +2977,7 @@
                 <p>Defina o tamanho máximo dos arquivos enviados nas postagens de Downloads e se esse recurso fica disponível no site.</p>
                 <div class="admin-tab-tags">
                     <span class="admin-tab-tag">Máximo de 2 GB</span>
-                    <span class="admin-tab-tag">Controle global</span>
+                    <span class="admin-tab-tag">Padrão global + limites individuais</span>
                     <span class="admin-tab-tag">Indisponível quando desativado</span>
                 </div>
             </div>
@@ -2991,15 +2991,32 @@
                     Quando desativado, o botão de envio permanece visível, mas bloqueado e marcado como “Indisponível”.
                 </p>
                 <label for="downloadUploadLimitMb" style="display:block;margin-top:18px;color:#F9A8D4;font-weight:700;">
-                    Tamanho máximo por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb" aria-live="polite">100 MB</output>
+                    Limite padrão por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb downloadUploadLimitMbInput" aria-live="polite">100 MB</output>
                 </label>
-                <input id="downloadUploadLimitMb" type="range" min="1" max="2048" step="1" value="100" disabled style="width:100%;max-width:560px;accent-color:#EC4899;">
-                <div style="display:flex;justify-content:space-between;max-width:560px;color:rgba(255,255,255,.58);font-size:12px;">
-                    <span>1 MB</span>
+                <input id="downloadUploadLimitMb" type="range" min="10" max="2048" step="10" value="100" disabled aria-label="Ajuste aproximado do limite padrão" style="width:100%;max-width:760px;accent-color:#EC4899;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                    <label for="downloadUploadLimitMbInput" style="color:rgba(255,255,255,.75);font-size:13px;">Valor exato em MB:</label>
+                    <input id="downloadUploadLimitMbInput" type="number" min="1" max="2048" step="1" value="100" disabled aria-label="Limite padrão exato em megabytes" style="width:120px;padding:7px 9px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                    <small style="color:rgba(255,255,255,.58);">O controle deslizante ajusta em passos de 10 MB; use o campo para definir, por exemplo, exatamente 500 MB.</small>
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:760px;color:rgba(255,255,255,.58);font-size:12px;">
+                    <span>10 MB</span>
                     <span>2 GB</span>
                 </div>
                 <button type="button" id="saveGlobalDownloadUploadsEnabled" disabled style="margin-top:16px;padding:9px 14px;background:#7C3AED;border:none;border-radius:6px;color:white;font-weight:700;cursor:pointer;">Salvar configuração</button>
                 <p id="downloadUploadSettingsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
+            </div>
+            <div class="admin-section">
+                <h2>Limites individuais por usuário</h2>
+                <p style="color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;">
+                    Sem um limite individual, a pessoa usa o padrão global. Um limite individual substitui o padrão e pode ser definido entre 1 MB e 2 GB. A opção global de envio continua valendo para todos.
+                </p>
+                <label for="downloadUploadUserSearch" style="display:block;margin-bottom:8px;color:#F9A8D4;font-weight:700;">Buscar usuário</label>
+                <input id="downloadUploadUserSearch" type="search" placeholder="Nome ou ID do usuário" style="width:100%;max-width:420px;padding:9px 10px;margin-bottom:12px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                <div id="downloadUploadUserLimitsList" role="list" aria-live="polite" style="display:grid;gap:10px;">
+                    <p style="color:rgba(255,255,255,.68);">Carregando usuários...</p>
+                </div>
+                <p id="downloadUploadUserLimitsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
             </div>
         </div>
 
@@ -3129,8 +3146,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261204-download-limit-1"></script>
+    <script src="auth-api.js?v=20261206-user-upload-limits-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261204-download-limit-1"></script>
+    <script src="admin.js?v=20261206-user-upload-limits-1"></script>
 </body>
 </html>
