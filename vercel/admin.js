@@ -1993,6 +1993,33 @@ function attachEventListeners() {
         downloadUploadUserLimitsStatus.textContent = message;
         downloadUploadUserLimitsStatus.style.color = isError ? '#FCA5A5' : 'rgba(255,255,255,.72)';
     };
+    const requestDownloadUploadUserLimitApi = async (action, userId = null, maxFileSizeMb = null) => {
+        const method = action === 'list' ? 'GET' : action === 'save' ? 'PUT' : 'DELETE';
+        const endpoint = `${API_URL}/admin/download-upload-user-limits${userId === null ? '' : `/${encodeURIComponent(userId)}`}`;
+        const options = {
+            method,
+            headers: AuthAPI.getHeaders(true)
+        };
+        if (action === 'save') {
+            options.body = JSON.stringify({ maxFileSizeMb: Number(maxFileSizeMb) });
+        }
+
+        const response = await fetch(endpoint, options);
+        if (response.status === 404) {
+            return {
+                success: false,
+                message: 'A API ainda não tem os limites individuais. Atualize o backend da Discloud e tente novamente.'
+            };
+        }
+        try {
+            return await response.json();
+        } catch {
+            return {
+                success: false,
+                message: `Resposta inválida da API ao ${action === 'list' ? 'carregar' : 'salvar'} limites (HTTP ${response.status}).`
+            };
+        }
+    };
     const renderDownloadUploadUserLimits = () => {
         if (!downloadUploadUserLimitsList) return;
         const searchTerm = String(downloadUploadUserSearch?.value || '').trim().toLowerCase();
@@ -2039,7 +2066,7 @@ function attachEventListeners() {
         try {
             const [usersResult, limitsResult] = await Promise.all([
                 AuthAPI.getAdminUsers(),
-                AuthAPI.getDownloadUploadUserLimits()
+                requestDownloadUploadUserLimitApi('list')
             ]);
             if (usersResult?.success !== true || !Array.isArray(usersResult.users)) {
                 throw new Error(usersResult?.message || 'Não foi possível carregar a lista de usuários.');
@@ -2076,14 +2103,14 @@ function attachEventListeners() {
         try {
             let result;
             if (button.dataset.action === 'reset') {
-                result = await AuthAPI.resetDownloadUploadUserLimit(userId);
+                result = await requestDownloadUploadUserLimitApi('reset', userId);
             } else {
                 const input = row.querySelector('.download-upload-user-limit-input');
                 const maxFileSizeMb = Number(input?.value);
                 if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > 2048) {
                     throw new Error('Informe um limite inteiro entre 1 e 2048 MB.');
                 }
-                result = await AuthAPI.setDownloadUploadUserLimit(userId, maxFileSizeMb);
+                result = await requestDownloadUploadUserLimitApi('save', userId, maxFileSizeMb);
             }
             if (result?.success !== true) {
                 throw new Error(result?.message || 'Não foi possível salvar o limite individual.');
