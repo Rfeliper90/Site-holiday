@@ -5,18 +5,51 @@ import fs from 'fs';
 import { promises as fsPromises } from 'fs';
 import { fileURLToPath } from 'url';
 import jwt from 'jsonwebtoken';
+import {
+    ALLOWED_DOWNLOAD_FILE_EXTS,
+    DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP,
+    DOWNLOAD_UPLOAD_RESERVATION_TTL_MS,
+    DOWNLOAD_STORAGE_CAP_BYTES,
+    DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB,
+    MAX_DOWNLOAD_UPLOAD_BYTES,
+    createDownloadObjectKey,
+    createDownloadUploadId,
+    createPresignedDownloadRead,
+    createPresignedDownloadUpload,
+    deleteDownloadObject,
+    getDownloadUploadMaxFileSizeBytes,
+    getDownloadUploadMetadata,
+    inspectDownloadObject,
+    isValidDownloadUploadId,
+    listStoredDownloadObjects,
+    sanitizeDownloadFilename
+} from '../utils/r2-download-storage.js';
+import {
+    DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+    assembleDownloadUploadChunks,
+    getDownloadUploadChunkByteLength,
+    getDownloadUploadChunkCount
+} from '../utils/download-upload-chunks.js';
+import { resolveDownloadUploadMaxFileSizeMb } from '../utils/download-upload-limit.js';
 import Download from '../models/Download.js';
 import User from '../models/User.js';
-import Rank from '../models/Rank.js';
 import Trophy from '../models/Trophy.js';
+import Rank from '../models/Rank.js';
 import PostageRank from '../models/PostageRank.js';
 import DownloadComment from '../models/DownloadComment.js';
 import Notification from '../models/Notification.js';
 import AchievementNotification from '../models/AchievementNotification.js';
 import { protect } from '../middleware/auth.js';
-import { commentRateLimiter, reactionRateLimiter, postRateLimiter } from '../middleware/rate-limit.js';
+import {
+    commentRateLimiter,
+    downloadUploadRateLimiter,
+    downloadUploadChunkRateLimiter,
+    reactionRateLimiter,
+    postRateLimiter
+} from '../middleware/rate-limit.js';
 import { getJwtSecret } from '../config/jwt-secret.js';
 import db from '../config/database.js';
+import { getMostAdvancedProgressionRank, getProgressionRankOrder } from '../utils/progression-rank.js';
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
@@ -39,23 +72,6 @@ const LIKE_ACHIEVEMENT_GROUP = 'like_achievement';
 const FIXED_AUTO_RANK_KEY = 'fixed:auto';
 const FIXED_MANUAL_RANK_KEY = 'fixed:manual';
 const ALLOWED_FIXED_RANK_KEYS = new Set([FIXED_AUTO_RANK_KEY, FIXED_MANUAL_RANK_KEY]);
-const PROGRESSION_RANK_SEQUENCE = [
-    'membro inicial',
-    'membro novato',
-    'membro iniciado',
-    'membro aprendiz',
-    'membro experiente',
-    'membro adepto',
-    'membro especialista',
-    'membro mestre',
-    'grande mestre',
-    'membro lendário',
-    'membro mítico',
-    'membro transcendente',
-    'membro eterno',
-    'membro imortal'
-];
-const PROGRESSION_RANK_ORDER = new Map(PROGRESSION_RANK_SEQUENCE.map((name, index) => [name, index]));
 const LIKE_ACHIEVEMENT_RANKS = [
     { minLikes: 3, name: 'Reacao Inicial', color: '#38BDF8', icon: 'L3', description: 'Conquistado ao atingir 3 likes recebidos' },
     { minLikes: 8, name: 'Apreciado', color: '#60A5FA', icon: 'L8', description: 'Conquistado ao atingir 8 likes recebidos' },
@@ -115,17 +131,23 @@ const ALLOWED_ANIMATED_VISUAL_MODES = new Set(['theme', 'gif']);
 const COMMENT_ATTACHMENTS_DIR = path.join(__dirname, '../../uploads/comment-files');
 const MAX_COMMENT_ATTACHMENT_BYTES = 500 * 1024 * 1024; // 500MB
 const DOWNLOAD_FILES_DIR = path.join(__dirname, '../../uploads/download-files');
-const MAX_DOWNLOAD_UPLOAD_BYTES = Number(process.env.MAX_DOWNLOAD_UPLOAD_BYTES) > 0
-    ? Number(process.env.MAX_DOWNLOAD_UPLOAD_BYTES)
-    : 500 * 1024 * 1024; // 500MB
-const ALLOWED_DOWNLOAD_FILE_EXTS = new Set([
-    '.apk', '.exe', '.msi', '.zip', '.rar', '.7z',
-    '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt',
-    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg',
-    '.mp3', '.mp4', '.iso'
-]);
+const DOWNLOAD_UPLOAD_CHUNKS_DIR = path.join(__dirname, '../../uploads/.download-upload-chunks');
+const DOWNLOAD_UPLOAD_CHUNK_TTL_MS = DOWNLOAD_UPLOAD_RESERVATION_TTL_MS;
+const downloadUploadChunkSessions = new Map();
+let downloadUploadChunkStagingReady;
+function initializeDownloadUploadChunkStaging() {
+    if (!downloadUploadChunkStagingReady) {
+        downloadUploadChunkStagingReady = fsPromises.rm(DOWNLOAD_UPLOAD_CHUNKS_DIR, {
+            recursive: true,
+            force: true
+        }).then(() => fsPromises.mkdir(DOWNLOAD_UPLOAD_CHUNKS_DIR, { recursive: true }));
+    }
+    return downloadUploadChunkStagingReady;
+}
+
 const ALLOWED_DOWNLOAD_FILE_MIMES = new Set([
     'application/vnd.android.package-archive',
+    'application/java-archive',
     'application/x-msdownload',
     'application/x-msdos-program',
     'application/x-dosexec',
@@ -217,48 +239,44 @@ const downloadFileStorage = multer.diskStorage({
     }
 });
 
-const downloadFileUpload = multer({
-    storage: downloadFileStorage,
-    limits: { fileSize: MAX_DOWNLOAD_UPLOAD_BYTES },
-    fileFilter: (req, file, cb) => {
-        const ext = String(path.extname(file.originalname || '')).toLowerCase();
-        const mime = String(file.mimetype || '').toLowerCase();
-        const isAllowed = ALLOWED_DOWNLOAD_FILE_EXTS.has(ext) || ALLOWED_DOWNLOAD_FILE_MIMES.has(mime);
-        if (isAllowed) return cb(null, true);
-        cb(new Error('Tipo de arquivo não suportado para upload de download.'));
+const downloadUploadChunkStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, req.downloadUploadChunkSession.directory);
+    },
+    filename: (req, file, cb) => {
+        const index = String(req.downloadUploadChunkIndex).padStart(6, '0');
+        cb(null, `chunk-${index}.part`);
     }
 });
 
-const DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP = {
-    '.apk': 'apk',
-    '.exe': 'exe',
-    '.msi': 'msi',
-    '.zip': 'zip',
-    '.rar': 'rar',
-    '.7z': '7z',
-    '.pdf': 'pdf',
-    '.doc': 'doc',
-    '.docx': 'doc',
-    '.xls': 'xls',
-    '.xlsx': 'xls',
-    '.ppt': 'ppt',
-    '.pptx': 'ppt',
-    '.txt': 'txt',
-    '.jpg': 'jpg',
-    '.jpeg': 'jpg',
-    '.png': 'png',
-    '.gif': 'gif',
-    '.webp': 'webp',
-    '.svg': 'svg',
-    '.mp3': 'mp3',
-    '.mp4': 'mp4',
-    '.iso': 'iso'
-};
+const downloadUploadChunkMiddleware = multer({
+    storage: downloadUploadChunkStorage,
+    limits: {
+        fileSize: DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+        files: 1,
+        fields: 0
+    }
+}).single('chunk');
+
+function createDownloadFileUploadMiddleware(maxFileSizeBytes) {
+    return multer({
+        storage: downloadFileStorage,
+        limits: { fileSize: Math.min(maxFileSizeBytes, MAX_DOWNLOAD_UPLOAD_BYTES) },
+        fileFilter: (req, file, cb) => {
+            const ext = String(path.extname(file.originalname || '')).toLowerCase();
+            const mime = String(file.mimetype || '').toLowerCase();
+            const isAllowed = ALLOWED_DOWNLOAD_FILE_EXTS.has(ext) || ALLOWED_DOWNLOAD_FILE_MIMES.has(mime);
+            if (isAllowed) return cb(null, true);
+            cb(new Error('Tipo de arquivo não suportado para upload de download.'));
+        }
+    }).single('file');
+}
 
 function buildDownloadFilePayload(file, req) {
     if (!file) return null;
     const relativePath = `/uploads/download-files/${file.filename}`;
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+    const baseUrl = `${protocol}://${req.get('host')}`;
     const absoluteUrl = new URL(relativePath, baseUrl).toString();
     const ext = String(path.extname(file.originalname || '')).toLowerCase();
     const inferredFormat = DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP[ext] || 'outro';
@@ -271,6 +289,32 @@ function buildDownloadFilePayload(file, req) {
         size: Number(file.size || 0),
         format: inferredFormat
     };
+}
+
+async function cleanupExpiredDownloadUploadChunkSessions() {
+    const now = Date.now();
+    for (const [uploadId, session] of downloadUploadChunkSessions) {
+        if (now - session.lastActivity < DOWNLOAD_UPLOAD_CHUNK_TTL_MS
+            || session.inFlightChunks.size > 0
+            || session.finalizing) {
+            continue;
+        }
+
+        if (session.completedFile) {
+            try {
+                const reference = await findDownloadReferencingLocalFile(session.completedFile.path);
+                if (!reference) {
+                    await removeDownloadFileByPath(session.completedFile.path);
+                }
+            } catch (error) {
+                console.error('Erro ao limpar arquivo local de upload expirado:', error);
+                continue;
+            }
+        }
+
+        await fsPromises.rm(session.directory, { recursive: true, force: true });
+        downloadUploadChunkSessions.delete(uploadId);
+    }
 }
 
 async function removeDownloadFileByPath(relativePath) {
@@ -669,12 +713,9 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
 
     const rankedRows = (progressionRows || [])
         .map((row) => {
-            const nameKey = String(row?.name || '').trim().toLowerCase();
             return {
                 ...row,
-                _progressionOrder: PROGRESSION_RANK_ORDER.has(nameKey)
-                    ? Number(PROGRESSION_RANK_ORDER.get(nameKey))
-                    : -1
+                _progressionOrder: getProgressionRankOrder(row?.name)
             };
         })
         .filter((row) => row._progressionOrder >= 0 && String(row?.name || '').trim().toLowerCase() !== 'membro beta')
@@ -699,21 +740,32 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
     return fallbackRank || null;
 }
 
+async function getCurrentProgressionRank(userId, rankComplete) {
+    const ownedProgressionRank = await getHighestOwnedProgressionRank(userId, null);
+    return getMostAdvancedProgressionRank([
+        rankComplete?.automatic,
+        rankComplete?.automaticCompleted,
+        rankComplete?.current?.isCustom !== true ? rankComplete?.current : null,
+        ownedProgressionRank
+    ]);
+}
+
 async function buildFixedProfileRanks(userId, rankComplete, userHasBetaRank = false) {
     const fixedRanks = [];
-    
-    const autoDisplayRank = (rankComplete?.automatic || rankComplete?.automaticCompleted)
+
+    const currentProgressionRank = await getCurrentProgressionRank(userId, rankComplete);
+    const autoDisplayRank = currentProgressionRank
         ? {
             id: FIXED_AUTO_RANK_KEY,
-            ...(rankComplete?.automatic || rankComplete?.automaticCompleted),
-            description: (rankComplete?.automatic || rankComplete?.automaticCompleted)?.description || 'Conquista automática concluída',
+            ...currentProgressionRank,
+            description: currentProgressionRank.description || 'Conquista automática concluída',
             customText: '',
             backgroundImage: null,
             isVisible: 0,
             rankGroup: 'fixed_automatic',
             isFixed: true
         }
-        : await getHighestOwnedProgressionRank(userId, null);
+        : null;
     if (rankComplete?.custom) {
         fixedRanks.push({
             id: FIXED_MANUAL_RANK_KEY,
@@ -862,23 +914,19 @@ export async function getProfileDisplayRanks(userId, rankComplete) {
         return true;
     });
 
-    const autoDisplayRank = rankComplete?.automatic
-        || rankComplete?.automaticCompleted
-        || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null)
-        || null;
+    const autoDisplayRank = fixedByKey.get(FIXED_AUTO_RANK_KEY)
+        || await getCurrentProgressionRank(userId, rankComplete);
     const autoRankName = String(autoDisplayRank?.name || '').trim();
     const autoRankNameKey = autoRankName.normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
-    const autoRankIndex = autoRankNameKey
-        ? finalOrdered.findIndex((rank) => String(rank?.name || '').trim().normalize('NFD')
+    const hasAutoRankAlready = autoRankNameKey
+        && finalOrdered.some((rank) => String(rank?.name || '').trim().normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase() === autoRankNameKey)
-        : -1;
+            .toLowerCase() === autoRankNameKey);
 
-    if (!hasBetaOverrideSelected && autoRankName && autoRankIndex !== 0) {
-        const [selectedAutoRank] = autoRankIndex > 0 ? finalOrdered.splice(autoRankIndex, 1) : [];
-        finalOrdered.unshift(selectedAutoRank || {
+    if (!hasBetaOverrideSelected && autoRankName && !hasAutoRankAlready) {
+        finalOrdered.unshift({
             id: FIXED_AUTO_RANK_KEY,
             ...autoDisplayRank,
             name: autoRankName,
@@ -973,6 +1021,145 @@ function dbRun(sql, params = []) {
             else resolve(this);
         });
     });
+}
+
+let downloadUploadQuotaQueue = Promise.resolve();
+
+async function withDownloadUploadQuotaLock(operation) {
+    const previous = downloadUploadQuotaQueue;
+    let release;
+    downloadUploadQuotaQueue = new Promise((resolve) => {
+        release = resolve;
+    });
+    await previous;
+    try {
+        return await operation();
+    } finally {
+        release();
+    }
+}
+
+function getR2UploadIdFromUrl(rawUrl) {
+    try {
+        const pathname = new URL(String(rawUrl || '')).pathname;
+        const match = pathname.match(/\/api\/downloads\/file\/([0-9a-f-]{36})$/i);
+        const uploadId = String(match?.[1] || '').trim();
+        return isValidDownloadUploadId(uploadId) ? uploadId : '';
+    } catch {
+        return '';
+    }
+}
+
+function getR2UploadIdsFromLinks(links) {
+    const values = Array.isArray(links) ? links : [];
+    return [...new Set(values
+        .map((link) => getR2UploadIdFromUrl(link?.url || link?.link || link))
+        .filter(Boolean))];
+}
+
+function getR2UploadIdsFromDownload(download) {
+    const links = [];
+    if (download?.links_json) {
+        try {
+            const parsed = JSON.parse(download.links_json);
+            if (Array.isArray(parsed)) links.push(...parsed);
+        } catch {
+            console.error('[R2] Não foi possível interpretar links_json ao limpar arquivos.');
+        }
+    }
+    if (download?.link) links.push(download.link);
+    return getR2UploadIdsFromLinks(links);
+}
+
+async function findDownloadReferencingR2Upload(uploadId, excludedDownloadId = null) {
+    const urlPattern = `%/api/downloads/file/${uploadId}%`;
+    const exclusionSql = excludedDownloadId === null ? '' : 'AND id != ?';
+    const params = excludedDownloadId === null
+        ? [urlPattern, urlPattern]
+        : [urlPattern, urlPattern, excludedDownloadId];
+    return dbGet(
+        `SELECT id FROM downloads
+         WHERE (link LIKE ? OR links_json LIKE ?) ${exclusionSql}
+         LIMIT 1`,
+        params
+    );
+}
+
+async function findDownloadReferencingLocalFile(relativePath) {
+    const urlPattern = `%${String(relativePath || '')}%`;
+    return dbGet(
+        `SELECT id FROM downloads
+         WHERE (link LIKE ? OR links_json LIKE ?)
+         LIMIT 1`,
+        [urlPattern, urlPattern]
+    );
+}
+
+async function attachR2UploadsToDownload(userId, downloadId, uploadIds) {
+    for (const uploadId of uploadIds) {
+        try {
+            await dbRun(
+                `UPDATE download_upload_reservations
+                 SET status = 'attached', downloadId = ?, expiresAt = NULL
+                 WHERE uploadId = ? AND userId = ? AND status IN ('uploaded', 'attached')`,
+                [downloadId, uploadId, userId]
+            );
+        } catch (error) {
+            console.error(`[R2] Não foi possível associar o arquivo ${uploadId} à postagem ${downloadId}:`, error);
+        }
+    }
+}
+
+async function deleteR2UploadsIfUnreferenced(uploadIds, excludedDownloadId = null) {
+    for (const uploadId of uploadIds) {
+        try {
+            const reference = await findDownloadReferencingR2Upload(uploadId, excludedDownloadId);
+            if (reference) continue;
+
+            await deleteDownloadObject(uploadId);
+            await dbRun(
+                `DELETE FROM download_upload_reservations WHERE uploadId = ?`,
+                [uploadId]
+            );
+        } catch (error) {
+            console.error(`[R2] Não foi possível limpar o arquivo ${uploadId}:`, error);
+        }
+    }
+}
+
+async function cleanupExpiredR2Uploads() {
+    const expiredUploads = await dbAll(
+        `SELECT uploadId, downloadId
+         FROM download_upload_reservations
+         WHERE status IN ('pending', 'uploaded')
+           AND expiresAt IS NOT NULL
+           AND expiresAt <= ?`,
+        [Date.now()]
+    );
+
+    for (const upload of expiredUploads) {
+        const uploadId = String(upload.uploadId || '');
+        try {
+            const reference = await findDownloadReferencingR2Upload(uploadId);
+            if (reference) {
+                await dbRun(
+                    `UPDATE download_upload_reservations
+                     SET status = 'attached', downloadId = ?, expiresAt = NULL
+                     WHERE uploadId = ?`,
+                    [reference.id, uploadId]
+                );
+                continue;
+            }
+
+            await deleteDownloadObject(uploadId);
+            await dbRun(
+                `DELETE FROM download_upload_reservations WHERE uploadId = ?`,
+                [uploadId]
+            );
+        } catch (error) {
+            console.error(`[R2] Não foi possível limpar upload expirado ${uploadId}:`, error);
+        }
+    }
 }
 
 async function getUserNotificationSettings(userId) {
@@ -1253,8 +1440,792 @@ router.get('/can-post', protect, async (req, res) => {
     }
 });
 
-// POST - Upload de arquivo para download
-router.post('/upload-file', protect, downloadFileUpload.single('file'), async (req, res) => {
+function getDownloadUploadPermissionMessage(req) {
+    const emailVerified = Number(req.user?.emailVerified) === 1;
+    return emailVerified
+        ? 'Você não tem permissão para postar downloads. Peça permissão ao administrador.'
+        : 'Confirme seu e-mail antes de postar downloads.';
+}
+
+async function getDownloadUploadSettings(userId = null) {
+    const rows = await dbAll(
+        `SELECT settingKey, settingValue FROM site_settings
+         WHERE settingKey IN ('download_uploads_enabled', 'download_upload_max_mb')`
+    );
+    const settings = new Map(rows.map((row) => [row.settingKey, row.settingValue]));
+    const defaultMaxFileSizeMb = Number(settings.get('download_upload_max_mb') ?? DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB);
+    const defaultMaxFileSizeBytes = getDownloadUploadMaxFileSizeBytes(defaultMaxFileSizeMb);
+    let userOverrideMaxFileSizeMb = null;
+
+    if (userId !== null && userId !== undefined) {
+        const userLimit = await dbGet(
+            'SELECT maxFileSizeMb FROM download_upload_user_limits WHERE userId = ?',
+            [userId]
+        );
+        if (userLimit) {
+            userOverrideMaxFileSizeMb = userLimit.maxFileSizeMb;
+        }
+    }
+
+    const maxFileSizeMb = resolveDownloadUploadMaxFileSizeMb(defaultMaxFileSizeMb, userOverrideMaxFileSizeMb);
+    const maxFileSizeBytes = getDownloadUploadMaxFileSizeBytes(maxFileSizeMb);
+    return {
+        enabled: String(settings.get('download_uploads_enabled') || '0') === '1',
+        defaultMaxFileSizeMb,
+        defaultMaxFileSizeBytes,
+        maxFileSizeMb,
+        maxFileSizeBytes
+    };
+}
+
+router.get('/upload-settings', protect, async (req, res) => {
+    try {
+        const settings = await getDownloadUploadSettings(req.user.id);
+        return res.json({
+            success: true,
+            enabled: settings.enabled,
+            maxFileSizeMb: settings.maxFileSizeMb,
+            defaultMaxFileSizeMb: settings.defaultMaxFileSizeMb
+        });
+    } catch (error) {
+        console.error('Erro ao carregar limite de upload do usuário:', error);
+        return res.status(500).json({ success: false, message: 'Erro ao carregar limite de envio.' });
+    }
+});
+
+// POST - Solicitar uma autorização temporária para enviar o arquivo diretamente ao R2
+router.post('/upload-ticket', protect, downloadUploadRateLimiter, async (req, res) => {
+    let uploadId = '';
+    try {
+        const canPost = await Download.hasPostPermission(req.user.id);
+        if (!canPost) {
+            return res.status(403).json({
+                success: false,
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            return res.status(403).json({
+                success: false,
+                message: 'Indisponível'
+            });
+        }
+        let metadata;
+        try {
+            metadata = getDownloadUploadMetadata({
+                filename: req.body?.filename,
+                contentType: req.body?.contentType,
+                size: req.body?.size,
+                maxFileSizeBytes: uploadSettings.maxFileSizeBytes
+            });
+        } catch (error) {
+            return res.status(400).json({ success: false, message: error.message });
+        }
+
+        uploadId = createDownloadUploadId();
+        const objectKey = createDownloadObjectKey(uploadId);
+        const expiresAt = Date.now() + DOWNLOAD_UPLOAD_RESERVATION_TTL_MS;
+
+        const hasStorageCapacity = await withDownloadUploadQuotaLock(async () => {
+            const now = Date.now();
+            await cleanupExpiredR2Uploads();
+            const reservations = await dbAll(
+                `SELECT objectKey, expectedSize
+                 FROM download_upload_reservations
+                 WHERE status = 'pending' AND expiresAt > ?`,
+                [now]
+            );
+            const reservationByKey = new Map(
+                reservations.map((reservation) => [
+                    String(reservation.objectKey),
+                    Number(reservation.expectedSize) || 0
+                ])
+            );
+            const storedObjects = await listStoredDownloadObjects();
+            const storedBytes = storedObjects.reduce((total, object) => (
+                total + (reservationByKey.has(object.key) ? 0 : object.size)
+            ), 0);
+            const reservedBytes = Array.from(reservationByKey.values())
+                .reduce((total, size) => total + size, 0);
+
+            if (storedBytes + reservedBytes + metadata.size > DOWNLOAD_STORAGE_CAP_BYTES) {
+                return false;
+            }
+
+            await dbRun(
+                `INSERT INTO download_upload_reservations
+                     (uploadId, userId, objectKey, originalName, contentType, expectedSize, status, expiresAt)
+                     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+                [
+                    uploadId,
+                    req.user.id,
+                    objectKey,
+                    metadata.originalName,
+                    metadata.contentType,
+                    metadata.size,
+                    expiresAt
+                ]
+            );
+            return true;
+        });
+
+        if (!hasStorageCapacity) {
+            return res.status(503).json({
+                success: false,
+                code: 'DOWNLOAD_STORAGE_LIMIT_REACHED',
+                message: 'Essa opção no momento não está disponível, tente mais tarde!'
+            });
+        }
+
+        const uploadUrl = await createPresignedDownloadUpload({
+            uploadId,
+            contentType: metadata.contentType,
+            size: metadata.size
+        });
+        res.status(201).json({
+            success: true,
+            upload: {
+                uploadId,
+                uploadUrl,
+                headers: { 'Content-Type': metadata.contentType },
+                originalName: metadata.originalName,
+                size: metadata.size,
+                format: metadata.format
+            }
+        });
+    } catch (error) {
+        if (uploadId) {
+            try {
+                await dbRun(
+                    `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
+                    [uploadId, req.user.id]
+                );
+            } catch (reservationError) {
+                console.error('[R2] Erro ao liberar reserva de upload:', reservationError);
+            }
+        }
+        console.error('[R2] Erro ao preparar upload de download:', error);
+        res.status(503).json({
+            success: false,
+            message: 'O armazenamento de arquivos está temporariamente indisponível. Tente novamente mais tarde.'
+        });
+    }
+});
+
+// POST - Confirmar que o arquivo autorizado foi enviado e registrar seu link estável
+router.post('/upload-complete', protect, downloadUploadRateLimiter, async (req, res) => {
+    const uploadId = String(req.body?.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    try {
+        const reservation = await dbGet(
+            `SELECT uploadId, objectKey, originalName, contentType, expectedSize, status, expiresAt
+             FROM download_upload_reservations
+             WHERE uploadId = ? AND userId = ?`,
+            [uploadId, req.user.id]
+        );
+        if (!reservation) {
+            return res.status(410).json({
+                success: false,
+                message: 'A autorização do upload expirou. Escolha o arquivo novamente.'
+            });
+        }
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            await deleteDownloadObject(uploadId);
+            await dbRun(
+                `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
+                [uploadId, req.user.id]
+            );
+            return res.status(403).json({
+                success: false,
+                message: 'Indisponível'
+            });
+        }
+        if (Number(reservation.expectedSize) > uploadSettings.maxFileSizeBytes) {
+            await deleteDownloadObject(uploadId);
+            await dbRun(
+                `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
+                [uploadId, req.user.id]
+            );
+            return res.status(400).json({
+                success: false,
+                message: `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`
+            });
+        }
+        if (reservation.status !== 'attached' && Number(reservation.expiresAt) <= Date.now()) {
+            await cleanupExpiredR2Uploads();
+            return res.status(410).json({
+                success: false,
+                message: 'A autorização do upload expirou. Escolha o arquivo novamente.'
+            });
+        }
+
+        let storedObject;
+        try {
+            storedObject = await inspectDownloadObject(uploadId);
+        } catch (error) {
+            if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
+                return res.status(400).json({
+                    success: false,
+                    message: 'O arquivo ainda não chegou ao armazenamento. Tente enviá-lo novamente.'
+                });
+            }
+            throw error;
+        }
+
+        if (Number(storedObject.ContentLength) !== Number(reservation.expectedSize)) {
+            if (reservation.status !== 'attached') {
+                await deleteDownloadObject(uploadId);
+                await dbRun(
+                    `DELETE FROM download_upload_reservations
+                     WHERE uploadId = ? AND userId = ?`,
+                    [uploadId, req.user.id]
+                );
+            }
+            return res.status(400).json({
+                success: false,
+                message: 'O tamanho enviado não corresponde ao arquivo selecionado.'
+            });
+        }
+
+        if (reservation.status === 'pending') {
+            await dbRun(
+                `UPDATE download_upload_reservations
+                 SET status = 'uploaded', expiresAt = ?
+                 WHERE uploadId = ? AND userId = ? AND status = 'pending'`,
+                [Date.now() + 24 * 60 * 60 * 1000, uploadId, req.user.id]
+            );
+        }
+
+        const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+        const origin = `${protocol}://${req.get('host')}`;
+        const downloadUrl = new URL(
+            `${req.baseUrl}/file/${encodeURIComponent(uploadId)}?name=${encodeURIComponent(reservation.originalName)}`,
+            origin
+        ).toString();
+        const extension = path.extname(reservation.originalName).toLowerCase();
+
+        res.status(201).json({
+            success: true,
+            file: {
+                url: downloadUrl,
+                uploadId,
+                originalName: reservation.originalName,
+                mime: reservation.contentType,
+                size: Number(storedObject.ContentLength),
+                format: DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP[extension] || 'outro'
+            }
+        });
+    } catch (error) {
+        console.error('[R2] Erro ao confirmar upload de download:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Não foi possível confirmar o arquivo enviado. Tente novamente mais tarde.'
+        });
+    }
+});
+
+// DELETE - Remover upload finalizado que não foi vinculado a uma postagem
+router.delete('/upload/:uploadId', protect, async (req, res) => {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    try {
+        const reservation = await dbGet(
+            `SELECT status FROM download_upload_reservations
+             WHERE uploadId = ? AND userId = ?`,
+            [uploadId, req.user.id]
+        );
+        if (!reservation) {
+            const reference = await findDownloadReferencingR2Upload(uploadId);
+            return res.json({ success: true, attached: Boolean(reference) });
+        }
+
+        const reference = await findDownloadReferencingR2Upload(uploadId);
+        if (reservation.status === 'attached' || reference) {
+            if (reference) {
+                await dbRun(
+                    `UPDATE download_upload_reservations
+                     SET status = 'attached', downloadId = ?, expiresAt = NULL
+                     WHERE uploadId = ? AND userId = ?`,
+                    [reference.id, uploadId, req.user.id]
+                );
+            }
+            return res.json({ success: true, attached: true });
+        }
+
+        await deleteDownloadObject(uploadId);
+        await dbRun(
+            `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
+            [uploadId, req.user.id]
+        );
+        return res.json({ success: true, attached: false });
+    } catch (error) {
+        console.error('[R2] Erro ao cancelar upload de download:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Não foi possível remover o arquivo enviado.'
+        });
+    }
+});
+
+// GET - Redirecionar para uma URL temporária de download do objeto privado no R2
+router.get('/file/:uploadId', async (req, res) => {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(404).json({ success: false, message: 'Arquivo não encontrado.' });
+    }
+
+    try {
+        const signedUrl = await createPresignedDownloadRead(
+            uploadId,
+            sanitizeDownloadFilename(req.query?.name)
+        );
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.redirect(302, signedUrl);
+    } catch (error) {
+        console.error('[R2] Erro ao preparar download de arquivo:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'O arquivo está temporariamente indisponível.'
+        });
+    }
+});
+
+async function downloadFileUploadOnly(req, res, next) {
+    try {
+        const canPost = await Download.hasPostPermission(req.user.id);
+        if (!canPost) {
+            return res.status(403).json({
+                success: false,
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            return res.status(403).json({ success: false, message: 'Indisponível' });
+        }
+
+        req.downloadUploadMaxFileSizeMb = uploadSettings.maxFileSizeMb;
+        return createDownloadFileUploadMiddleware(uploadSettings.maxFileSizeBytes)(req, res, next);
+    } catch (error) {
+        console.error('Erro ao preparar upload local de download:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'Não foi possível preparar o envio do arquivo.'
+        });
+    }
+}
+
+function requireDownloadUploadChunkSession(req, res, next) {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    const session = downloadUploadChunkSessions.get(uploadId);
+    if (!session) {
+        return res.status(404).json({
+            success: false,
+            message: 'A sessão de upload expirou. Escolha o arquivo novamente.'
+        });
+    }
+    if (Number(session.userId) !== Number(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'Esta sessão de upload não pertence à sua conta.' });
+    }
+
+    session.lastActivity = Date.now();
+    req.downloadUploadChunkSession = session;
+    next();
+}
+
+function prepareDownloadUploadChunk(req, res, next) {
+    const session = req.downloadUploadChunkSession;
+    const rawIndex = String(req.params.chunkIndex || '');
+    if (!/^(0|[1-9]\d*)$/.test(rawIndex)) {
+        return res.status(400).json({ success: false, message: 'Índice de bloco inválido.' });
+    }
+
+    const chunkIndex = Number(rawIndex);
+    let expectedBytes;
+    try {
+        expectedBytes = getDownloadUploadChunkByteLength(session.size, chunkIndex);
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+    }
+
+    if (session.completedFile) {
+        return res.status(409).json({ success: false, message: 'Este upload já foi finalizado.' });
+    }
+    if (session.inFlightChunks.has(chunkIndex)) {
+        return res.status(409).json({ success: false, message: 'Este bloco já está sendo recebido.' });
+    }
+    if (session.inFlightChunks.size >= 2) {
+        return res.status(429).json({
+            success: false,
+            message: 'Esta sessão já está enviando dois blocos ao mesmo tempo.'
+        });
+    }
+
+    session.inFlightChunks.add(chunkIndex);
+    req.downloadUploadMaxFileSizeMb = DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES / (1024 * 1024);
+    req.downloadUploadChunkIndex = chunkIndex;
+    req.downloadUploadChunkExpectedBytes = expectedBytes;
+    next();
+}
+
+function receiveDownloadUploadChunk(req, res, next) {
+    downloadUploadChunkMiddleware(req, res, (error) => {
+        if (error) {
+            req.downloadUploadChunkSession?.inFlightChunks.delete(req.downloadUploadChunkIndex);
+            return next(error);
+        }
+        next();
+    });
+}
+
+async function removeDownloadUploadChunkSession(session) {
+    await fsPromises.rm(session.directory, { recursive: true, force: true });
+    downloadUploadChunkSessions.delete(session.uploadId);
+}
+
+async function finalizeDownloadUploadChunkSession(session, { userId, emailVerified, requestContext }) {
+    let assembledPath = '';
+    let finalPath = '';
+    let failureMessage = 'Não foi possível montar o arquivo enviado.';
+
+    try {
+        const canPost = await Download.hasPostPermission(userId);
+        if (!canPost) {
+            failureMessage = getDownloadUploadPermissionMessage({ user: { emailVerified } });
+            throw new Error(failureMessage);
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(userId);
+        if (!uploadSettings.enabled) {
+            failureMessage = 'Indisponível';
+            throw new Error(failureMessage);
+        }
+        if (session.size > uploadSettings.maxFileSizeBytes) {
+            failureMessage = `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`;
+            throw new Error(failureMessage);
+        }
+
+        await fsPromises.mkdir(DOWNLOAD_FILES_DIR, { recursive: true });
+        assembledPath = path.join(session.directory, `assembled-${session.uploadId}.part`);
+        const extension = path.extname(session.originalName).toLowerCase();
+        const filename = `download-${session.uploadId}${extension}`;
+        finalPath = path.join(DOWNLOAD_FILES_DIR, filename);
+        const assembledSize = await assembleDownloadUploadChunks({
+            directory: session.directory,
+            outputPath: assembledPath,
+            fileSizeBytes: session.size,
+            onProgress: (completedBytes) => {
+                session.finalizationProgressBytes = completedBytes;
+            }
+        });
+        await fsPromises.rename(assembledPath, finalPath);
+        const filePayload = buildDownloadFilePayload({
+            filename,
+            path: finalPath,
+            originalname: session.originalName,
+            mimetype: session.contentType,
+            size: assembledSize
+        }, requestContext);
+        session.completedFile = {
+            ...filePayload,
+            uploadId: `local-${session.uploadId}`
+        };
+        session.finalizationError = '';
+        try {
+            await fsPromises.rm(session.directory, { recursive: true, force: true });
+        } catch (error) {
+            console.error('Erro ao remover blocos após montar o arquivo:', error);
+        }
+    } catch (error) {
+        if (assembledPath) {
+            try {
+                await fsPromises.rm(assembledPath, { force: true });
+            } catch (cleanupError) {
+                console.error('Erro ao remover arquivo parcial montado:', cleanupError);
+            }
+        }
+        if (finalPath && !session.completedFile) {
+            try {
+                await fsPromises.rm(finalPath, { force: true });
+            } catch (cleanupError) {
+                console.error('Erro ao remover arquivo final incompleto:', cleanupError);
+            }
+        }
+        try {
+            await fsPromises.rm(session.directory, { recursive: true, force: true });
+        } catch (cleanupError) {
+            console.error('Erro ao limpar upload incompleto de download:', cleanupError);
+        }
+        session.finalizationError = failureMessage;
+        console.error('Erro ao montar upload de download:', error);
+    } finally {
+        session.finalizing = false;
+        session.lastActivity = Date.now();
+    }
+}
+
+router.post('/upload-file/start', protect, downloadUploadRateLimiter, async (req, res) => {
+    let session;
+    try {
+        const canPost = await Download.hasPostPermission(req.user.id);
+        if (!canPost) {
+            return res.status(403).json({
+                success: false,
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            return res.status(403).json({ success: false, message: 'Indisponível' });
+        }
+
+        let metadata;
+        try {
+            metadata = getDownloadUploadMetadata({
+                filename: req.body?.filename,
+                contentType: req.body?.contentType,
+                size: req.body?.size,
+                maxFileSizeBytes: uploadSettings.maxFileSizeBytes
+            });
+        } catch (error) {
+            return res.status(400).json({ success: false, message: error.message });
+        }
+
+        await initializeDownloadUploadChunkStaging();
+        await cleanupExpiredDownloadUploadChunkSessions();
+
+        const userId = Number(req.user.id);
+        const activeSessions = Array.from(downloadUploadChunkSessions.values())
+            .filter((entry) => entry.userId === userId && !entry.completedFile);
+        if (activeSessions.length >= 2) {
+            return res.status(429).json({
+                success: false,
+                message: 'Você já possui dois uploads em andamento. Finalize ou aguarde a expiração de um deles.'
+            });
+        }
+
+        const uploadId = createDownloadUploadId();
+        const directory = path.join(DOWNLOAD_UPLOAD_CHUNKS_DIR, uploadId);
+        await fsPromises.mkdir(directory, { recursive: false });
+        const chunkCount = getDownloadUploadChunkCount(metadata.size);
+        session = {
+            uploadId,
+            userId,
+            directory,
+            originalName: metadata.originalName,
+            contentType: metadata.contentType,
+            format: metadata.format,
+            size: metadata.size,
+            chunkCount,
+            receivedChunks: new Set(),
+            inFlightChunks: new Set(),
+            lastActivity: Date.now(),
+            finalizing: false,
+            finalizationError: '',
+            finalizationProgressBytes: 0,
+            completedFile: null
+        };
+        downloadUploadChunkSessions.set(uploadId, session);
+
+        return res.status(201).json({
+            success: true,
+            upload: {
+                uploadId,
+                chunkSize: DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+                chunkCount,
+                originalName: metadata.originalName,
+                size: metadata.size,
+                format: metadata.format
+            }
+        });
+    } catch (error) {
+        if (session) {
+            try {
+                await removeDownloadUploadChunkSession(session);
+            } catch (cleanupError) {
+                console.error('Erro ao limpar sessão de upload não preparada:', cleanupError);
+            }
+        }
+        console.error('Erro ao preparar upload em partes de download:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'Não foi possível preparar o envio do arquivo.'
+        });
+    }
+});
+
+router.post(
+    '/upload-file/:uploadId/chunks/:chunkIndex',
+    protect,
+    downloadUploadChunkRateLimiter,
+    requireDownloadUploadChunkSession,
+    prepareDownloadUploadChunk,
+    receiveDownloadUploadChunk,
+    async (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        const chunkIndex = req.downloadUploadChunkIndex;
+        session.inFlightChunks.delete(chunkIndex);
+
+        if (!req.file || req.file.size !== req.downloadUploadChunkExpectedBytes) {
+            if (req.file?.path) {
+                try {
+                    await fsPromises.rm(req.file.path, { force: true });
+                } catch (error) {
+                    console.error('Erro ao remover bloco inválido de upload:', error);
+                    return res.status(500).json({
+                        success: false,
+                        message: 'Não foi possível limpar o bloco inválido.'
+                    });
+                }
+            }
+            session.receivedChunks.delete(chunkIndex);
+            return res.status(400).json({
+                success: false,
+                message: `O bloco ${chunkIndex + 1} chegou com tamanho inválido.`
+            });
+        }
+
+        session.receivedChunks.add(chunkIndex);
+        session.lastActivity = Date.now();
+        return res.json({
+            success: true,
+            receivedChunks: session.receivedChunks.size,
+            totalChunks: session.chunkCount
+        });
+    }
+);
+
+router.post(
+    '/upload-file/:uploadId/complete',
+    protect,
+    downloadUploadRateLimiter,
+    requireDownloadUploadChunkSession,
+    async (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        if (session.completedFile) {
+            return res.status(201).json({ success: true, file: session.completedFile });
+        }
+        if (session.finalizationError) {
+            return res.status(500).json({ success: false, message: session.finalizationError });
+        }
+        if (session.finalizing) {
+            return res.status(202).json({
+                success: true,
+                processing: true,
+                progressBytes: session.finalizationProgressBytes,
+                totalBytes: session.size
+            });
+        }
+        if (session.inFlightChunks.size > 0) {
+            return res.status(409).json({ success: false, message: 'Ainda há blocos sendo enviados.' });
+        }
+        if (session.receivedChunks.size !== session.chunkCount) {
+            return res.status(409).json({
+                success: false,
+                message: `Faltam blocos do arquivo (${session.receivedChunks.size}/${session.chunkCount}).`
+            });
+        }
+
+        session.finalizing = true;
+        const requestHost = req.get('host');
+        const requestContext = {
+            protocol: req.protocol,
+            get: () => requestHost
+        };
+        void finalizeDownloadUploadChunkSession(session, {
+            userId: Number(req.user.id),
+            emailVerified: req.user.emailVerified,
+            requestContext
+        });
+        return res.status(202).json({ success: true, processing: true });
+    }
+);
+
+router.get(
+    '/upload-file/:uploadId/status',
+    protect,
+    downloadUploadChunkRateLimiter,
+    requireDownloadUploadChunkSession,
+    (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        if (session.completedFile) {
+            return res.json({ success: true, processing: false, file: session.completedFile });
+        }
+        if (session.finalizationError) {
+            return res.status(500).json({
+                success: false,
+                processing: false,
+                message: session.finalizationError
+            });
+        }
+        if (session.finalizing) {
+            return res.status(202).json({
+                success: true,
+                processing: true,
+                progressBytes: session.finalizationProgressBytes,
+                totalBytes: session.size
+            });
+        }
+        return res.status(409).json({
+            success: false,
+            processing: false,
+            message: 'O upload ainda não foi finalizado.'
+        });
+    }
+);
+
+router.delete('/upload-file/:uploadId', protect, async (req, res) => {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    const session = downloadUploadChunkSessions.get(uploadId);
+    if (!session) {
+        return res.json({ success: true, alreadyRemoved: true });
+    }
+    if (Number(session.userId) !== Number(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'Esta sessão de upload não pertence à sua conta.' });
+    }
+    if (session.finalizing || session.inFlightChunks.size > 0) {
+        return res.status(409).json({ success: false, message: 'O upload ainda está em andamento.' });
+    }
+
+    try {
+        if (session.completedFile) {
+            const reference = await findDownloadReferencingLocalFile(session.completedFile.path);
+            if (reference) {
+                return res.json({ success: true, attached: true });
+            }
+            await removeDownloadFileByPath(session.completedFile.path);
+        }
+        await removeDownloadUploadChunkSession(session);
+        return res.json({ success: true, attached: false });
+    } catch (error) {
+        console.error('Erro ao cancelar upload local de download:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Não foi possível remover o arquivo enviado.'
+        });
+    }
+});
+
+// POST - Upload local dos arquivos de download para o armazenamento da Discloud
+router.post('/upload-file', protect, downloadUploadRateLimiter, downloadFileUploadOnly, async (req, res) => {
     const payload = buildDownloadFilePayload(req.file, req);
     try {
         if (!payload) {
@@ -1264,23 +2235,31 @@ router.post('/upload-file', protect, downloadFileUpload.single('file'), async (r
         const canPost = await Download.hasPostPermission(req.user.id);
         if (!canPost) {
             await removeDownloadFileByPath(payload.path);
-
-            const emailVerified = Number(req.user?.emailVerified) === 1;
             return res.status(403).json({
                 success: false,
-                message: emailVerified
-                    ? 'Você não tem permissão para postar downloads. Peça permissão ao administrador.'
-                    : 'Confirme seu e-mail antes de postar downloads.'
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            await removeDownloadFileByPath(payload.path);
+            return res.status(403).json({
+                success: false,
+                message: 'Indisponível'
+            });
+        }
+        if (payload.size > uploadSettings.maxFileSizeBytes) {
+            await removeDownloadFileByPath(payload.path);
+            return res.status(400).json({
+                success: false,
+                message: `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`
             });
         }
 
-        res.status(201).json({
-            success: true,
-            file: payload
-        });
+        res.status(201).json({ success: true, file: payload });
     } catch (error) {
         await removeDownloadFileByPath(payload?.path);
-        console.error('Erro ao enviar arquivo de download:', error);
+        console.error('Erro ao enviar arquivo de download local:', error);
         res.status(500).json({ success: false, message: 'Erro ao enviar arquivo' });
     }
 });
@@ -1359,10 +2338,7 @@ router.get('/user-profile/:userId', async (req, res) => {
         
         // Ordem de exibição do perfil (mesma do /profile, incluindo fixos)
         const displayRanks = await getProfileDisplayRanks(userId, rankComplete);
-        const autoDisplayRank = rankComplete?.automatic
-            || rankComplete?.automaticCompleted
-            || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null)
-            || null;
+        const autoDisplayRank = await getCurrentProgressionRank(userId, rankComplete);
         
         // Obter estatísticas de downloads
         const stats = await Download.getUserStats(userId);
@@ -1514,7 +2490,9 @@ router.get('/list/with-ranks', async (req, res) => {
                     authorDisplayRanks.push(rankComplete.current);
                 }
             }
-            const authorAutoRank = rankComplete?.automatic || rankComplete?.automaticCompleted || null;
+            const authorAutoRank = hasAnySelectedRanks
+                ? null
+                : await getCurrentProgressionRank(userId, rankComplete);
             if (!hasAnySelectedRanks &&
                 authorAutoRank &&
                 String(authorAutoRank.name || '').trim() &&
@@ -1680,6 +2658,11 @@ router.post('/', protect, postRateLimiter, async (req, res) => {
             isAdult: isAdultPost,
             membersOnly: isMembersOnlyPost
         });
+        await attachR2UploadsToDownload(
+            userId,
+            newDownload.id,
+            getR2UploadIdsFromLinks(normalizedLinks)
+        );
         const syncResult = await syncUserPostAchievementRanks(userId);
         
         // Obter informações completas do download
@@ -1993,6 +2976,7 @@ router.delete('/:downloadId', protect, async (req, res) => {
 
         // Deletar
         await Download.deleteDownload(downloadId);
+        await deleteR2UploadsIfUnreferenced(getR2UploadIdsFromDownload(download));
         for (const item of commentAttachments || []) {
             await removeCommentAttachmentFileByPath(item?.attachmentPath);
         }
@@ -2058,6 +3042,8 @@ router.put('/:downloadId', protect, async (req, res) => {
             }
         }
 
+        const previousR2UploadIds = getR2UploadIdsFromDownload(download);
+
         // Atualizar download
         const updatePayload = {
             name,
@@ -2073,6 +3059,13 @@ router.put('/:downloadId', protect, async (req, res) => {
 
         // Obter download atualizado
         const updatedDownload = await Download.getDownloadById(downloadId);
+        const updatedR2UploadIds = getR2UploadIdsFromDownload(updatedDownload);
+        await attachR2UploadsToDownload(userId, downloadId, updatedR2UploadIds);
+        const updatedR2UploadIdSet = new Set(updatedR2UploadIds);
+        await deleteR2UploadsIfUnreferenced(
+            previousR2UploadIds.filter((uploadId) => !updatedR2UploadIdSet.has(uploadId)),
+            downloadId
+        );
 
         res.json({
             success: true,
