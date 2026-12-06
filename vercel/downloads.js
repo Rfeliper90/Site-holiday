@@ -1621,11 +1621,13 @@ function bindPostLinkRow(row) {
     });
 
     useLinkToggle?.addEventListener('change', () => {
+        if (useLinkToggle.checked && useFileToggle) useFileToggle.checked = false;
         ensureAtLeastOneMode('link');
         syncPostLinkRowMode(row);
     });
 
     useFileToggle?.addEventListener('change', () => {
+        if (useFileToggle.checked && useLinkToggle) useLinkToggle.checked = false;
         ensureAtLeastOneMode('file');
         syncPostLinkRowMode(row);
     });
@@ -4363,11 +4365,13 @@ function showEditDownloadForm(download) {
         });
 
         useLinkToggle?.addEventListener('change', () => {
+            if (useLinkToggle.checked && useFileToggle) useFileToggle.checked = false;
             ensureAtLeastOneMode('link');
             syncEditLinkRowMode(row);
         });
 
         useFileToggle?.addEventListener('change', () => {
+            if (useFileToggle.checked && useLinkToggle) useLinkToggle.checked = false;
             ensureAtLeastOneMode('file');
             syncEditLinkRowMode(row);
         });
