@@ -4,11 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Downloads - HOLIDAY Guild</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261204-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles-premium.css?v=20260315-5">
-    <link rel="stylesheet" href="downloads-colors.css?v=20261121-vt-file-scan-1">
+    <link rel="stylesheet" href="styles-premium.css?v=20261128-trophy-icons-1">
+    <link rel="stylesheet" href="downloads-colors.css?v=20261205-upload-progress-1">
+    <link rel="stylesheet" href="profile-animation-preferences.css?v=20261122-account-motion-1">
 </head>
 <body>
     <div class="animated-background">
@@ -52,23 +54,23 @@
             </div>
             <div class="navbar-buttons">
                 <a href="https://chat.whatsapp.com/EDqaY8udJmFCTVCTex3b5p" class="btn-navbar btn-whatsapp icon-btn tooltip-theme" target="_blank" aria-label="WhatsApp" data-tooltip="WhatsApp">
-                    <img src="/imagens/wp.png" alt="WhatsApp" class="navbar-icon" width="16" height="16">
+                    <img data-icon-src="/imagens/wp.png" alt="WhatsApp" class="navbar-icon" width="16" height="16">
                 </a>
                 <a href="https://discord.gg/KEc4ZdR3" class="btn-navbar btn-discord icon-btn tooltip-theme" target="_blank" aria-label="Discord" data-tooltip="Discord">
-                    <img src="/imagens/Discord.png" alt="Discord" class="navbar-icon" width="16" height="16">
+                    <img data-icon-src="/imagens/Discord.png" alt="Discord" class="navbar-icon" width="16" height="16">
                 </a>
                 <button id="notificationBell" class="btn-navbar btn-notifications icon-btn tooltip-theme" style="position: relative; display: none;" aria-label="Notifica&ccedil;&otilde;es" data-tooltip="Notifica&ccedil;&otilde;es">
-                    <img src="/imagens/Sino.png" alt="Notifica&ccedil;&otilde;es" class="navbar-icon" width="16" height="16">
+                    <img data-icon-src="/imagens/Sino.png" alt="Notifica&ccedil;&otilde;es" class="navbar-icon" width="16" height="16">
                     <span id="notificationBadge" class="notification-badge" style="display: none;"></span>
                 </button>
                 <a href="login.html" class="btn-navbar btn-login icon-btn tooltip-theme" aria-label="Login" data-tooltip="Login">
-                    <img src="/imagens/login.png" alt="Login" class="navbar-icon" width="16" height="16">
+                    <img data-icon-src="/imagens/login.png" alt="Login" class="navbar-icon" width="16" height="16">
                 </a>
                 <button id="profileCardBtn" class="btn-navbar icon-btn tooltip-theme" style="display: none; position: relative;" aria-label="Perfil" data-tooltip="Perfil">
-                    <img id="profileCardAvatar" src="/imagens/logo.png" alt="Perfil" class="navbar-icon" width="20" height="20" style="border-radius: 50%; border: 2px solid #EC4899;">
+                    <img id="profileCardAvatar" data-icon-src="/imagens/logo.png" alt="Perfil" class="navbar-icon" width="20" height="20" style="border-radius: 50%; border: 2px solid #EC4899;">
                 </button>
                 <button id="logoutBtn" class="btn-navbar btn-logout icon-btn tooltip-theme" style="display: none;" aria-label="Sair" data-tooltip="Sair">
-                    <img src="/imagens/Sair.png" alt="Sair" class="navbar-icon" width="16" height="16">
+                    <img data-icon-src="/imagens/Sair.png" alt="Sair" class="navbar-icon" width="16" height="16">
                 </button>
             </div>
         </div>
@@ -234,21 +236,29 @@
                                     Enviar arquivo
                                 </label>
                             </div>
-                            <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo at&eacute; 500MB</small>
+                            <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo at&eacute; 100 MB</small>
                         </div>
 
                         <div class="download-file-picker" hidden>
                             <input type="file" class="downloadFile" accept=".apk,.exe,.msi,.zip,.rar,.7z,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.gif,.webp,.svg,.mp3,.mp4,.iso,application/vnd.android.package-archive,application/x-msdownload,application/x-msdos-program,application/x-dosexec,application/x-msi,application/octet-stream,application/zip,application/x-zip-compressed,application/vnd.rar,application/x-rar-compressed,application/x-7z-compressed,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/gif,image/webp,image/svg+xml,audio/mpeg,video/mp4,application/x-iso9660-image" style="display:none;">
                             <button type="button" class="download-file-btn">Escolher arquivo</button>
                             <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
-                            <small class="download-file-hint">M&aacute;x.: 500MB</small>
+                            <small class="download-file-hint">M&aacute;x.: 100 MB</small>
                         </div>
                     </div>
                 </div>
                 <div id="postLinksLimitHint" class="post-links-limit-hint" role="status" aria-live="polite" hidden>
                     M&aacute;ximo de 3 links por postagem.
                 </div>
-                <button type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin-top: 10px;">Postar Download</button>
+                <div id="postDownloadUploadProgress" class="post-download-upload-progress" hidden>
+                    <div class="post-download-upload-progress-heading">
+                        <span id="postDownloadUploadProgressMessage" role="status" aria-live="polite">Enviando arquivo...</span>
+                        <span id="postDownloadUploadProgressPercent">0%</span>
+                    </div>
+                    <progress id="postDownloadUploadProgressBar" max="100" value="0" aria-label="Progresso do envio do arquivo" style="display:block;width:100%;height:12px;accent-color:#EC4899;"></progress>
+                    <small id="postDownloadUploadProgressDetail">Mantenha esta janela aberta durante o envio.</small>
+                </div>
+                <button id="submitDownloadButton" type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin-top: 10px;">Postar Download</button>
                 <div id="postErrorMessage" style="color: #EF4444; display: none; text-align: center;"></div>
             </form>
         </div>
@@ -328,10 +338,11 @@
     </footer>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261121-vt-file-scan-1"></script>
+    <script src="auth-api.js?v=20261206-user-upload-limits-2"></script>
     <script src="auth-manager.js"></script>
-    <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261122-virus-warning-3"></script>
+    <script src="profile-animation-preferences.js?v=20261122-account-motion-1"></script>
+    <script src="navigation.js?v=20261203-event-api-1"></script>
+    <script src="downloads.js?v=20261206-user-upload-limits-3"></script>
 </body>
 </html>
 
