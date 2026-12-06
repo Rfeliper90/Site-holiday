@@ -1979,7 +1979,19 @@ function setupFormatHelpTooltip() {
 // Carregar usuário autenticado ao abrir página
 async function loadGlobalDownloadUploadsSetting() {
     try {
-        const response = await AuthAPI.getDownloadUploadSettings();
+        let response;
+        if (currentUser?.id) {
+            const settingsResponse = await fetch(`${API_URL}/downloads/upload-settings`, {
+                method: 'GET',
+                headers: AuthAPI.getHeaders(true)
+            });
+            if (settingsResponse.status === 404) {
+                throw new Error('A API ainda não tem limites individuais. Atualize o backend da Discloud.');
+            }
+            response = await settingsResponse.json();
+        } else {
+            response = await AuthAPI.getDownloadUploadSettings();
+        }
         if (response?.success !== true) {
             throw new Error(response?.message || 'Não foi possível carregar as configurações de envio.');
         }
