@@ -4852,20 +4852,20 @@ function renderRankHistory(history, rankProgress = {}) {
     console.log('[renderRankHistory] ✓ historyContainer found');
 
     const ALL_RANKS = [
-        { level: 0, name: 'Membro Inicial', minDays: 0, maxDays: 1, color: '#8B5CF6', description: 'Bem-vindo à Guild Holiday' },
-        { level: 1, name: 'Membro Novato', minDays: 1, maxDays: 7, color: '#3B82F6', description: 'Você está se adaptando à comunidade.' },
-        { level: 2, name: 'Membro Iniciado', minDays: 7, maxDays: 21, color: '#06B6D4', description: 'Iniciado nos mistérios da guild' },
-        { level: 3, name: 'Membro Aprendiz', minDays: 21, maxDays: 45, color: '#14B8A6', description: 'Aprendiz dedicado' },
-        { level: 4, name: 'Membro Experiente', minDays: 45, maxDays: 75, color: '#22C55E', description: 'Novato em ascensão' },
-        { level: 5, name: 'Membro Adepto', minDays: 75, maxDays: 120, color: '#84CC16', description: 'Mestre em aprendizado' },
-        { level: 6, name: 'Membro Especialista', minDays: 120, maxDays: 180, color: '#FACC15', description: 'Especialista da guild' },
-        { level: 7, name: 'Membro Mestre', minDays: 180, maxDays: 250, color: '#F59E0B', description: 'Mestre guerreiro' },
-        { level: 8, name: 'Grande Mestre', minDays: 250, maxDays: 335, color: '#F97316', description: 'Grande Mestre' },
-        { level: 9, name: 'Membro Lendário', minDays: 335, maxDays: 430, color: '#EF4444', description: 'Lendário' },
-        { level: 10, name: 'Membro Mítico', minDays: 430, maxDays: 540, color: '#E11D48', description: 'Ser mítico' },
-        { level: 11, name: 'Membro Transcendente', minDays: 540, maxDays: 665, color: '#C026D3', description: 'Transcendente' },
-        { level: 12, name: 'Membro Eterno', minDays: 665, maxDays: 805, color: '#D946EF', description: 'Membro eterno' },
-        { level: 13, name: 'Membro Imortal', minDays: 805, maxDays: 950, color: '#FF2D95', description: 'Imortal da guild' }
+        { level: 1, name: 'Membro Inicial', minDays: 0, maxDays: 7, color: '#8B5CF6', description: 'Bem-vindo à Guild Holiday' },
+        { level: 2, name: 'Membro Novato', minDays: 7, maxDays: 21, color: '#3B82F6', description: 'Você está se adaptando à comunidade.' },
+        { level: 3, name: 'Membro Iniciado', minDays: 21, maxDays: 45, color: '#06B6D4', description: 'Iniciado nos mistérios da guild' },
+        { level: 4, name: 'Membro Aprendiz', minDays: 45, maxDays: 75, color: '#14B8A6', description: 'Aprendiz dedicado' },
+        { level: 5, name: 'Membro Experiente', minDays: 75, maxDays: 120, color: '#22C55E', description: 'Novato em ascensão' },
+        { level: 6, name: 'Membro Adepto', minDays: 120, maxDays: 180, color: '#84CC16', description: 'Mestre em aprendizado' },
+        { level: 7, name: 'Membro Especialista', minDays: 180, maxDays: 250, color: '#FACC15', description: 'Especialista da guild' },
+        { level: 8, name: 'Membro Mestre', minDays: 250, maxDays: 335, color: '#F59E0B', description: 'Mestre guerreiro' },
+        { level: 9, name: 'Grande Mestre', minDays: 335, maxDays: 430, color: '#F97316', description: 'Grande Mestre' },
+        { level: 10, name: 'Membro Lendário', minDays: 430, maxDays: 540, color: '#EF4444', description: 'Lendário' },
+        { level: 11, name: 'Membro Mítico', minDays: 540, maxDays: 665, color: '#E11D48', description: 'Ser mítico' },
+        { level: 12, name: 'Membro Transcendente', minDays: 665, maxDays: 805, color: '#C026D3', description: 'Transcendente' },
+        { level: 13, name: 'Membro Eterno', minDays: 805, maxDays: 950, color: '#D946EF', description: 'Membro eterno' },
+        { level: 14, name: 'Membro Imortal', minDays: 950, maxDays: 1095, color: '#FF2D95', description: 'Imortal da guild' }
     ];
 
     console.log('[renderRankHistory] ✓ ALL_RANKS created');
@@ -5186,12 +5186,6 @@ function renderRankHistory(history, rankProgress = {}) {
         const localized = localizeRankName(rank.name || '');
         const nameKey = normalizeAchievementNameKey(localized || rank.name || '');
         
-        // Sempre bloquear 'membro iniciado' explicitamente, mas permitir se for uma conquista customizada
-        if (nameKey === 'membro iniciado' && !opts.isCustom) {
-            console.log('[DEBUG-PUSH] Explicitly blocking Membro Iniciado');
-            return;
-        }
-
         // Bloquear nomes de progressão automática somente quando NÃO forem conquistas customizadas
         if (AUTO_PROGRESSION_FILTER_SET.has(nameKey) && !opts.isCustom) {
             console.log('[DEBUG-PUSH] BLOQUEANDO progressão automática:', rank.name);
@@ -5288,11 +5282,6 @@ function renderRankHistory(history, rankProgress = {}) {
 
     achievedProgressionRanks.forEach((rank) => {
         const rankNameLower = String(rank?.name || '').trim().toLowerCase();
-        const isMembroIniciado = rankNameLower === 'membro iniciado';
-        if (isMembroIniciado) {
-            console.log('[DEBUG-PROG] Skipping Membro Iniciado (removido de exibição)');
-            return;
-        }
         // Filtrar "Membro BETA" - já foi adicionado em primeiro lugar
         const isBetaRank = rankNameLower === 'membro beta';
         if (isBetaRank) {
