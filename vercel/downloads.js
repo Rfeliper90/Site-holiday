@@ -2802,9 +2802,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
                 return;
             }
-            if (isFixedAutoRank && nameLower === 'membro iniciado') {
-                return;
-            }
             if (hasBetaProgressionOverrideSelected && BLOCKED_AUTO_PROGRESSION_RANKS.has(nameLower) && !isFixedAutoRank) {
                 return;
             }
@@ -5526,7 +5523,7 @@ async function showUserMiniProfile(userId) {
             miniRanks.push(rank);
         };
 
-        const hasOrderedDisplayRanks = Array.isArray(profile.displayRanks);
+        const hasOrderedDisplayRanks = Array.isArray(profile.displayRanks) && profile.displayRanks.length > 0;
 
         // Definir safeCustomTitle ANTES de usar em ranksHTML
         const safeNickname = escapeHtml(String(profile.nickname || '').replace(/^@+/, '') || 'usuario');
