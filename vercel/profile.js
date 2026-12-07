@@ -5663,6 +5663,11 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
 
     // Mostrar todos os ranks de progressão na aba Progressão
     const progressaoRanks = ALL_RANKS;
+    const backendCurrentProgressionLevel = Number(currentRankComplete?.automatic?.level);
+    const backendCompletedProgressionLevel = Number(currentRankComplete?.automaticCompleted?.level);
+    const hasBackendProgressionLevels = Number.isInteger(backendCurrentProgressionLevel)
+        && backendCurrentProgressionLevel >= 1
+        && backendCurrentProgressionLevel <= ALL_RANKS.length;
     let progressaoHTML = progressaoRanks
         .filter(Boolean)
         .filter((rank, idx, self) => {
@@ -5679,17 +5684,24 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         .map(rank => {
             if (!rank || !rank.name) return '';
             const rankNameLower = String(rank.name || '').trim().toLowerCase();
-            const isFixedAutoRank = String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY;
             const targetValue = Number(rank?.maxDays) || Number(rank?.minDays) || 1;
             const minDaysLabel = Number(rank?.minDays) || 0;
             const maxDaysLabel = Number(rank?.maxDays) || targetValue;
-            const isPastProgression = userDays >= maxDaysLabel;
-            const isCurrentProgression = userDays >= minDaysLabel && userDays < maxDaysLabel;
+            const isCurrentProgression = hasBackendProgressionLevels
+                ? Number(rank.level) === backendCurrentProgressionLevel
+                    && !(backendCurrentProgressionLevel === ALL_RANKS.length
+                        && backendCompletedProgressionLevel === backendCurrentProgressionLevel)
+                : userDays >= minDaysLabel && userDays < maxDaysLabel;
+            const isPastProgression = hasBackendProgressionLevels
+                ? Number(rank.level) < backendCurrentProgressionLevel
+                    || (Number(rank.level) === backendCurrentProgressionLevel
+                        && backendCompletedProgressionLevel === backendCurrentProgressionLevel)
+                : userDays >= maxDaysLabel;
             const defaultGoalLabel = rankNameLower === 'membro inicial'
                 ? `${minDaysLabel} dias`
                 : `A partir de ${minDaysLabel} dias`;
 
-            if (isFixedAutoRank || rank === eloAtual || isCurrentProgression) {
+            if (isCurrentProgression) {
                 return renderMilestoneCard(
                     rank,
                     false,
