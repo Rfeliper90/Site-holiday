@@ -2682,7 +2682,6 @@ function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
     const rankName = String(rank.name).trim().toLowerCase();
     const hiddenNames = new Set([
-        'membro iniciado',
         'membro ativo',
         'admin user',
         'admin',
