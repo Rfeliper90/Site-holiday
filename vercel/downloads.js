@@ -2690,6 +2690,23 @@ function isHiddenProfileRank(rank) {
     return hiddenNames.has(rankName) || Number(rank.id) === 632;
 }
 
+function replaceFixedAutomaticDisplayRank(rank, completedAutoRank) {
+    if (
+        String(rank?.id || '').trim().toLowerCase() !== 'fixed:auto'
+        || !completedAutoRank?.name
+    ) {
+        return rank;
+    }
+
+    return {
+        ...rank,
+        ...completedAutoRank,
+        id: rank.id,
+        rankGroup: rank.rankGroup || 'progression',
+        isFixed: true
+    };
+}
+
 function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     const grid = document.getElementById('downloads');
     const notFound = document.getElementById('notFound');
@@ -2744,11 +2761,14 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const hasBetaProgressionOverrideSelected = (download.userSelectedRanks || [])
             .some((rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta');
 
+        const rankComplete = download.authorRankComplete || null;
+        const completedAutoRank = rankComplete?.automaticCompleted || rankComplete?.automatic || null;
         if (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0) {
-            download.authorDisplayRanks.forEach(rank => sourceRanks.push(rank));
+            download.authorDisplayRanks.forEach((rank) => {
+                sourceRanks.push(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
+            });
         }
 
-        const rankComplete = download.authorRankComplete || null;
         const hasFinalDisplayRanks = (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0)
             || (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0);
         const isBlockedProgressionRank = (rank) => {
@@ -2773,8 +2793,11 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         };
 
         if (rankComplete && !hasFinalDisplayRanks) {
-            const authorAutoRank = rankComplete.automatic || rankComplete.automaticCompleted || null;
-            if (rankComplete.current && shouldIncludeRank(rankComplete.current)) {
+            const currentIsAutomatic = rankComplete.current?.isCustom !== true
+                && String(rankComplete.current?.name || '').trim().toLowerCase()
+                    === String(rankComplete.automatic?.name || '').trim().toLowerCase();
+            const authorAutoRank = completedAutoRank;
+            if (rankComplete.current && !currentIsAutomatic && shouldIncludeRank(rankComplete.current)) {
                 sourceRanks.push(rankComplete.current);
             }
             if (
@@ -2791,7 +2814,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         }
 
         if (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0) {
-            download.userSelectedRanks.forEach(rank => sourceRanks.push(rank));
+            download.userSelectedRanks.forEach((rank) => {
+                sourceRanks.push(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
+            });
         }
 
         sourceRanks.forEach((rank) => {
@@ -5513,7 +5538,6 @@ async function showUserMiniProfile(userId) {
         }
         
         const miniRanks = [];
-        const FIXED_AUTO_RANK_KEY = 'fixed:auto';
         const addMiniRank = (rank) => {
             if (!rank || !rank.name) return;
             const key = String(rank.name).trim().toLowerCase();
@@ -5523,6 +5547,7 @@ async function showUserMiniProfile(userId) {
         };
 
         const hasOrderedDisplayRanks = Array.isArray(profile.displayRanks) && profile.displayRanks.length > 0;
+        const completedAutoRank = profile.completedAutoRank || null;
 
         // Definir safeCustomTitle ANTES de usar em ranksHTML
         const safeNickname = escapeHtml(String(profile.nickname || '').replace(/^@+/, '') || 'usuario');
@@ -5535,16 +5560,24 @@ async function showUserMiniProfile(userId) {
             .join('');
 
         if (hasOrderedDisplayRanks) {
-            profile.displayRanks.forEach(addMiniRank);
+            profile.displayRanks.forEach((rank) => {
+                addMiniRank(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
+            });
         } else {
-            if (profile.currentRank) {
+            const currentMatchesAutoRank = profile.currentRank
+                && profile.currentRank.isCustom !== true
+                && String(profile.currentRank.name || '').trim().toLowerCase()
+                    === String(profile.autoRank?.name || '').trim().toLowerCase();
+            if (profile.currentRank && !(currentMatchesAutoRank && completedAutoRank)) {
                 addMiniRank(profile.currentRank);
             }
             if (profile.autoRank) {
-                addMiniRank(profile.autoRank);
+                addMiniRank(completedAutoRank || profile.autoRank);
             }
             if (Array.isArray(profile.selectedRanks)) {
-                profile.selectedRanks.forEach(addMiniRank);
+                profile.selectedRanks.forEach((rank) => {
+                    addMiniRank(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
+                });
             }
         }
 
