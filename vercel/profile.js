@@ -4827,12 +4827,32 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     }
     
     console.log('[renderRankHistory] ✓ currentUser OK');
+
+    const backendCurrentProgressionLevel = Number(currentRankComplete?.automatic?.level);
+    const backendCompletedProgressionLevel = Number(currentRankComplete?.automaticCompleted?.level);
+    const backendCurrentProgressionNameKey = normalizeAchievementNameKey(
+        currentRankComplete?.automatic?.name || ''
+    );
+    const backendCurrentProgressionIsInProgress = Number.isInteger(backendCurrentProgressionLevel)
+        && backendCurrentProgressionLevel >= 1
+        && Number.isInteger(backendCompletedProgressionLevel)
+        && backendCompletedProgressionLevel !== backendCurrentProgressionLevel;
     
     // BLOQUEIO FINAL: Remover QUALQUER progressão automática de currentCustomRanks antes de renderizar.
     // Isso evita que a conquista atual de progressão (ex.: Membro Novato) apareça fora da área selecionada.
     const currentCustomRanksForRender = (currentCustomRanks || []).filter((rank) => {
         const rankNameLower = String(rank?.name || '').trim().toLowerCase();
         const isAutomaticProgression = isAutomaticProgressionRankName(rankNameLower);
+        const rankNameKey = normalizeAchievementNameKey(rankNameLower);
+        if (
+            backendCurrentProgressionIsInProgress
+            && (
+                Number(rank?.level) === backendCurrentProgressionLevel
+                || (backendCurrentProgressionNameKey && rankNameKey === backendCurrentProgressionNameKey)
+            )
+        ) {
+            return false;
+        }
 
         if (!isAutomaticProgression) return true;
 
@@ -5245,10 +5265,6 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     const membroBetaRankForDisplay = (currentCustomRanksForRender || []).find(rank => {
         return String(rank?.name || '').trim().toLowerCase() === 'membro beta';
     }) || null;
-    const membroBetaIsSelectedForDisplay = Boolean(
-        membroBetaRankForDisplay
-        && selectedProfileRankIdsSet.has(Number(membroBetaRankForDisplay.id))
-    );
     // Verificar se Membro Novato foi desbloqueado
     const membroNovatoUnlocked = conquistasPassadas.some(rank => 
         String(rank?.name || '').trim().toLowerCase() === 'membro novato'
@@ -5269,8 +5285,6 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         });
     }
 
-    const backendCurrentProgressionLevel = Number(currentRankComplete?.automatic?.level);
-    const backendCompletedProgressionLevel = Number(currentRankComplete?.automaticCompleted?.level);
     const hasBackendProgressionLevels = Number.isInteger(backendCurrentProgressionLevel)
         && backendCurrentProgressionLevel >= 1
         && backendCurrentProgressionLevel <= ALL_RANKS.length;
@@ -5551,13 +5565,6 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         return 'Conquista especial';
     }
 
-    const currentProgressionName = String(eloAtual?.name || '').trim().toLowerCase();
-    const currentProgressionForDisplay = membroBetaIsSelectedForDisplay
-        ? membroBetaRankForDisplay
-        : (currentProgressionName === 'membro inicial'
-            ? membroInicialForDisplay || eloAtual
-            : eloAtual)
-            || ALL_RANKS.find(rank => String(rank.name).trim().toLowerCase() === 'membro inicial');
     const completedProgressionEntries = progressionAchievementCards
         .filter((entry) => {
             if (!entry?.achieved || !entry.rank) return false;
@@ -5591,30 +5598,6 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
                 addEntry(membroBetaRankForDisplay, { isBetaSelection: true });
             }
             completedProgressionEntries.forEach(({ rank, ...entry }) => addEntry(rank, entry));
-            if (!membroBetaIsSelectedForDisplay && currentProgressionForDisplay) {
-                const currentRankLevel = Number(currentProgressionForDisplay?.level);
-                const currentRankNameKey = normalizeAchievementNameKey(currentProgressionForDisplay?.name || '');
-                const automaticRankNameKey = normalizeAchievementNameKey(
-                    currentRankComplete?.automatic?.name || currentAutoProgressionRankName || ''
-                );
-                const currentRankIsAutomatic = hasBackendProgressionLevels
-                    ? (Number.isInteger(currentRankLevel)
-                        && currentRankLevel === backendCurrentProgressionLevel)
-                        || Boolean(automaticRankNameKey && currentRankNameKey === automaticRankNameKey)
-                    : Boolean(automaticRankNameKey && currentRankNameKey === automaticRankNameKey);
-                const currentRankIsCompleted = currentRankIsAutomatic
-                    ? backendCompletedProgressionLevel === backendCurrentProgressionLevel
-                    : Number(userDays || 0) >= Number(
-                        currentProgressionForDisplay?.maxDays
-                        || currentProgressionForDisplay?.minDays
-                        || 0
-                    );
-                addEntry(currentProgressionForDisplay, {
-                    isBetaSelection: false,
-                    achieved: currentRankIsCompleted,
-                    isCurrentProgression: currentRankIsAutomatic && !currentRankIsCompleted
-                });
-            }
             return Array.from(entriesByName.values()).sort((a, b) => {
                 const orderFor = (entry) => entry.isBetaSelection
                     ? -1
@@ -5632,7 +5615,7 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
                 'progression',
                 userDays,
                 targetValue,
-                entry.isCurrentProgression === true,
+                false,
                 entry.isBetaSelection === true,
                 'progression-selector'
             );
