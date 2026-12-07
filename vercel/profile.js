@@ -3,6 +3,7 @@
 let currentUser = null;
 let currentRank = null;
 let currentRankComplete = null;
+let currentRankProgress = null;
 let currentCustomRanks = [];
 let currentUserPostCount = 0;
 let currentUserLikeCount = 0;
@@ -4446,6 +4447,7 @@ async function loadProfile() {
         currentUser = result.user;
         currentUser.pendingEmailChangeRequest = Boolean(result.user?.pendingEmailChangeRequest);
         currentRank = result.rank;
+        currentRankProgress = result.rankProgress || null;
         canOrderFixedRanks = Boolean(result?.user?.canOrderFixedRanks);
         syncProfileMissionRewardsUi();
         if (achievementBackgroundResult?.success && achievementBackgroundResult?.backgrounds) {
@@ -4772,8 +4774,8 @@ function refreshPrimaryRankBadge() {
     }
 
     if (!rankParaExibir || !rankParaExibir.name) {
-        const autoRank = result.rankComplete?.automatic
-            || result.rankComplete?.automaticCompleted
+        const autoRank = result.rankComplete?.automaticCompleted
+            || result.rankComplete?.automatic
             || (result.rank?.isCustom !== true && !isFounderAchievementRank(result.rank) ? result.rank : null);
         if (autoRank && autoRank.name) {
             rankParaExibir = autoRank;
@@ -4809,7 +4811,7 @@ function refreshPrimaryRankBadge() {
     if (mainBadge) mainBadge.style.display = '';
 }
 
-function renderRankHistory(history, rankProgress = {}) {
+function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     console.log('[renderRankHistory] CALLED! currentCustomRanks count:', currentCustomRanks?.length || 0);
     console.log('[renderRankHistory] currentCustomRanks:', currentCustomRanks?.map(r => r.name) || []);
     console.log('[renderRankHistory] selectedProfileRankIds:', selectedProfileRankIds);
@@ -4871,11 +4873,17 @@ function renderRankHistory(history, rankProgress = {}) {
     console.log('[renderRankHistory] ✓ ALL_RANKS created');
 
     try {
+        const serverCurrentDays = Number(rankProgress?.currentDays);
+        const hasServerCurrentDays = rankProgress?.currentDays !== null
+            && rankProgress?.currentDays !== undefined
+            && Number.isFinite(serverCurrentDays)
+            && serverCurrentDays >= 0;
         const userCreatedDate = new Date(currentUser.createdAt);
         const now = new Date();
         const diffTime = Math.abs(now - userCreatedDate);
-        // Usar dias completos para manter igual ao backend e evitar rank adiantado.
-        const userDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        const userDays = hasServerCurrentDays
+            ? Math.floor(serverCurrentDays)
+            : Math.floor(diffTime / (1000 * 60 * 60 * 24));
 
         console.log('[renderRankHistory] ✓ userDays calculated:', userDays);
 
@@ -6507,6 +6515,9 @@ async function loadSelectedRanksDisplay() {
             return rankNameLower === 'membro beta' && selectedRankIdSet.has(rankId);
         });
 
+        const profileResult = window.currentProfileRenderResult || {};
+        const completedAutomaticRank = profileResult?.rankComplete?.automaticCompleted
+            || profileResult?.rankComplete?.automatic;
         const filteredSelectedRanks = mergedFetchedRanks.filter((rank) => {
             if (!rank || !rank.name) return false;
             const rankId = String(rank?.id || '').trim();
@@ -6520,6 +6531,17 @@ async function loadSelectedRanksDisplay() {
             }
 
             return true;
+        }).map((rank) => {
+            if (String(rank?.id || '').trim() !== FIXED_AUTO_RANK_KEY || !completedAutomaticRank) {
+                return rank;
+            }
+            return {
+                ...rank,
+                ...completedAutomaticRank,
+                id: FIXED_AUTO_RANK_KEY,
+                rankGroup: 'progression',
+                isFixed: true
+            };
         });
 
         const validSelectedKeys = new Set(
@@ -6601,10 +6623,9 @@ async function loadSelectedRanksDisplay() {
         const betaIsSelectedInStrip = orderedSelectedRanks.some((rank) =>
             normalizeAchievementNameKey(rank?.name || '') === normalizeAchievementNameKey('Membro Beta')
         );
-        const profileResult = window.currentProfileRenderResult || {};
         const currentProgressionRank = !hasBetaProgressionOverrideSelected
-            ? profileResult?.rankComplete?.automatic
-                || profileResult?.rankComplete?.automaticCompleted
+            ? profileResult?.rankComplete?.automaticCompleted
+                || profileResult?.rankComplete?.automatic
                 || (profileResult?.rank?.isCustom !== true ? profileResult?.rank : null)
             : null;
         const currentProgressionName = String(currentProgressionRank?.name || '').trim();
