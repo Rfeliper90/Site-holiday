@@ -2380,12 +2380,22 @@ router.get('/user-profile/:userId', async (req, res) => {
                     level: autoDisplayRank.level,
                     description: autoDisplayRank.description || ''
                 } : null,
+                completedAutoRank: rankComplete?.automaticCompleted ? {
+                    name: rankComplete.automaticCompleted.name,
+                    icon: rankComplete.automaticCompleted.icon,
+                    color: rankComplete.automaticCompleted.color,
+                    level: rankComplete.automaticCompleted.level,
+                    minDays: rankComplete.automaticCompleted.minDays,
+                    maxDays: rankComplete.automaticCompleted.maxDays,
+                    description: rankComplete.automaticCompleted.description || ''
+                } : null,
                 currentRank: rankComplete?.current ? {
                     name: rankComplete.current.name,
                     icon: rankComplete.current.icon,
                     color: rankComplete.current.color,
                     level: rankComplete.current.level,
-                    description: rankComplete.current.description
+                    description: rankComplete.current.description,
+                    isCustom: rankComplete.current.isCustom === true
                 } : null,
                 selectedRanks: displayRanks,
                 displayRanks,
