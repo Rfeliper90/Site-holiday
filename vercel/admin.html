@@ -2987,9 +2987,6 @@
                     <input type="checkbox" id="globalDownloadUploadsEnabled" style="width:18px;height:18px;" disabled>
                     <span>Ativar “Enviar arquivo” para todos os usuários</span>
                 </label>
-                <p style="color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;">
-                    Quando desativado, o botão de envio permanece visível, mas bloqueado e marcado como “Indisponível”.
-                </p>
                 <label for="downloadUploadLimitMb" style="display:block;margin-top:18px;color:#F9A8D4;font-weight:700;">
                     Limite padrão por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb downloadUploadLimitMbInput" aria-live="polite">100 MB</output>
                 </label>
@@ -2997,7 +2994,6 @@
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
                     <label for="downloadUploadLimitMbInput" style="color:rgba(255,255,255,.75);font-size:13px;">Valor exato em MB:</label>
                     <input id="downloadUploadLimitMbInput" type="number" min="1" max="2048" step="1" value="100" disabled aria-label="Limite padrão exato em megabytes" style="width:120px;padding:7px 9px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
-                    <small style="color:rgba(255,255,255,.58);">O controle deslizante ajusta em passos de 10 MB; use o campo para definir, por exemplo, exatamente 500 MB.</small>
                 </div>
                 <div style="display:flex;justify-content:space-between;max-width:760px;color:rgba(255,255,255,.58);font-size:12px;">
                     <span>10 MB</span>
@@ -3146,8 +3142,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261206-user-upload-limits-1"></script>
+    <script src="auth-api.js?v=20261206-user-upload-limits-2"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261206-user-upload-limits-1"></script>
+    <script src="admin.js?v=20261206-user-upload-limits-2"></script>
 </body>
 </html>
