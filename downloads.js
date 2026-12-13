@@ -2697,9 +2697,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (!rank || !rank.name) return;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
-            if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
-                return;
-            }
             if (isFixedAutoRank && nameLower === 'membro iniciado') {
                 return;
             }
@@ -2758,7 +2755,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             ? 'Precisa estar logado para ver essa postagem.'
             : isSuspended
             ? 'Essa postagem feriu um dos nossos termos de serviço e foi bloqueada temporamente.'
-            : 'Conteúdo +18 bloqueado.';
+            : 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.';
         const effectiveDescription = isContentLocked
             ? (download.adultLockReason || lockReasonFallback)
             : (download.description || '');
