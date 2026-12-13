@@ -7,7 +7,6 @@ let globalDownloadUploadsEnabled = false;
 let showingFavoritesOnly = false;
 let filteredDownloadsCache = [];
 let currentDownloadsPage = 1;
-let isSubmittingDownloadPost = false;
 const DOWNLOADS_PER_PAGE = 15;
 const ANIMATED_PROFILE_CARD_THEMES = [
     'theme-aurora',
@@ -30,11 +29,7 @@ const ANIMATED_PROFILE_CARD_THEMES = [
 const ENABLE_ANIMATED_DOWNLOAD_CARDS = true;
 
 const MAX_DOWNLOAD_LINKS = 3;
-const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 2048;
-const DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB = 100;
-const VIRUSTOTAL_LOW_CONSENSUS_MAX = 3;
-let globalDownloadUploadMaxSizeMb = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB;
-let MAX_DOWNLOAD_FILE_BYTES = globalDownloadUploadMaxSizeMb * 1024 * 1024;
+const MAX_DOWNLOAD_FILE_BYTES = 500 * 1024 * 1024;
 const PROFILE_TAGLINE_MAX_LENGTH = 100;
 const DOWNLOAD_FILE_ACCEPT = [
     '.apk', '.exe', '.msi', '.zip', '.rar', '.7z', '.war',
@@ -58,20 +53,6 @@ const DOWNLOAD_FILE_ACCEPT = [
     'audio/mpeg', 'video/mp4',
     'application/x-iso9660-image'
 ].join(',');
-
-function getDownloadUploadSizeLimitMessage() {
-    const sizeLabel = globalDownloadUploadMaxSizeMb >= 1024 && globalDownloadUploadMaxSizeMb % 1024 === 0
-        ? `${globalDownloadUploadMaxSizeMb / 1024} GB`
-        : `${globalDownloadUploadMaxSizeMb} MB`;
-    return `Arquivo muito grande. Limite de ${sizeLabel} para uploads de download.`;
-}
-
-function formatDownloadUploadSize(maxFileSizeMb) {
-    const sizeMb = Number(maxFileSizeMb);
-    return sizeMb >= 1024 && sizeMb % 1024 === 0
-        ? `${sizeMb / 1024} GB`
-        : `${sizeMb} MB`;
-}
 const DOWNLOAD_LINK_FORMAT_OPTIONS = [
     { value: 'auto', label: 'Auto (detectar)' },
     { value: 'apk', label: 'APK (.apk)' },
@@ -482,142 +463,6 @@ function escapeHtml(value) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 }
-
-function normalizeTrophyHttpsLink(value) {
-    const raw = String(value || '').trim();
-    if (!raw) return '';
-    try {
-        const parsed = new URL(raw);
-        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
-        return parsed.href;
-    } catch (error) {
-        return '';
-    }
-}
-
-function renderDownloadTrophyIcon(trophy, { size = 34, imageSize = 24 } = {}) {
-    const title = String(trophy.name || 'Troféu');
-    const description = String(trophy.description || title);
-    const imageUrl = escapeHtml(resolveMediaUrl(trophy.imageUrl, ''));
-    const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
-    const linkUrl = canLink ? normalizeTrophyHttpsLink(trophy.linkUrl) : '';
-    const ariaLabel = linkUrl
-        ? `${title}: ${description}. Abrir link do troféu`
-        : `${title}: ${description}`;
-    const tagName = linkUrl ? 'a' : 'span';
-    const linkAttributes = linkUrl
-        ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer"`
-        : 'role="img" tabindex="0"';
-    return `<${tagName} class="download-trophy-icon" data-trophy-tooltip="${escapeHtml(description)}" aria-label="${escapeHtml(ariaLabel)}" aria-describedby="trophyDescriptionTooltip" ${linkAttributes} style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;flex:0 0 ${size}px;${linkUrl ? 'color:inherit;text-decoration:none;' : ''}"><img src="${imageUrl}" alt="" width="${imageSize}" height="${imageSize}" loading="lazy" style="display:block;width:${imageSize}px;height:${imageSize}px;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.82)) drop-shadow(0 0 4px rgba(245,158,11,.5));"></${tagName}>`;
-}
-
-function shouldShowDownloadTrophy(trophy) {
-    if (!trophy || !String(trophy.imageUrl || '').trim()) return false;
-    const requiresUserLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
-    return !requiresUserLink || Boolean(normalizeTrophyHttpsLink(trophy.linkUrl));
-}
-
-let activeTrophyTooltipTarget = null;
-let trophyDescriptionTooltip = null;
-
-function getTrophyDescriptionTooltip() {
-    if (trophyDescriptionTooltip) return trophyDescriptionTooltip;
-    trophyDescriptionTooltip = document.createElement('div');
-    trophyDescriptionTooltip.id = 'trophyDescriptionTooltip';
-    trophyDescriptionTooltip.className = 'trophy-description-tooltip';
-    trophyDescriptionTooltip.setAttribute('role', 'tooltip');
-    trophyDescriptionTooltip.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(trophyDescriptionTooltip);
-    return trophyDescriptionTooltip;
-}
-
-function positionTrophyDescriptionTooltip(target) {
-    const tooltip = getTrophyDescriptionTooltip();
-    const targetRect = target.getBoundingClientRect();
-    const tooltipRect = tooltip.getBoundingClientRect();
-    const gap = 9;
-    const padding = 12;
-
-    let left = targetRect.right + gap;
-    if (left + tooltipRect.width > window.innerWidth - padding) {
-        left = targetRect.left - tooltipRect.width - gap;
-    }
-    if (left < padding) {
-        left = Math.max(padding, Math.min(
-            targetRect.left + (targetRect.width - tooltipRect.width) / 2,
-            window.innerWidth - tooltipRect.width - padding
-        ));
-    }
-
-    const top = Math.max(
-        padding,
-        Math.min(
-            targetRect.top + (targetRect.height - tooltipRect.height) / 2,
-            window.innerHeight - tooltipRect.height - padding
-        )
-    );
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
-}
-
-function showTrophyDescriptionTooltip(target) {
-    const text = String(target.dataset.trophyTooltip || '').trim();
-    if (!text) return;
-    activeTrophyTooltipTarget = target;
-    const tooltip = getTrophyDescriptionTooltip();
-    tooltip.textContent = text;
-    tooltip.setAttribute('aria-hidden', 'false');
-    tooltip.classList.add('is-visible');
-    positionTrophyDescriptionTooltip(target);
-}
-
-function hideTrophyDescriptionTooltip(target = null) {
-    if (target && activeTrophyTooltipTarget !== target) return;
-    if (!activeTrophyTooltipTarget) return;
-    activeTrophyTooltipTarget = null;
-    const tooltip = getTrophyDescriptionTooltip();
-    tooltip.setAttribute('aria-hidden', 'true');
-    tooltip.classList.remove('is-visible');
-}
-
-function bindTrophyDescriptionTooltips() {
-    const tooltip = getTrophyDescriptionTooltip();
-    if (tooltip.dataset.bound === '1') return;
-    tooltip.dataset.bound = '1';
-
-    document.addEventListener('pointerover', (event) => {
-        const target = event.target instanceof Element
-            ? event.target.closest('[data-trophy-tooltip]')
-            : null;
-        if (target && target !== activeTrophyTooltipTarget) showTrophyDescriptionTooltip(target);
-    });
-    document.addEventListener('pointerout', (event) => {
-        const target = event.target instanceof Element
-            ? event.target.closest('[data-trophy-tooltip]')
-            : null;
-        if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) {
-            hideTrophyDescriptionTooltip(target);
-        }
-    });
-    document.addEventListener('focusin', (event) => {
-        const target = event.target instanceof Element
-            ? event.target.closest('[data-trophy-tooltip]')
-            : null;
-        if (target) showTrophyDescriptionTooltip(target);
-    });
-    document.addEventListener('focusout', (event) => {
-        const target = event.target instanceof Element
-            ? event.target.closest('[data-trophy-tooltip]')
-            : null;
-        if (target && !(event.relatedTarget instanceof Node && target.contains(event.relatedTarget))) {
-            hideTrophyDescriptionTooltip(target);
-        }
-    });
-    window.addEventListener('resize', () => hideTrophyDescriptionTooltip());
-    window.addEventListener('scroll', () => hideTrophyDescriptionTooltip(), true);
-}
-
-bindTrophyDescriptionTooltips();
 
 const TAG_STYLE_OPTIONS = new Set([
     'none',
@@ -1215,7 +1060,6 @@ function supportsAdvancedCardFx() {
 }
 
 function bindCardFx(cardElement) {
-    if (window.ProfileAnimationPreferences?.getMode?.() === 'off') return;
     if (!cardElement || cardElement.dataset.fxBound === '1') return;
     if (!supportsAdvancedCardFx()) return;
 
@@ -1287,8 +1131,8 @@ function normalizeAnimatedProfileGiphyId(value) {
 function buildGiphyEmbedMarkup(value) {
     const gifId = normalizeAnimatedProfileGiphyId(value);
     if (!gifId) return '';
-    const gifUrl = `https://media.giphy.com/media/${encodeURIComponent(gifId)}/giphy.gif`;
-    return `<img class="animated-profile-giphy-embed" src="${gifUrl}" alt="" aria-hidden="true" loading="lazy">`;
+    const embedUrl = `https://giphy.com/embed/${encodeURIComponent(gifId)}`;
+    return `<iframe class="animated-profile-giphy-embed" src="${embedUrl}" title="GIF do GIPHY" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
 }
 
 function buildAnimatedCardConfig(seedValue, themeValue, visualModeValue, gifUrlValue, giphyIdValue = '') {
@@ -1371,7 +1215,7 @@ function isDownloadFileUrl(rawUrl) {
     }
 }
 
-async function cleanupUnattachedUploads(uploadIds) {
+async function cleanupUnattachedR2Uploads(uploadIds) {
     const uniqueUploadIds = [...new Set((Array.isArray(uploadIds) ? uploadIds : []).filter(Boolean))];
     for (const uploadId of uniqueUploadIds) {
         const result = await AuthAPI.abortDownloadFile(uploadId);
@@ -1453,14 +1297,14 @@ function buildPostLinkRowHtml(withRemoveButton = true) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo at&eacute; 500MB</small>
             </div>
 
             <div class="download-file-picker" hidden>
                 <input type="file" class="downloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
-                <small class="download-file-hint">Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
+                <small class="download-file-hint">Máx.: 500MB</small>
             </div>
         </div>
     `;
@@ -1527,19 +1371,16 @@ function syncPostLinkRowMode(row) {
     if (!row) return;
     const useLinkToggle = row.querySelector('.downloadUseLink');
     const useFileToggle = row.querySelector('.downloadUseFile');
-    const canUpload = Boolean(globalDownloadUploadsEnabled);
-    if (!canUpload && useFileToggle) {
+    if (!Boolean(globalDownloadUploadsEnabled) && useFileToggle) {
         useFileToggle.checked = false;
+        useFileToggle.disabled = true;
     }
-    if (useFileToggle) useFileToggle.disabled = !canUpload;
     const useLink = useLinkToggle?.checked === true;
     const useFile = useFileToggle?.checked === true;
     const urlInput = row.querySelector('.downloadLink');
     const fileInput = row.querySelector('.downloadFile');
     const filePicker = row.querySelector('.download-file-picker');
-    const fileButton = row.querySelector('.download-file-btn');
     const fileNameLabel = row.querySelector('.downloadFileName');
-    const fileHint = row.querySelector('.download-file-hint');
     const linkLabel = row.querySelector('.downloadLinkLabel');
     const formatSelect = row.querySelector('.downloadLinkFormat');
 
@@ -1558,15 +1399,7 @@ function syncPostLinkRowMode(row) {
         }
     }
 
-    if (filePicker) filePicker.hidden = canUpload && !useFile;
-    if (fileInput) fileInput.disabled = !canUpload;
-    if (fileButton) {
-        fileButton.disabled = !canUpload;
-        fileButton.textContent = canUpload ? 'Escolher arquivo' : 'Indisponível';
-    }
-    if (fileHint) {
-        fileHint.textContent = canUpload ? `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}` : 'Indisponível';
-    }
+    if (filePicker) filePicker.hidden = !useFile;
     if (!useFile && fileInput) {
         fileInput.value = '';
     }
@@ -1621,13 +1454,11 @@ function bindPostLinkRow(row) {
     });
 
     useLinkToggle?.addEventListener('change', () => {
-        if (useLinkToggle.checked && useFileToggle) useFileToggle.checked = false;
         ensureAtLeastOneMode('link');
         syncPostLinkRowMode(row);
     });
 
     useFileToggle?.addEventListener('change', () => {
-        if (useFileToggle.checked && useLinkToggle) useLinkToggle.checked = false;
         ensureAtLeastOneMode('file');
         syncPostLinkRowMode(row);
     });
@@ -1635,7 +1466,7 @@ function bindPostLinkRow(row) {
     fileInput?.addEventListener('change', () => {
         const file = fileInput?.files?.[0] || null;
         if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-            showNotification(getDownloadUploadSizeLimitMessage(), 'error');
+            showNotification('Arquivo muito grande (máximo 500MB).', 'error');
             fileInput.value = '';
         }
         syncFileName();
@@ -1697,8 +1528,7 @@ function syncDownloadUploadPermissionUi() {
 
     document.querySelectorAll('.downloadUseFile, .editDownloadUseFile').forEach((checkbox) => {
         if (!canUpload) {
-            const editRow = checkbox.closest('.edit-download-link-row');
-            if (!editRow?.dataset.existingFileUrl) checkbox.checked = false;
+            checkbox.checked = false;
             checkbox.disabled = true;
             const label = checkbox.closest('label');
             if (label) {
@@ -1717,32 +1547,22 @@ function syncDownloadUploadPermissionUi() {
         }
     });
 
-    document.querySelectorAll('.download-link-row').forEach(syncPostLinkRowMode);
-    document.querySelectorAll('.edit-download-link-row').forEach((row) => {
-        const useFileToggle = row.querySelector('.editDownloadUseFile');
-        const fileInput = row.querySelector('.editDownloadFile');
-        const fileButton = row.querySelector('.edit-download-file-btn');
-        const picker = row.querySelector('.edit-download-file-picker');
-        const hint = row.querySelector('.download-file-hint');
-        if (fileInput) fileInput.disabled = !canUpload;
-        if (fileButton) {
-            fileButton.disabled = !canUpload;
-            fileButton.textContent = canUpload ? 'Escolher arquivo' : 'Indisponível';
-        }
-        if (picker) picker.hidden = canUpload && useFileToggle?.checked !== true;
-        if (hint) hint.textContent = canUpload
-            ? (row.dataset.existingFileUrl ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`)
-            : 'Indisponível';
+    document.querySelectorAll('.download-file-picker, .edit-download-file-picker').forEach((picker) => {
+        if (!canUpload) picker.hidden = true;
     });
 
     document.querySelectorAll('.download-upload-row').forEach((row) => {
         const hint = row.querySelector('small');
         if (!hint) return;
-        hint.textContent = canUpload
-            ? `Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`
-            : 'Indisponível';
-        hint.hidden = false;
-        hint.style.cssText = 'color:rgba(255,255,255,.65);font-weight:600;';
+        if (!canUpload) {
+            hint.hidden = true;
+            hint.textContent = '';
+            hint.style.cssText = '';
+        } else {
+            hint.textContent = 'Arquivo até 500MB';
+            hint.hidden = false;
+            hint.style.cssText = 'color:rgba(255,255,255,.65);font-weight:600;';
+        }
     });
 }
 
@@ -1754,7 +1574,7 @@ function ensureDownloadUploadUnavailableTooltip() {
     tooltip.id = 'downloadUploadUnavailableTooltip';
     tooltip.setAttribute('role', 'tooltip');
     tooltip.setAttribute('aria-hidden', 'true');
-    tooltip.textContent = 'Indisponível';
+    tooltip.textContent = 'Essa opção está indisponivel no momento';
     tooltip.style.cssText = [
         'position:fixed',
         'left:0',
@@ -1935,13 +1755,11 @@ async function openPostDownloadModal() {
 
     const errorDiv = document.getElementById('postErrorMessage');
     if (errorDiv) errorDiv.style.display = 'none';
-    resetPostDownloadUploadProgress();
     postModal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
 
-function closePostDownloadModal(force = false) {
-    if (isSubmittingDownloadPost && !force) return;
+function closePostDownloadModal() {
     const postModal = document.getElementById('postDownloadModal');
     if (!postModal) return;
     postModal.style.display = 'none';
@@ -1979,37 +1797,11 @@ function setupFormatHelpTooltip() {
 // Carregar usuário autenticado ao abrir página
 async function loadGlobalDownloadUploadsSetting() {
     try {
-        let response;
-        if (currentUser?.id) {
-            const settingsResponse = await fetch(`${API_URL}/downloads/upload-settings`, {
-                method: 'GET',
-                headers: AuthAPI.getHeaders(true)
-            });
-            if (settingsResponse.status === 404) {
-                console.warn('[DOWNLOADS] A API ainda não oferece limites individuais; usando a configuração global até a atualização da Discloud.');
-                response = await AuthAPI.getDownloadUploadSettings();
-            } else {
-                response = await settingsResponse.json();
-            }
-        } else {
-            response = await AuthAPI.getDownloadUploadSettings();
-        }
-        if (response?.success !== true) {
-            throw new Error(response?.message || 'Não foi possível carregar as configurações de envio.');
-        }
-        const maxFileSizeMb = Number(response.maxFileSizeMb ?? DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB);
-        if (!Number.isInteger(maxFileSizeMb) || maxFileSizeMb < 1 || maxFileSizeMb > MAX_DOWNLOAD_UPLOAD_SIZE_MB) {
-            throw new Error('O servidor retornou um limite de upload inválido.');
-        }
+        const response = await AuthAPI.getDownloadUploadSettings();
         globalDownloadUploadsEnabled = response?.success === true && response.enabled === true;
-        globalDownloadUploadMaxSizeMb = maxFileSizeMb;
-        MAX_DOWNLOAD_FILE_BYTES = maxFileSizeMb * 1024 * 1024;
         syncDownloadUploadPermissionUi();
-    } catch (error) {
-        console.error('[DOWNLOADS] Erro ao carregar configurações de envio:', error);
+    } catch {
         globalDownloadUploadsEnabled = false;
-        globalDownloadUploadMaxSizeMb = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB;
-        MAX_DOWNLOAD_FILE_BYTES = DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB * 1024 * 1024;
         syncDownloadUploadPermissionUi();
     }
 }
@@ -2682,29 +2474,13 @@ function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
     const rankName = String(rank.name).trim().toLowerCase();
     const hiddenNames = new Set([
+        'membro iniciado',
         'membro ativo',
         'admin user',
         'admin',
         'founder'
     ]);
     return hiddenNames.has(rankName) || Number(rank.id) === 632;
-}
-
-function replaceFixedAutomaticDisplayRank(rank, completedAutoRank) {
-    if (
-        String(rank?.id || '').trim().toLowerCase() !== 'fixed:auto'
-        || !completedAutoRank?.name
-    ) {
-        return rank;
-    }
-
-    return {
-        ...rank,
-        ...completedAutoRank,
-        id: rank.id,
-        rankGroup: rank.rankGroup || 'progression',
-        isFixed: true
-    };
 }
 
 function renderDownloads(downloadsToRender = allDownloads, options = {}) {
@@ -2761,14 +2537,11 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const hasBetaProgressionOverrideSelected = (download.userSelectedRanks || [])
             .some((rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta');
 
-        const rankComplete = download.authorRankComplete || null;
-        const completedAutoRank = rankComplete?.automaticCompleted || rankComplete?.automatic || null;
         if (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0) {
-            download.authorDisplayRanks.forEach((rank) => {
-                sourceRanks.push(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
-            });
+            download.authorDisplayRanks.forEach(rank => sourceRanks.push(rank));
         }
 
+        const rankComplete = download.authorRankComplete || null;
         const hasFinalDisplayRanks = (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0)
             || (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0);
         const isBlockedProgressionRank = (rank) => {
@@ -2793,11 +2566,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         };
 
         if (rankComplete && !hasFinalDisplayRanks) {
-            const currentIsAutomatic = rankComplete.current?.isCustom !== true
-                && String(rankComplete.current?.name || '').trim().toLowerCase()
-                    === String(rankComplete.automatic?.name || '').trim().toLowerCase();
-            const authorAutoRank = completedAutoRank;
-            if (rankComplete.current && !currentIsAutomatic && shouldIncludeRank(rankComplete.current)) {
+            const authorAutoRank = rankComplete.automaticCompleted || rankComplete.automatic || null;
+            if (rankComplete.current && shouldIncludeRank(rankComplete.current)) {
                 sourceRanks.push(rankComplete.current);
             }
             if (
@@ -2814,9 +2584,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         }
 
         if (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0) {
-            download.userSelectedRanks.forEach((rank) => {
-                sourceRanks.push(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
-            });
+            download.userSelectedRanks.forEach(rank => sourceRanks.push(rank));
         }
 
         sourceRanks.forEach((rank) => {
@@ -2824,6 +2592,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
             if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
+                return;
+            }
+            if (isFixedAutoRank && nameLower === 'membro iniciado') {
                 return;
             }
             if (hasBetaProgressionOverrideSelected && BLOCKED_AUTO_PROGRESSION_RANKS.has(nameLower) && !isFixedAutoRank) {
@@ -2881,7 +2652,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             ? 'Precisa estar logado para ver essa postagem.'
             : isSuspended
             ? 'Essa postagem feriu um dos nossos termos de serviço e foi bloqueada temporamente.'
-            : 'Conteúdo +18 bloqueado.';
+            : 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.';
         const effectiveDescription = isContentLocked
             ? (download.adultLockReason || lockReasonFallback)
             : (download.description || '');
@@ -2897,7 +2668,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             : '';
         const links = isContentLocked ? [] : parseDownloadLinks(download);
         const canUseAnimatedProfile = ENABLE_ANIMATED_DOWNLOAD_CARDS
-            && window.ProfileAnimationPreferences?.getMode?.() !== 'off'
             && Boolean(download.authorCanUseAnimatedProfile)
             && Boolean(download.authorAnimatedDownloadCardEnabled ?? download.authorAnimatedProfileEnabled);
         const animatedCardConfig = canUseAnimatedProfile
@@ -2929,10 +2699,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
               avatarOffsetX: Number(download.avatarOffsetX) || 50,
               avatarOffsetY: Number(download.avatarOffsetY) || 50
           });
-        const authorTrophiesHtml = (Array.isArray(download.authorTrophies) ? download.authorTrophies : [])
-            .filter(shouldShowDownloadTrophy)
-            .map((trophy) => renderDownloadTrophyIcon(trophy))
-            .join('');
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
             const baseLabel = links.length > 1 ? `LINK ${idx + 1}` : 'DOWNLOAD';
@@ -2952,7 +2718,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             return `
             <div class="download-link-entry">
                 <a href="${escapeHtml(linkItem.url)}" target="_blank" rel="noopener noreferrer" class="btn-download${extraClass}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; font-size: 12px; line-height: 1;">${escapeHtml(buttonLabel)}</a>
-                <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar link</button>
+                <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar vírus</button>
                 <span class="virus-scan-tooltip" id="${scanTooltipId}" role="tooltip">Esta verificação consulta o link no VirusTotal.</span>
                 <span class="virus-scan-result" data-state="idle" role="status" aria-live="polite" hidden></span>
             </div>
@@ -3012,10 +2778,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                                ${userAvatarHtml}
                            </div>
                            <div>
-                               <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
-                                   <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
-                                   ${authorTrophiesHtml ? `<span style="display:inline-flex;align-items:center;gap:4px;" aria-label="Troféus conquistados">${authorTrophiesHtml}</span>` : ''}
-                               </div>
+                               <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
                                <div style="margin-top: 4px; display: flex; flex-direction: column; gap: 6px;">
                                    <div>${achievementsHTML}</div>
                                </div>
@@ -3074,20 +2837,14 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
 
     document.querySelectorAll('.btn-virus-scan').forEach((button) => {
         button.addEventListener('click', async () => {
-            const confirmed = await showConfirmModal(
-                'O VirusTotal analisa a reputação do link, não o conteúdo do arquivo. Uma ou poucas detecções podem ser falso positivo e não provam que o arquivo seja malicioso. O link pode ficar visível para outras pessoas; continue apenas se for público.',
-                {
-                    title: 'Examinar link no VirusTotal?',
-                    confirmText: 'Examinar link',
-                    cancelText: 'Cancelar'
-                }
+            const confirmed = window.confirm(
+                'Este link será consultado pelo VirusTotal e poderá ficar visível para outras pessoas. Continue apenas se ele for público. A análise verifica o link, não o arquivo, e não garante que o download seja seguro.'
             );
             if (!confirmed) return;
 
             const item = button.closest('.download-link-entry');
             const status = item?.querySelector('.virus-scan-result');
             if (!status) return;
-            const card = button.closest('.download-card');
 
             const originalLabel = button.textContent;
             button.disabled = true;
@@ -3132,26 +2889,15 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 const malicious = Number(stats.malicious) || 0;
                 const suspicious = Number(stats.suspicious) || 0;
                 const harmless = Number(stats.harmless) || 0;
-                card?.classList.toggle(
-                    'virus-scan-flagged',
-                    malicious > VIRUSTOTAL_LOW_CONSENSUS_MAX || suspicious > 0
-                );
-                if (malicious > VIRUSTOTAL_LOW_CONSENSUS_MAX) {
+                if (malicious > 0) {
                     status.dataset.state = 'danger';
-                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Baixe por sua conta e risco.`;
-                } else if (malicious > 0) {
-                    status.dataset.state = 'warning';
-                    const suspiciousSummary = suspicious > 0
-                        ? ` Também houve ${suspicious} sinalização(ões) suspeita(s).`
-                        : '';
-                    status.textContent = `Sinalização baixa: ${malicious} mecanismo(s) marcaram o link. Pode ser falso positivo; isso não confirma que o arquivo seja malicioso.${suspiciousSummary}`;
+                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Não baixe o arquivo.`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
                 } else if (harmless > 0) {
                     status.dataset.state = 'clear';
-                    const mechanismLabel = harmless === 1 ? 'mecanismo' : 'mecanismos';
-                    status.textContent = `Nenhuma detecção conhecida em ${harmless} ${mechanismLabel}.`;
+                    status.textContent = `Nenhuma detecção conhecida (${harmless} mecanismo(s) não sinalizaram ameaça). Isso não garante segurança.`;
                 } else {
                     status.dataset.state = 'unknown';
                     status.textContent = 'O VirusTotal ainda não tem resultado conclusivo para este link.';
@@ -3165,7 +2911,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                         reportLink.target = '_blank';
                         reportLink.rel = 'noopener noreferrer';
                         reportLink.textContent = 'Abrir relatório';
-                        status.append(document.createElement('br'), reportLink);
+                        status.append(' ', reportLink);
                     }
                 } catch {
                     // O resultado continua visível se o relatório não tiver um link válido.
@@ -4285,13 +4031,13 @@ function showEditDownloadForm(download) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até 500MB</small>
             </div>
             <div class="download-file-picker edit-download-file-picker" ${useFile ? '' : 'hidden'}>
                 <input type="file" class="editDownloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn edit-download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(normalizedUrl.split('/').pop() || 'Arquivo atual mantido') : 'Nenhum arquivo escolhido'}</span>
-                    <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`}</small>
+                <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'Máx.: 500MB'}</small>
             </div>
         `;
         row.querySelector('.editDownloadLinkInput').value = useLink ? normalizedUrl : '';
@@ -4310,18 +4056,8 @@ function showEditDownloadForm(download) {
         const formatSelect = row.querySelector('.editDownloadLinkFormat');
         const fileInput = row.querySelector('.editDownloadFile');
         const filePicker = row.querySelector('.edit-download-file-picker');
-        const fileButton = row.querySelector('.edit-download-file-btn');
         const fileNameLabel = row.querySelector('.editDownloadFileName');
         const existingFileUrl = String(row.dataset.existingFileUrl || '').trim();
-        const canUpload = Boolean(globalDownloadUploadsEnabled);
-
-        if (!canUpload && !existingFileUrl && useFileToggle) useFileToggle.checked = false;
-        if (useFileToggle) useFileToggle.disabled = !canUpload;
-        if (fileInput) fileInput.disabled = !canUpload;
-        if (fileButton) {
-            fileButton.disabled = !canUpload;
-            fileButton.textContent = canUpload ? 'Escolher arquivo' : 'Indisponível';
-        }
 
         if (urlInput) {
             urlInput.disabled = !useLink;
@@ -4338,11 +4074,7 @@ function showEditDownloadForm(download) {
             }
         }
 
-        if (filePicker) filePicker.hidden = canUpload && !useFile;
-        const fileHint = row.querySelector('.download-file-hint');
-        if (fileHint) fileHint.textContent = canUpload
-            ? (existingFileUrl && useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : `Máx.: ${formatDownloadUploadSize(globalDownloadUploadMaxSizeMb)}`)
-            : 'Indisponível';
+        if (filePicker) filePicker.hidden = !useFile;
 
         if (!useFile && fileInput) {
             fileInput.value = '';
@@ -4400,13 +4132,11 @@ function showEditDownloadForm(download) {
         });
 
         useLinkToggle?.addEventListener('change', () => {
-            if (useLinkToggle.checked && useFileToggle) useFileToggle.checked = false;
             ensureAtLeastOneMode('link');
             syncEditLinkRowMode(row);
         });
 
         useFileToggle?.addEventListener('change', () => {
-            if (useFileToggle.checked && useLinkToggle) useLinkToggle.checked = false;
             ensureAtLeastOneMode('file');
             syncEditLinkRowMode(row);
         });
@@ -4414,7 +4144,7 @@ function showEditDownloadForm(download) {
         fileInput?.addEventListener('change', () => {
             const file = fileInput?.files?.[0] || null;
             if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                showNotification(getDownloadUploadSizeLimitMessage(), 'error');
+                showNotification('Arquivo muito grande (máximo 500MB).', 'error');
                 fileInput.value = '';
             }
             ensureAtLeastOneMode('file');
@@ -4560,10 +4290,13 @@ function showEditDownloadForm(download) {
 
                     const file = entry.file;
                     if (!Boolean(globalDownloadUploadsEnabled)) {
-                        throw new Error('Indisponível');
+                        throw new Error('Essa opção está indisponivel no momento');
+                    }
+                    if (!Boolean(globalDownloadUploadsEnabled)) {
+                        throw new Error('Essa opção está indisponivel no momento');
                     }
                     if (Number(file?.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                        throw new Error(getDownloadUploadSizeLimitMessage());
+                        throw new Error('Arquivo muito grande. Limite de 500MB para uploads de download.');
                     }
 
                     const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
@@ -4598,11 +4331,11 @@ function showEditDownloadForm(download) {
                 modal.remove();
                 loadDownloads();
             } else {
-                await cleanupUnattachedUploads(uploadedFileIds);
+                await cleanupUnattachedR2Uploads(uploadedFileIds);
                 showNotification(response.message || 'Erro ao atualizar download', 'error');
             }
         } catch (error) {
-            await cleanupUnattachedUploads(uploadedFileIds);
+            await cleanupUnattachedR2Uploads(uploadedFileIds);
             showNotification(error?.message || 'Erro ao atualizar download', 'error');
         } finally {
             if (saveButton) {
@@ -4823,88 +4556,7 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 
 // Inicializar página
 // Enviar novo download
-function resetPostDownloadUploadProgress() {
-    const container = document.getElementById('postDownloadUploadProgress');
-    const progressBar = document.getElementById('postDownloadUploadProgressBar');
-    const percent = document.getElementById('postDownloadUploadProgressPercent');
-    if (container) container.hidden = true;
-    if (progressBar) {
-        progressBar.value = 0;
-        progressBar.setAttribute('value', '0');
-    }
-    if (percent) percent.textContent = '0%';
-}
-
-function showPostDownloadUploadProgress(file) {
-    const container = document.getElementById('postDownloadUploadProgress');
-    const message = document.getElementById('postDownloadUploadProgressMessage');
-    const progressBar = document.getElementById('postDownloadUploadProgressBar');
-    const percent = document.getElementById('postDownloadUploadProgressPercent');
-    const detail = document.getElementById('postDownloadUploadProgressDetail');
-    if (!container) return;
-
-    container.hidden = false;
-    if (message) message.textContent = `Enviando ${file.name}...`;
-    if (progressBar) progressBar.removeAttribute('value');
-    if (percent) percent.textContent = 'Iniciando...';
-    if (detail) detail.textContent = `Arquivo: ${formatFileSize(file.size)}. Mantenha esta janela aberta.`;
-}
-
-function updatePostDownloadUploadProgress(file, progress) {
-    const message = document.getElementById('postDownloadUploadProgressMessage');
-    const progressBar = document.getElementById('postDownloadUploadProgressBar');
-    const percent = document.getElementById('postDownloadUploadProgressPercent');
-    const detail = document.getElementById('postDownloadUploadProgressDetail');
-
-    if (progress.phase === 'finalizing') {
-        const total = Number(progress.total) || file.size;
-        const loaded = Math.min(total, Math.max(0, Number(progress.loaded) || 0));
-        const currentPercent = total > 0 ? Math.round((loaded / total) * 100) : 0;
-        if (progressBar) progressBar.value = currentPercent;
-        if (percent) percent.textContent = `Montando ${currentPercent}%`;
-        if (message) message.textContent = 'Upload recebido; montando arquivo no servidor...';
-        if (detail) {
-            detail.textContent = `${formatFileSize(loaded)} de ${formatFileSize(total)} montados.`;
-        }
-        return;
-    }
-
-    if (!progress.lengthComputable || progress.total <= 0) {
-        if (progressBar) progressBar.removeAttribute('value');
-        if (percent) percent.textContent = 'Enviando...';
-        if (message) message.textContent = `Enviando ${file.name}...`;
-        if (detail) detail.textContent = 'O navegador está enviando o arquivo. Mantenha esta janela aberta.';
-        return;
-    }
-
-    const currentPercent = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-    if (progressBar) progressBar.value = currentPercent;
-    if (percent) percent.textContent = `${currentPercent}%`;
-    if (message) {
-        message.textContent = currentPercent >= 100
-            ? 'Arquivo enviado; aguardando confirmação do servidor...'
-            : `Enviando ${file.name}...`;
-    }
-    if (detail) {
-        detail.textContent = `${formatFileSize(progress.loaded)} de ${formatFileSize(progress.total)} enviados.`;
-    }
-}
-
-function setPostDownloadUploadFinalizing() {
-    const message = document.getElementById('postDownloadUploadProgressMessage');
-    const progressBar = document.getElementById('postDownloadUploadProgressBar');
-    const percent = document.getElementById('postDownloadUploadProgressPercent');
-    const detail = document.getElementById('postDownloadUploadProgressDetail');
-
-    if (message) message.textContent = 'Upload concluído; finalizando a postagem...';
-    if (progressBar) progressBar.value = 100;
-    if (percent) percent.textContent = '100%';
-    if (detail) detail.textContent = 'Aguarde a confirmação do servidor antes de fechar esta janela.';
-}
-
 async function submitDownload() {
-    if (isSubmittingDownloadPost) return;
-
     const name = document.getElementById('downloadName').value.trim();
     const description = document.getElementById('downloadDesc').value;
     const isAdult = document.getElementById('downloadIsAdult')?.checked === true;
@@ -4927,18 +4579,6 @@ async function submitDownload() {
     }
 
     const uploadedFileIds = [];
-    const hasFileUpload = entries.some((entry) => entry.type === 'file');
-    const submitButton = document.getElementById('submitDownloadButton');
-    const closeButton = document.getElementById('closeBtnPostForm');
-    resetPostDownloadUploadProgress();
-    isSubmittingDownloadPost = true;
-    if (submitButton) {
-        submitButton.disabled = true;
-        submitButton.setAttribute('aria-busy', 'true');
-        submitButton.textContent = hasFileUpload ? 'Enviando arquivo...' : 'Postando...';
-    }
-    if (closeButton) closeButton.disabled = true;
-
     try {
         const links = [];
         for (const entry of entries) {
@@ -4949,17 +4589,14 @@ async function submitDownload() {
 
             const file = entry.file;
             if (Number(file?.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                throw new Error(getDownloadUploadSizeLimitMessage());
+                throw new Error('Arquivo muito grande. Limite de 500MB para uploads de download.');
             }
             const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
             if (inferredFormat === 'outro') {
                 throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
             }
 
-            showPostDownloadUploadProgress(file);
-            const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
-                updatePostDownloadUploadProgress(file, progress);
-            });
+            const uploadResponse = await AuthAPI.uploadDownloadFile(file);
             if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                 throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
             }
@@ -4972,9 +4609,6 @@ async function submitDownload() {
             });
         }
 
-        if (hasFileUpload) {
-            setPostDownloadUploadFinalizing();
-        }
         const response = await AuthAPI.createDownload(name, description, { links, isAdult, membersOnly });
 
         if (response.success) {
@@ -4986,30 +4620,22 @@ async function submitDownload() {
             
             // Limpar formulário
             document.getElementById('postDownloadForm').reset();
-            closePostDownloadModal(true);
+            closePostDownloadModal();
             resetPostLinksUi();
             updateAddLinkButtonState();
             
             // Recarregar downloads
             await loadDownloads();
         } else {
-            await cleanupUnattachedUploads(uploadedFileIds);
+            await cleanupUnattachedR2Uploads(uploadedFileIds);
             errorDiv.textContent = response.message || 'Erro ao postar download';
             errorDiv.style.display = 'block';
         }
     } catch (error) {
-        await cleanupUnattachedUploads(uploadedFileIds);
+        await cleanupUnattachedR2Uploads(uploadedFileIds);
         console.error('Erro ao postar download:', error);
         errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
         errorDiv.style.display = 'block';
-    } finally {
-        isSubmittingDownloadPost = false;
-        if (submitButton) {
-            submitButton.disabled = false;
-            submitButton.removeAttribute('aria-busy');
-            submitButton.textContent = 'Postar Download';
-        }
-        if (closeButton) closeButton.disabled = false;
     }
 }
 
@@ -5339,15 +4965,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
     document.head.appendChild(styleSheet);
 
-    const profileAnimationLoad = window.ProfileAnimationPreferences.load().catch((error) => {
-        console.error('Erro ao carregar preferência de animações do perfil:', error);
-        return null;
-    });
     setupFormatHelpTooltip();
     setupPostAdvancedOptionsToggle();
     syncAdultPostOptionVisibility();
     await loadCurrentUser();
-    await profileAnimationLoad;
     await loadGlobalDownloadUploadsSetting();
     syncFavoritesToggleButton();
     syncPostButtonAvailability();
@@ -5520,9 +5141,7 @@ async function showUserMiniProfile(userId) {
         `;
         
         const content = document.createElement('div');
-        const canUseAnimatedProfile = window.ProfileAnimationPreferences?.getMode?.() !== 'off'
-            && Boolean(profile.canUseAnimatedProfile)
-            && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
+        const canUseAnimatedProfile = Boolean(profile.canUseAnimatedProfile) && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
         const miniCardConfig = canUseAnimatedProfile
             ? buildAnimatedCardConfig(
                 `mini-${userId || 0}`,
@@ -5538,6 +5157,7 @@ async function showUserMiniProfile(userId) {
         }
         
         const miniRanks = [];
+        const FIXED_AUTO_RANK_KEY = 'fixed:auto';
         const addMiniRank = (rank) => {
             if (!rank || !rank.name) return;
             const key = String(rank.name).trim().toLowerCase();
@@ -5546,42 +5166,25 @@ async function showUserMiniProfile(userId) {
             miniRanks.push(rank);
         };
 
-        const hasOrderedDisplayRanks = Array.isArray(profile.displayRanks) && profile.displayRanks.length > 0;
-        const profileDownload = (Array.isArray(allDownloads) ? allDownloads : [])
-            .find((download) => String(download?.userId || '') === String(profile.id || userId || ''));
-        const completedAutoRank = profile.completedAutoRank
-            || profileDownload?.authorRankComplete?.automaticCompleted
-            || null;
+        const hasOrderedDisplayRanks = Array.isArray(profile.displayRanks);
 
         // Definir safeCustomTitle ANTES de usar em ranksHTML
         const safeNickname = escapeHtml(String(profile.nickname || '').replace(/^@+/, '') || 'usuario');
         const safeFullName = escapeHtml(`${String(profile.firstName || '').trim()} ${String(profile.lastName || '').trim()}`.trim() || 'Usuário');
         const safeCustomTitle = profile.customTitle ? escapeHtml(String(profile.customTitle).trim()) : null;
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
-        const trophiesHTML = (Array.isArray(profile.trophies) ? profile.trophies : [])
-            .filter(shouldShowDownloadTrophy)
-            .map((trophy) => renderDownloadTrophyIcon(trophy, { size: 44, imageSize: 36 }))
-            .join('');
 
         if (hasOrderedDisplayRanks) {
-            profile.displayRanks.forEach((rank) => {
-                addMiniRank(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
-            });
+            profile.displayRanks.forEach(addMiniRank);
         } else {
-            const currentMatchesAutoRank = profile.currentRank
-                && profile.currentRank.isCustom !== true
-                && String(profile.currentRank.name || '').trim().toLowerCase()
-                    === String(profile.autoRank?.name || '').trim().toLowerCase();
-            if (profile.currentRank && !(currentMatchesAutoRank && completedAutoRank)) {
+            if (profile.currentRank) {
                 addMiniRank(profile.currentRank);
             }
             if (profile.autoRank) {
-                addMiniRank(completedAutoRank || profile.autoRank);
+                addMiniRank(profile.autoRank);
             }
             if (Array.isArray(profile.selectedRanks)) {
-                profile.selectedRanks.forEach((rank) => {
-                    addMiniRank(replaceFixedAutomaticDisplayRank(rank, completedAutoRank));
-                });
+                profile.selectedRanks.forEach(addMiniRank);
             }
         }
 
@@ -5637,8 +5240,7 @@ async function showUserMiniProfile(userId) {
                 <div style="position: relative; width: 100%; max-width: 160px; aspect-ratio: 1 / 1; margin: 0 auto 10px; border-radius: 50%; overflow: hidden; border: 3px solid #EC4899;">
                     ${miniProfileAvatarHtml}
                 </div>
-                <h3 style="margin:10px 0 4px;color:#EC4899;text-shadow:0 0 8px rgba(0,0,0,0.8),0 0 4px rgba(0,0,0,0.9),2px 2px 4px rgba(0,0,0,0.8);">@${safeNickname}</h3>
-                ${trophiesHTML ? `<div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:0 0 8px;" aria-label="Troféus conquistados">${trophiesHTML}</div>` : ''}
+                <h3 style="margin: 10px 0; color: #EC4899; text-shadow: 0 0 8px rgba(0,0,0,0.8), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);">@${safeNickname}</h3>
                 ${shouldShowFullName ? `<p style="margin: 5px 0; font-size: 14px; color: #ccc; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 3px rgba(0,0,0,0.8);">${safeFullName}</p>` : ''}
                 ${safeCustomTitle ? `<p class="custom-title-tooltip" style="margin: 5px 0; font-size: 14px; color: #F472B6; font-weight: 600; cursor: pointer; text-shadow: 0 0 8px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);" data-custom-title-subtitle="${safeCustomTitleSubtitle}">${safeCustomTitle}</p>` : ''}
                 
