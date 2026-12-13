@@ -8119,21 +8119,6 @@ function attachEventListeners() {
             });
         });
 
-        // ===== CHANGE EMAIL BUTTON =====
-        const changeEmailBtn = document.getElementById('changeEmailBtn');
-        if (changeEmailBtn) {
-            changeEmailBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                document.querySelector('.tab-btn[data-tab="password-tab"]')?.click();
-                requestAnimationFrame(() => {
-                    document.getElementById('changeEmailSecuritySection')?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                });
-            });
-        }
-
         const changeEmailSecurityBtn = document.getElementById('changeEmailSecurityBtn');
         if (changeEmailSecurityBtn) {
             changeEmailSecurityBtn.addEventListener('click', () => {
