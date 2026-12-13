@@ -4013,11 +4013,40 @@ function resolveAchievementBackgroundForRank(rankType, rank = null) {
     return '';
 }
 
+let isProfileTrophyOrganizing = false;
+
+function updateProfileTrophyManagerUi() {
+    const list = document.getElementById('profileTrophiesList');
+    const actionButton = document.getElementById('organizeProfileTrophiesBtn');
+    const help = document.getElementById('profileTrophiesHelp');
+    const emptyView = document.getElementById('profileTrophiesEmptyView');
+    const status = document.getElementById('profileTrophiesStatus');
+    if (!list || !actionButton) return;
+
+    const cards = Array.from(list.querySelectorAll('.profile-trophy-card'));
+    const selectedCount = cards.filter((card) => card.querySelector('.profile-trophy-checkbox')?.checked).length;
+    list.classList.toggle('is-organizing', isProfileTrophyOrganizing);
+    cards.forEach((card) => {
+        card.draggable = isProfileTrophyOrganizing;
+    });
+    actionButton.textContent = isProfileTrophyOrganizing ? 'Salvar ordem' : 'Organizar';
+    actionButton.setAttribute('aria-pressed', String(isProfileTrophyOrganizing));
+    actionButton.disabled = cards.length === 0 || actionButton.dataset.saving === '1';
+    if (help) help.hidden = !isProfileTrophyOrganizing;
+    if (status) {
+        status.hidden = !isProfileTrophyOrganizing;
+        if (isProfileTrophyOrganizing) status.textContent = `${selectedCount}/5 troféus selecionados.`;
+    }
+    if (emptyView) {
+        emptyView.hidden = isProfileTrophyOrganizing || selectedCount > 0 || cards.length === 0;
+    }
+}
+
 function renderProfileTrophyManager() {
     const list = document.getElementById('profileTrophiesList');
-    const saveButton = document.getElementById('saveProfileTrophiesBtn');
+    const actionButton = document.getElementById('organizeProfileTrophiesBtn');
     const trophies = Array.isArray(currentUser?.trophies) ? currentUser.trophies : [];
-    if (!list || !saveButton) return;
+    if (!list || !actionButton) return;
 
     const ownedTrophies = trophies.filter((trophy) =>
         Number.isInteger(Number(trophy?.id))
@@ -4025,9 +4054,8 @@ function renderProfileTrophyManager() {
     );
     if (ownedTrophies.length === 0) {
         list.innerHTML = '<p class="profile-trophies-empty">Você ainda não possui troféus.</p>';
-        saveButton.disabled = true;
-        const status = document.getElementById('profileTrophiesStatus');
-        if (status) status.textContent = '';
+        isProfileTrophyOrganizing = false;
+        updateProfileTrophyManagerUi();
         return;
     }
 
@@ -4061,13 +4089,6 @@ function renderProfileTrophyManager() {
         `;
     }).join('');
 
-    const updateSelectionStatus = () => {
-        const selectedCount = list.querySelectorAll('.profile-trophy-checkbox:checked').length;
-        const status = document.getElementById('profileTrophiesStatus');
-        if (status) status.textContent = `${selectedCount}/5 troféus selecionados.`;
-        saveButton.disabled = saveButton.dataset.saving === '1';
-    };
-
     list.querySelectorAll('.profile-trophy-checkbox').forEach((checkbox) => {
         checkbox.addEventListener('change', (event) => {
             const selectedCount = list.querySelectorAll('.profile-trophy-checkbox:checked').length;
@@ -4076,12 +4097,16 @@ function renderProfileTrophyManager() {
                 showNotification('Você pode exibir no máximo 5 troféus.', 'error');
             }
             event.currentTarget.closest('.profile-trophy-card')?.classList.toggle('is-visible', event.currentTarget.checked);
-            updateSelectionStatus();
+            updateProfileTrophyManagerUi();
         });
     });
 
     list.querySelectorAll('.profile-trophy-card').forEach((card) => {
         card.addEventListener('dragstart', (event) => {
+            if (!isProfileTrophyOrganizing) {
+                event.preventDefault();
+                return;
+            }
             card.classList.add('is-dragging');
             if (event.dataTransfer) {
                 event.dataTransfer.effectAllowed = 'move';
@@ -4096,30 +4121,38 @@ function renderProfileTrophyManager() {
         list.dataset.boundTrophyDrag = '1';
         list.addEventListener('dragover', (event) => {
             const draggedCard = list.querySelector('.profile-trophy-card.is-dragging');
-            if (!draggedCard) return;
+            if (!isProfileTrophyOrganizing || !draggedCard) return;
             event.preventDefault();
             const target = event.target.closest('.profile-trophy-card');
             if (!target || target === draggedCard) return;
             const bounds = target.getBoundingClientRect();
             const insertAfter = event.clientX > bounds.left + bounds.width / 2;
             list.insertBefore(draggedCard, insertAfter ? target.nextElementSibling : target);
-            updateSelectionStatus();
         });
     }
 
-    if (saveButton.dataset.boundTrophySave !== '1') {
-        saveButton.dataset.boundTrophySave = '1';
-        saveButton.addEventListener('click', saveProfileTrophyOrder);
+    if (actionButton.dataset.boundTrophyAction !== '1') {
+        actionButton.dataset.boundTrophyAction = '1';
+        actionButton.addEventListener('click', () => {
+            if (isProfileTrophyOrganizing) {
+                saveProfileTrophyOrder();
+                return;
+            }
+            isProfileTrophyOrganizing = true;
+            updateProfileTrophyManagerUi();
+            showNotification('Modo organização ativado. Selecione e arraste os troféus, depois clique em Salvar ordem.', 'success');
+        });
     }
 
-    updateSelectionStatus();
+    isProfileTrophyOrganizing = false;
+    updateProfileTrophyManagerUi();
 }
 
 async function saveProfileTrophyOrder() {
     const list = document.getElementById('profileTrophiesList');
-    const saveButton = document.getElementById('saveProfileTrophiesBtn');
+    const actionButton = document.getElementById('organizeProfileTrophiesBtn');
     const status = document.getElementById('profileTrophiesStatus');
-    if (!list || !saveButton) return;
+    if (!list || !actionButton || !isProfileTrophyOrganizing) return;
 
     const cards = Array.from(list.querySelectorAll('.profile-trophy-card'));
     const trophyIds = cards.map((card) => Number(card.dataset.trophyId));
@@ -4131,9 +4164,14 @@ async function saveProfileTrophyOrder() {
         return;
     }
 
-    saveButton.disabled = true;
-    saveButton.dataset.saving = '1';
-    saveButton.textContent = 'Salvando...';
+    actionButton.disabled = true;
+    actionButton.dataset.saving = '1';
+    actionButton.textContent = 'Salvando...';
+    cards.forEach((card) => {
+        const checkbox = card.querySelector('.profile-trophy-checkbox');
+        if (checkbox) checkbox.disabled = true;
+        card.draggable = false;
+    });
     if (status) status.textContent = 'Salvando seleção e ordem...';
     try {
         const result = await AuthAPI.saveMyTrophyOrder(trophyIds, visibleTrophyIds);
@@ -4153,7 +4191,8 @@ async function saveProfileTrophyOrder() {
                 displayVisible: visibleSet.has(Number(trophy.id)) ? 1 : 0
             }))
             .sort((left, right) => left.displayOrder - right.displayOrder);
-        if (status) status.textContent = 'Seleção e ordem dos troféus salvas.';
+        isProfileTrophyOrganizing = false;
+        updateProfileTrophyManagerUi();
         showNotification('Troféus salvos com sucesso!', 'success');
     } catch (error) {
         console.error('Erro ao salvar troféus do perfil:', error);
@@ -4161,9 +4200,14 @@ async function saveProfileTrophyOrder() {
         if (status) status.textContent = message;
         showNotification(message, 'error');
     } finally {
-        delete saveButton.dataset.saving;
-        saveButton.disabled = cards.length === 0;
-        saveButton.textContent = 'Salvar ordem';
+        delete actionButton.dataset.saving;
+        actionButton.disabled = cards.length === 0;
+        actionButton.textContent = isProfileTrophyOrganizing ? 'Salvar ordem' : 'Organizar';
+        cards.forEach((card) => {
+            const checkbox = card.querySelector('.profile-trophy-checkbox');
+            if (checkbox) checkbox.disabled = false;
+            card.draggable = isProfileTrophyOrganizing;
+        });
     }
 }
 
