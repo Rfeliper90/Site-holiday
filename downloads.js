@@ -2697,6 +2697,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (!rank || !rank.name) return;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
+            if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
+                return;
+            }
             if (isFixedAutoRank && nameLower === 'membro iniciado') {
                 return;
             }
