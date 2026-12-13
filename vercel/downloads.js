@@ -2513,7 +2513,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (isHiddenProfileRank(rank)) return;
             const normalized = String(rank.name).trim().toLowerCase();
             if (!normalized) return;
-            if (
             if (normalized === 'membro inicial' && Number(rank?.id) !== 33) return;
             if (achievementRanks.some(existing => String(existing.name).trim().toLowerCase() === normalized)) return;
             achievementRanks.push(rank);
