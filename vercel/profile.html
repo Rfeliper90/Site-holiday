@@ -4,75 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meu Perfil - HOLIDAY Guild</title>
-    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261204-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles-premium.css?v=20261128-trophy-tooltip-2">
-    <link rel="stylesheet" href="profile.css?v=20261122-giphy-cover-1">
-    <link rel="stylesheet" href="profile-animation-preferences.css?v=20261122-account-motion-1">
-    <style>
-        #profileTrophyLinkDialog {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            box-sizing: border-box;
-            width: min(420px, calc(100% - 32px));
-            max-width: 420px;
-            max-height: calc(100vh - 32px);
-            overflow-y: auto;
-            margin: 0;
-            padding: 22px;
-            border: 1px solid rgba(236, 72, 153, .6);
-            border-radius: 14px;
-            background: linear-gradient(145deg, #1a1034, #10152b);
-            color: #F8FAFC;
-            box-shadow: 0 20px 70px rgba(0, 0, 0, .6), 0 0 28px rgba(236, 72, 153, .2);
-        }
-
-        #profileTrophyLinkDialog::backdrop {
-            background: rgba(5, 5, 18, .76);
-            backdrop-filter: blur(5px);
-        }
-
-        #profileTrophyLinkDialog input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 10px 12px;
-            border: 1px solid rgba(167, 139, 250, .55);
-            border-radius: 8px;
-            background: rgba(8, 8, 28, .9);
-            color: #F8FAFC;
-        }
-
-        #profileTrophyLinkDialog .trophy-link-dialog-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            margin-top: 16px;
-        }
-
-        #profileTrophyCards.trophy-order-active .profile-trophy-card {
-            cursor: grab !important;
-            border-style: dashed !important;
-            touch-action: none;
-        }
-
-        #profileTrophyCards.trophy-order-active .profile-trophy-visibility-control {
-            touch-action: auto;
-        }
-
-        #profileTrophyCards .profile-trophy-card.is-dragging {
-            opacity: .4;
-            cursor: grabbing !important;
-        }
-
-        #profileTrophyCards .profile-trophy-card.is-drop-target {
-            outline: 2px solid #EC4899;
-            outline-offset: 3px;
-        }
-    </style>
+    <link rel="stylesheet" href="styles-premium.css?v=20260415-3">
+    <link rel="stylesheet" href="profile.css?v=20261213-security-options-1">
 </head>
 <body>
     <div class="animated-background">
@@ -117,23 +53,23 @@
             </div>
             <div class="navbar-buttons">
                 <a href="https://chat.whatsapp.com/EDqaY8udJmFCTVCTex3b5p" class="btn-navbar btn-whatsapp icon-btn tooltip-theme" target="_blank" aria-label="WhatsApp" data-tooltip="WhatsApp">
-                    <img data-icon-src="/imagens/wp.png" alt="WhatsApp" class="navbar-icon" width="16" height="16">
+                    <img src="/imagens/wp.png" alt="WhatsApp" class="navbar-icon" width="16" height="16">
                 </a>
                 <a href="https://discord.gg/KEc4ZdR3" class="btn-navbar btn-discord icon-btn tooltip-theme" target="_blank" aria-label="Discord" data-tooltip="Discord">
-                    <img data-icon-src="/imagens/Discord.png" alt="Discord" class="navbar-icon" width="16" height="16">
+                    <img src="/imagens/Discord.png" alt="Discord" class="navbar-icon" width="16" height="16">
                 </a>
                 <button id="notificationBell" class="btn-navbar btn-notifications icon-btn tooltip-theme" style="position: relative; display: none;" aria-label="Notifica&ccedil;&otilde;es" data-tooltip="Notifica&ccedil;&otilde;es">
-                    <img data-icon-src="/imagens/Sino.png" alt="Notifica&ccedil;&otilde;es" class="navbar-icon" width="16" height="16">
+                    <img src="/imagens/Sino.png" alt="Notifica&ccedil;&otilde;es" class="navbar-icon" width="16" height="16">
                     <span id="notificationBadge" class="notification-badge" style="display: none;"></span>
                 </button>
                 <button id="profileCardBtn" class="btn-navbar icon-btn tooltip-theme" style="display: none; position: relative;" aria-label="Perfil" data-tooltip="Perfil">
-                    <img id="profileCardAvatar" data-icon-src="/imagens/logo.png" alt="Perfil" class="navbar-icon" width="20" height="20" style="border-radius: 50%; border: 2px solid #EC4899;">
+                    <img id="profileCardAvatar" src="/imagens/logo.png" alt="Perfil" class="navbar-icon" width="20" height="20" style="border-radius: 50%; border: 2px solid #EC4899;">
                 </button>
                 <a href="login.html" class="btn-navbar btn-login icon-btn tooltip-theme" aria-label="Login" data-tooltip="Login">
-                    <img data-icon-src="/imagens/login.png" alt="Login" class="navbar-icon" width="16" height="16">
+                    <img src="/imagens/login.png" alt="Login" class="navbar-icon" width="16" height="16">
                 </a>
                 <button id="logoutBtn" class="btn-navbar btn-logout icon-btn tooltip-theme" style="display: none;" aria-label="Sair" data-tooltip="Sair">
-                    <img data-icon-src="/imagens/Sair.png" alt="Sair" class="navbar-icon" width="16" height="16">
+                    <img src="/imagens/Sair.png" alt="Sair" class="navbar-icon" width="16" height="16">
                 </button>
             </div>
         </div>
@@ -163,15 +99,6 @@
 
                 <div class="profile-info">
                     <h1 id="profileUsername">Username</h1>
-                    <div id="whatsappTrophyLinkSection" hidden style="max-width:520px;margin:8px 0 14px;padding:10px 12px;border:1px solid rgba(236,72,153,.3);border-radius:10px;background:rgba(236,72,153,.07);">
-                        <label for="whatsappTrophyPhone" style="display:block;color:#FBCFE8;font-size:12px;font-weight:700;margin-bottom:6px;">Vincular meu WhatsApp ao perfil</label>
-                        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                            <input id="whatsappTrophyPhone" type="tel" inputmode="tel" maxlength="24" placeholder="+55 11 99999-9999" aria-describedby="whatsappTrophyStatus" style="flex:1;min-width:170px;padding:8px;border:1px solid rgba(236,72,153,.55);border-radius:6px;background:rgba(0,0,0,.3);color:#fff;">
-                            <button id="saveWhatsappTrophyPhoneBtn" type="button" class="btn-secondary">Salvar número</button>
-                            <a href="https://chat.whatsapp.com/EDqaY8udJmFCTVCTex3b5p" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="display:inline-flex;align-items:center;text-decoration:none;">Entrar no grupo</a>
-                        </div>
-                        <p id="whatsappTrophyStatus" role="status" aria-live="polite" style="margin:7px 0 0;color:rgba(255,255,255,.72);font-size:11px;">A confirmação de participação no grupo é feita pela equipe; salvar o número não confirma a entrada.</p>
-                    </div>
                     
                     <!-- conquista Progressivo + conquistas Automáticos + Customizáveis + Minhas Conquistas -->
                     <div class="rank-display">
@@ -227,14 +154,6 @@
             <!-- Minhas conquistas -->
             <div class="profile-section">
                 <h2>Minhas conquistas</h2>
-                <section id="profileTrophyCollection" hidden style="margin:0 0 18px;padding:14px;border:1px solid rgba(245,158,11,.35);border-radius:12px;background:rgba(245,158,11,.06);">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-                        <h3 style="margin:0;color:#FBBF24;">Troféus</h3>
-                        <button id="toggleTrophyOrderBtn" type="button" class="btn-secondary" hidden style="padding:7px 12px;font-size:12px;">Organizar</button>
-                    </div>
-                    <p id="trophyOrderHint" hidden style="margin:0 0 12px;color:#FBCFE8;font-size:12px;">Marque até 5 troféus para exibir nos downloads e cards. Arraste para organizar e salve.</p>
-                    <div id="profileTrophyCards" style="display:flex;flex-wrap:wrap;gap:12px;"></div>
-                </section>
                 <div class="ranks-history" id="ranksHistory">
                     <p>Carregando histórico...</p>
                 </div>
@@ -327,21 +246,6 @@
                         </label>
                         <div style="margin-top: 8px; color: rgba(255,255,255,0.65); font-size: 12px; line-height: 1.35;">
                             Ex.: no card que aparece em <strong>Downloads</strong> ao clicar no seu @.
-                        </div>
-                    </div>
-
-                    <div class="notif-settings-box" style="margin-top: 14px;">
-                        <h4 class="notif-settings-title">Animações do perfil e dos cards</h4>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="pauseProfileAnimationsToggle">
-                            <span>Pausar animações CSS</span>
-                        </label>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="disableProfileEffectsToggle">
-                            <span>Desativar todos os efeitos dos cards de perfil e downloads</span>
-                        </label>
-                        <div style="margin-top: 8px; color: rgba(255,255,255,0.65); font-size: 12px; line-height: 1.35;">
-                            Escolha uma opção. Para voltar ao normal, desmarque a opção ativa. A preferência fica salva na sua conta.
                         </div>
                     </div>
 
@@ -513,7 +417,15 @@
 
 
             <div id="password-tab" class="tab-content">
-                <form id="changePasswordForm">
+                <div class="security-options" role="navigation" aria-label="Opções de segurança">
+                    <button type="button" class="security-option-btn" data-security-target="changePasswordSection">Trocar senha</button>
+                    <button type="button" class="security-option-btn" data-security-target="twoFactorSection">Autenticação 2FA</button>
+                    <button type="button" class="security-option-btn" data-security-target="changeEmailSecuritySection">Alterar e-mail</button>
+                </div>
+
+                <section id="changePasswordSection" class="security-settings-card security-section" tabindex="-1">
+                    <h3>Trocar senha</h3>
+                    <form id="changePasswordForm">
                     <div class="form-group">
                         <label for="currentPassword">Senha Atual</label>
                         <div class="password-wrapper">
@@ -528,6 +440,12 @@
                             <input type="password" id="newPassword" required placeholder="M&iacute;nimo 6 caracteres">
                             <button type="button" id="toggleNewPassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
                         </div>
+                        <div class="password-strength change-password-strength" id="changePasswordStrength" data-strength="empty" aria-live="polite">
+                            <div class="password-strength-track" aria-hidden="true">
+                                <span></span>
+                            </div>
+                            <span id="changePasswordStrengthLabel">Use pelo menos 8 caracteres</span>
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -540,10 +458,11 @@
                     
                     <button type="submit" class="btn-submit">Alterar Senha</button>
                     <span class="error-message" id="passwordError"></span>
-                </form>
+                    </form>
+                </section>
 
-                <div class="two-factor-box">
-                    <h3>Authenticator (2FA)</h3>
+                <div id="twoFactorSection" class="two-factor-box security-section" tabindex="-1">
+                    <h3>Autenticação de dois fatores (2FA)</h3>
                     <p class="two-factor-help">Opcional. Ao ativar, no login você pode validar por Authenticator ou por código enviado no e-mail.</p>
 
                     <div class="two-factor-status-row">
@@ -554,7 +473,7 @@
                     <div id="twoFactorSettingsRow" class="two-factor-settings-row" style="display: none;">
                         <label for="twoFactorRememberDays">Pedir 2FA novamente após:</label>
                         <select id="twoFactorRememberDays">
-                            <option value="0">Desativado (pedir sempre)</option>
+                            <option value="0">Desativado</option>
                             <option value="3">3 dias</option>
                             <option value="7">7 dias</option>
                             <option value="30">30 dias</option>
@@ -596,6 +515,12 @@
 
                     <span class="error-message" id="twoFactorError"></span>
                 </div>
+
+                <section id="changeEmailSecuritySection" class="security-email-box security-section" tabindex="-1">
+                    <h3>Alterar e-mail</h3>
+                    <p>Atualize o e-mail associado à sua conta. A alteração precisa ser confirmada com um código enviado ao e-mail atual.</p>
+                    <button type="button" id="changeEmailSecurityBtn" class="btn-change-email">Alterar E-mail</button>
+                </section>
             </div>
         </div>
     </div>
@@ -893,20 +818,6 @@
         </div>
     </div>
 
-    <dialog id="profileTrophyLinkDialog" aria-labelledby="profileTrophyLinkTitle" aria-describedby="profileTrophyLinkHelp">
-        <form id="profileTrophyLinkForm" novalidate>
-            <h3 id="profileTrophyLinkTitle" style="margin:0 0 10px;color:#F9A8D4;">Link do troféu</h3>
-            <p id="profileTrophyLinkHelp" style="margin:0 0 16px;color:rgba(226,232,240,.78);font-size:13px;line-height:1.5;">Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.</p>
-            <label id="profileTrophyLinkLabel" for="profileTrophyLinkInput" style="display:block;margin-bottom:7px;color:#FBCFE8;font-size:12px;font-weight:600;">Seu link HTTPS</label>
-            <input id="profileTrophyLinkInput" type="url" maxlength="2048" placeholder="https://..." autocomplete="url">
-            <small id="profileTrophyLinkStatus" role="status" aria-live="polite" style="display:block;min-height:16px;margin-top:8px;color:rgba(255,255,255,.65);font-size:11px;">Opcional; somente links HTTPS.</small>
-            <div class="trophy-link-dialog-actions">
-                <button id="cancelProfileTrophyLinkBtn" type="button" class="btn-secondary">Cancelar</button>
-                <button id="saveProfileTrophyLinkBtn" type="submit" class="btn-primary">Salvar link</button>
-            </div>
-        </form>
-    </dialog>
-
     <!-- Toast Notification -->
     <div id="notificationToast"></div>
     <footer>
@@ -917,12 +828,11 @@
     </footer>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261122-account-motion-1"></script>
+    <script src="auth-api.js?v=20261115-giphy-picker-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="profile-animation-preferences.js?v=20261122-account-motion-2"></script>
-    <script src="navigation.js?v=20261203-event-api-1"></script>
+    <script src="navigation.js?v=20261114-navbar-icons-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-    <script src="profile.js?v=20261207-progression-achievement-display-5"></script>
+    <script src="profile.js?v=20261213-security-email-tab-1"></script>
 </body>
 </html>
 
