@@ -4013,6 +4013,160 @@ function resolveAchievementBackgroundForRank(rankType, rank = null) {
     return '';
 }
 
+function renderProfileTrophyManager() {
+    const list = document.getElementById('profileTrophiesList');
+    const saveButton = document.getElementById('saveProfileTrophiesBtn');
+    const trophies = Array.isArray(currentUser?.trophies) ? currentUser.trophies : [];
+    if (!list || !saveButton) return;
+
+    const ownedTrophies = trophies.filter((trophy) =>
+        Number.isInteger(Number(trophy?.id))
+        && Number(trophy.id) > 0
+    );
+    if (ownedTrophies.length === 0) {
+        list.innerHTML = '<p class="profile-trophies-empty">Você ainda não possui troféus.</p>';
+        saveButton.disabled = true;
+        const status = document.getElementById('profileTrophiesStatus');
+        if (status) status.textContent = '';
+        return;
+    }
+
+    const visibleIds = new Set(
+        ownedTrophies
+            .filter((trophy) => trophy.displayVisible === undefined
+                || trophy.displayVisible === null
+                || Number(trophy.displayVisible) === 1)
+            .slice(0, 5)
+            .map((trophy) => Number(trophy.id))
+    );
+
+    list.innerHTML = ownedTrophies.map((trophy) => {
+        const id = Number(trophy.id);
+        const name = String(trophy.name || '').trim() || 'Troféu';
+        const description = String(trophy.description || '').trim();
+        const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
+        const title = escapeHtml(description || name);
+        const image = imageUrl
+            ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async">`
+            : '<span class="profile-trophy-fallback" aria-hidden="true">🏆</span>';
+
+        return `
+            <div class="profile-trophy-card${visibleIds.has(id) ? ' is-visible' : ''}" data-trophy-id="${id}" draggable="true" title="${title}">
+                <label class="profile-trophy-toggle">
+                    <input type="checkbox" class="profile-trophy-checkbox" value="${id}" aria-label="Exibir ${escapeHtml(name)}" ${visibleIds.has(id) ? 'checked' : ''}>
+                </label>
+                ${image}
+                <span class="profile-trophy-name">${escapeHtml(name)}</span>
+            </div>
+        `;
+    }).join('');
+
+    const updateSelectionStatus = () => {
+        const selectedCount = list.querySelectorAll('.profile-trophy-checkbox:checked').length;
+        const status = document.getElementById('profileTrophiesStatus');
+        if (status) status.textContent = `${selectedCount}/5 troféus selecionados.`;
+        saveButton.disabled = saveButton.dataset.saving === '1';
+    };
+
+    list.querySelectorAll('.profile-trophy-checkbox').forEach((checkbox) => {
+        checkbox.addEventListener('change', (event) => {
+            const selectedCount = list.querySelectorAll('.profile-trophy-checkbox:checked').length;
+            if (event.currentTarget.checked && selectedCount > 5) {
+                event.currentTarget.checked = false;
+                showNotification('Você pode exibir no máximo 5 troféus.', 'error');
+            }
+            event.currentTarget.closest('.profile-trophy-card')?.classList.toggle('is-visible', event.currentTarget.checked);
+            updateSelectionStatus();
+        });
+    });
+
+    list.querySelectorAll('.profile-trophy-card').forEach((card) => {
+        card.addEventListener('dragstart', (event) => {
+            card.classList.add('is-dragging');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', card.dataset.trophyId || '');
+            }
+        });
+        card.addEventListener('dragend', () => {
+            card.classList.remove('is-dragging');
+        });
+    });
+    if (list.dataset.boundTrophyDrag !== '1') {
+        list.dataset.boundTrophyDrag = '1';
+        list.addEventListener('dragover', (event) => {
+            const draggedCard = list.querySelector('.profile-trophy-card.is-dragging');
+            if (!draggedCard) return;
+            event.preventDefault();
+            const target = event.target.closest('.profile-trophy-card');
+            if (!target || target === draggedCard) return;
+            const bounds = target.getBoundingClientRect();
+            const insertAfter = event.clientX > bounds.left + bounds.width / 2;
+            list.insertBefore(draggedCard, insertAfter ? target.nextElementSibling : target);
+            updateSelectionStatus();
+        });
+    }
+
+    if (saveButton.dataset.boundTrophySave !== '1') {
+        saveButton.dataset.boundTrophySave = '1';
+        saveButton.addEventListener('click', saveProfileTrophyOrder);
+    }
+
+    updateSelectionStatus();
+}
+
+async function saveProfileTrophyOrder() {
+    const list = document.getElementById('profileTrophiesList');
+    const saveButton = document.getElementById('saveProfileTrophiesBtn');
+    const status = document.getElementById('profileTrophiesStatus');
+    if (!list || !saveButton) return;
+
+    const cards = Array.from(list.querySelectorAll('.profile-trophy-card'));
+    const trophyIds = cards.map((card) => Number(card.dataset.trophyId));
+    const visibleTrophyIds = cards
+        .filter((card) => card.querySelector('.profile-trophy-checkbox')?.checked)
+        .map((card) => Number(card.dataset.trophyId));
+    if (visibleTrophyIds.length > 5) {
+        showNotification('Você pode exibir no máximo 5 troféus.', 'error');
+        return;
+    }
+
+    saveButton.disabled = true;
+    saveButton.dataset.saving = '1';
+    saveButton.textContent = 'Salvando...';
+    if (status) status.textContent = 'Salvando seleção e ordem...';
+    try {
+        const result = await AuthAPI.saveMyTrophyOrder(trophyIds, visibleTrophyIds);
+        if (!result?.success) {
+            const message = result?.message || 'Não foi possível salvar os troféus.';
+            if (status) status.textContent = message;
+            showNotification(message, 'error');
+            return;
+        }
+
+        const visibleSet = new Set(visibleTrophyIds);
+        const orderMap = new Map(trophyIds.map((id, index) => [id, index]));
+        currentUser.trophies = (currentUser.trophies || [])
+            .map((trophy) => ({
+                ...trophy,
+                displayOrder: orderMap.get(Number(trophy.id)),
+                displayVisible: visibleSet.has(Number(trophy.id)) ? 1 : 0
+            }))
+            .sort((left, right) => left.displayOrder - right.displayOrder);
+        if (status) status.textContent = 'Seleção e ordem dos troféus salvas.';
+        showNotification('Troféus salvos com sucesso!', 'success');
+    } catch (error) {
+        console.error('Erro ao salvar troféus do perfil:', error);
+        const message = 'Erro ao salvar os troféus. Tente novamente.';
+        if (status) status.textContent = message;
+        showNotification(message, 'error');
+    } finally {
+        delete saveButton.dataset.saving;
+        saveButton.disabled = cards.length === 0;
+        saveButton.textContent = 'Salvar ordem';
+    }
+}
+
 // Carregar perfil
 async function loadProfile() {
     console.log('[PROFILE] Starting loadProfile...');
@@ -4117,6 +4271,7 @@ async function renderProfileData(result) {
 
         // Dados besicos
         document.getElementById('profileUsername').textContent = currentUser.nickname || (currentUser.firstName + ' ' + currentUser.lastName);
+        renderProfileTrophyManager();
         
         // Email
         const emailDisplay = document.getElementById('profileEmail');
