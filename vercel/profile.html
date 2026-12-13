@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles-premium.css?v=20260415-3">
-    <link rel="stylesheet" href="profile.css?v=20261213-security-options-1">
+    <link rel="stylesheet" href="profile.css?v=20261213-profile-trophies-1">
 </head>
 <body>
     <div class="animated-background">
@@ -154,6 +154,19 @@
             <!-- Minhas conquistas -->
             <div class="profile-section">
                 <h2>Minhas conquistas</h2>
+                <section id="profileTrophiesPanel" class="profile-trophies-panel" aria-labelledby="profileTrophiesTitle">
+                    <div class="profile-trophies-header">
+                        <div>
+                            <h3 id="profileTrophiesTitle">Troféus</h3>
+                            <p>Marque até 5 troféus para exibir nos downloads e cards. Arraste para organizar e salve.</p>
+                        </div>
+                        <button type="button" id="saveProfileTrophiesBtn" class="profile-trophies-save" disabled>Salvar ordem</button>
+                    </div>
+                    <div id="profileTrophiesList" class="profile-trophies-grid">
+                        <p class="profile-trophies-empty">Carregando troféus...</p>
+                    </div>
+                    <p id="profileTrophiesStatus" class="profile-trophies-status" role="status" aria-live="polite"></p>
+                </section>
                 <div class="ranks-history" id="ranksHistory">
                     <p>Carregando histórico...</p>
                 </div>
@@ -828,11 +841,11 @@
     </footer>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261115-giphy-picker-1"></script>
+    <script src="auth-api.js?v=20261213-profile-trophies-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-    <script src="profile.js?v=20261213-security-email-tab-1"></script>
+    <script src="profile.js?v=20261213-profile-trophies-1"></script>
 </body>
 </html>
 
