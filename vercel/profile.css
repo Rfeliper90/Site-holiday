@@ -2514,6 +2514,10 @@
     background: linear-gradient(135deg, rgba(47, 34, 24, 0.48), rgba(31, 23, 59, 0.62));
 }
 
+.profile-trophies-panel [hidden] {
+    display: none !important;
+}
+
 .profile-trophies-header {
     display: flex;
     align-items: flex-start;
@@ -2525,36 +2529,37 @@
 .profile-trophies-header h3 {
     margin: 0 0 6px;
     color: #FBBF24;
-    font-size: 16px;
+    font-size: 18px;
 }
 
 .profile-trophies-header p {
     margin: 0;
     color: rgba(255, 255, 255, 0.76);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
-.profile-trophies-save {
+.profile-trophies-action {
     flex-shrink: 0;
-    padding: 7px 10px;
+    min-width: 104px;
+    padding: 9px 12px;
     border: 1px solid rgba(167, 139, 250, 0.7);
     border-radius: 6px;
     background: rgba(107, 70, 193, 0.22);
     color: #C4B5FD;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-.profile-trophies-save:hover:not(:disabled) {
+.profile-trophies-action:hover:not(:disabled) {
     border-color: #FBBF24;
     background: rgba(107, 70, 193, 0.4);
     color: #FFFFFF;
 }
 
-.profile-trophies-save:disabled {
+.profile-trophies-action:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }
@@ -2563,26 +2568,34 @@
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    gap: 9px;
+    gap: 12px;
+}
+
+.profile-trophies-grid:not(.is-organizing) .profile-trophy-card:not(.is-visible) {
+    display: none;
 }
 
 .profile-trophy-card {
     position: relative;
     display: flex;
-    width: 78px;
-    min-height: 84px;
+    width: 100px;
+    min-height: 108px;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 9px 6px 6px;
+    gap: 7px;
+    padding: 12px 8px 8px;
     border: 1px dashed rgba(251, 191, 36, 0.38);
-    border-radius: 8px;
-    background: rgba(12, 10, 28, 0.58);
+    border-radius: 10px;
+    background: rgba(12, 10, 28, 0.48);
     color: #FDE68A;
-    cursor: grab;
+    cursor: default;
     text-align: center;
     transition: border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.profile-trophies-grid.is-organizing .profile-trophy-card {
+    cursor: grab;
 }
 
 .profile-trophy-card.is-visible {
@@ -2600,20 +2613,20 @@
 .profile-trophy-card img,
 .profile-trophy-fallback {
     display: block;
-    width: 40px;
-    height: 40px;
+    width: 56px;
+    height: 56px;
     object-fit: contain;
     filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 7px rgba(250, 204, 21, 0.5));
 }
 
 .profile-trophy-fallback {
-    font-size: 29px;
-    line-height: 40px;
+    font-size: 38px;
+    line-height: 56px;
 }
 
 .profile-trophy-name {
     width: 100%;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1.2;
     overflow-wrap: anywhere;
@@ -2623,13 +2636,17 @@
     position: absolute;
     top: 4px;
     right: 4px;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     width: 16px;
     height: 16px;
     margin: 0;
     cursor: pointer;
+}
+
+.profile-trophies-grid.is-organizing .profile-trophy-toggle {
+    display: flex;
 }
 
 .profile-trophy-checkbox {
@@ -2641,6 +2658,7 @@
 }
 
 .profile-trophies-empty,
+.profile-trophies-empty-view,
 .profile-trophies-status {
     margin: 0;
     color: rgba(255, 255, 255, 0.68);
@@ -2657,8 +2675,8 @@
         flex-direction: column;
     }
 
-    .profile-trophies-save {
-        align-self: flex-end;
+    .profile-trophies-action {
+        align-self: flex-start;
     }
 }
 
