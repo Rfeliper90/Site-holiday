@@ -820,7 +820,6 @@ export async function getProfileDisplayRanks(userId, rankComplete) {
     const hasBetaOverrideSelected = (customRows || []).some((rank) =>
         String(rank?.name || '').trim().toLowerCase() === 'membro beta'
     );
-    
     // Filtrar progressões automáticas (apenas as de dias, não as especiais)
     const AUTO_PROGRESSION_NAMES = new Set([
         'membro inicial', 'membro novato', 'membro iniciado', 'membro aprendiz',
