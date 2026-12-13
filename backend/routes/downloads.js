@@ -699,11 +699,12 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
 async function buildFixedProfileRanks(userId, rankComplete, userHasBetaRank = false) {
     const fixedRanks = [];
     
-    const autoDisplayRank = (rankComplete?.automatic || rankComplete?.automaticCompleted)
+    const completedDisplayRank = rankComplete?.automaticCompleted || rankComplete?.automatic || null;
+    const autoDisplayRank = completedDisplayRank
         ? {
             id: FIXED_AUTO_RANK_KEY,
-            ...(rankComplete?.automatic || rankComplete?.automaticCompleted),
-            description: (rankComplete?.automatic || rankComplete?.automaticCompleted)?.description || 'Conquista automática concluída',
+            ...completedDisplayRank,
+            description: completedDisplayRank.description || 'Conquista automática concluída',
             customText: '',
             backgroundImage: null,
             isVisible: 0,
@@ -858,8 +859,8 @@ export async function getProfileDisplayRanks(userId, rankComplete) {
         return true;
     });
 
-    const autoDisplayRank = rankComplete?.automatic
-        || rankComplete?.automaticCompleted
+    const autoDisplayRank = rankComplete?.automaticCompleted
+        || rankComplete?.automatic
         || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null)
         || null;
     const autoRankName = String(autoDisplayRank?.name || '').trim();
