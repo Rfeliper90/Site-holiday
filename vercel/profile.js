@@ -3,7 +3,6 @@
 let currentUser = null;
 let currentRank = null;
 let currentRankComplete = null;
-let currentRankProgress = null;
 let currentCustomRanks = [];
 let currentUserPostCount = 0;
 let currentUserLikeCount = 0;
@@ -17,9 +16,6 @@ let achievementBackgrounds = {
     }
 };
 let isRankOrderMode = false;
-let isTrophyOrderMode = false;
-let draggedTrophyCard = null;
-let pendingTrophyVisibilityCheckbox = null;
 let canOrderFixedRanks = false;
 let orderBtn = null; // Inicializar ao carregar a página
 let orderHint = null; // Inicializar ao carregar a página
@@ -32,408 +28,7 @@ let selectedProfileRankOrder = [];
 let resendVerifyCooldownTimer = null;
 let resendVerifyInFlight = false;
 const MAX_SELECTED_PROFILE_RANKS = 3;
-const MAX_VISIBLE_PROFILE_TROPHIES = 5;
 const RESEND_COOLDOWN = 3000;
-
-function normalizeTrophyUserLink(trophy, value) {
-    const raw = String(value || '').trim();
-    if (!raw) return '';
-    try {
-        const parsed = new URL(raw);
-        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) return '';
-        if (trophy?.linkValidationType === 'page') {
-            if (parsed.host.toLowerCase() !== String(trophy.linkValidationHost || '').toLowerCase()
-                || parsed.pathname !== String(trophy.linkValidationPath || '')) return '';
-            const queryParam = String(trophy.linkValidationQueryParam || '');
-            if (queryParam && !parsed.searchParams.get(queryParam)?.trim()) return '';
-        }
-        return parsed.href;
-    } catch (error) {
-        return '';
-    }
-}
-
-function getTrophyLinkValidationHint(trophy) {
-    const customHint = String(trophy?.linkValidationHint || '').trim();
-    if (customHint) return customHint;
-    return trophy?.linkValidationType === 'page'
-        ? 'Válido somente para a página configurada.'
-        : 'Opcional; somente links HTTPS.';
-}
-
-function renderProfileTrophyViews(trophies = []) {
-    const items = (Array.isArray(trophies) ? trophies : []).filter((trophy) => {
-        return trophy && String(trophy.name || '').trim() && String(trophy.imageUrl || '').trim();
-    });
-    const collection = document.getElementById('profileTrophyCollection');
-    const cards = document.getElementById('profileTrophyCards');
-
-    if (collection && cards) {
-        collection.hidden = items.length === 0;
-        let visibleCount = 0;
-        cards.innerHTML = items.map((trophy) => {
-            const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
-            const name = String(trophy.name || 'Troféu');
-            const description = String(trophy.description || name).trim() || name;
-            const tooltip = escapeHtmlAttributeValue(description);
-            const canLink = trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1;
-            const trophyId = Number(trophy.id);
-            const linkUrl = canLink ? normalizeTrophyUserLink(trophy, trophy.linkUrl) : '';
-            const image = `<span style="display:inline-flex;align-items:center;justify-content:center;width:66px;height:66px;"><img src="${escapeHtml(imageUrl)}" alt="" width="56" height="56" loading="lazy" style="object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.8)) drop-shadow(0 0 5px rgba(245,158,11,.48));"></span>`;
-            const imageContent = linkUrl
-                ? `<a href="${escapeHtmlAttributeValue(linkUrl)}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="Abrir link do troféu ${escapeHtmlAttributeValue(name)}">${image}</a>`
-                : image;
-            const canEditLink = canLink && Number.isInteger(trophyId) && trophyId > 0;
-            const requestedVisible = trophy.displayVisible === undefined
-                || trophy.displayVisible === true
-                || Number(trophy.displayVisible) === 1;
-            const isVisible = requestedVisible && visibleCount < MAX_VISIBLE_PROFILE_TROPHIES;
-            if (isVisible) visibleCount += 1;
-            const accessibleLabel = escapeHtmlAttributeValue(
-                `${name}: ${description}${canEditLink ? '. Clique para adicionar ou editar o link' : ''}`
-            );
-            return `<article class="profile-trophy-card tooltip-theme" data-trophy-id="${Number.isInteger(trophyId) && trophyId > 0 ? trophyId : ''}" data-trophy-link-enabled="${canEditLink ? '1' : '0'}" data-tooltip="${tooltip}" tabindex="0" aria-label="${accessibleLabel}" style="position:relative;width:112px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px;border:1px solid rgba(245,158,11,.4);border-radius:10px;background:rgba(8,11,28,.55);text-align:center;cursor:${canEditLink ? 'pointer' : 'default'};"><label class="profile-trophy-visibility-control" style="display:none;position:absolute;top:6px;right:6px;z-index:4;align-items:center;justify-content:center;width:25px;height:25px;border:1px solid rgba(251,191,36,.75);border-radius:6px;background:rgba(8,11,28,.92);cursor:pointer;"><input class="profile-trophy-visibility" type="checkbox" ${isVisible ? 'checked' : ''} aria-label="Exibir ${escapeHtmlAttributeValue(name)} nos downloads e cards" style="width:16px;height:16px;margin:0;accent-color:#FBBF24;cursor:pointer;"></label><div style="display:flex;align-items:center;justify-content:center;height:66px;flex:0 0 66px;">${imageContent}</div><strong style="display:flex;align-items:center;justify-content:center;min-height:28px;font-size:12px;line-height:1.15;color:#FDE68A;">${escapeHtml(name)}</strong></article>`;
-        }).join('');
-        bindProfileTrophyControls(cards);
-        bindProfileTrophyLinkDialog();
-        bindProfileTrophyOrderButton();
-        updateProfileTrophyOrderUi();
-    }
-}
-
-function bindProfileTrophyControls(cards) {
-    if (cards.dataset.trophyControlsBound === '1') return;
-    cards.dataset.trophyControlsBound = '1';
-
-    const getCard = (event) => {
-        const target = event.target instanceof Element ? event.target.closest('[data-trophy-id]') : null;
-        return target && cards.contains(target) ? target : null;
-    };
-
-    cards.addEventListener('click', (event) => {
-        if (isTrophyOrderMode || !(event.target instanceof Element) || event.target.closest('a, input, label')) return;
-        const card = getCard(event);
-        if (card?.dataset.trophyLinkEnabled === '1') {
-            openProfileTrophyLinkDialog(Number(card.dataset.trophyId));
-        }
-    });
-
-    cards.addEventListener('change', (event) => {
-        const checkbox = event.target instanceof HTMLInputElement
-            ? event.target.closest('.profile-trophy-visibility')
-            : null;
-        if (!checkbox || !isTrophyOrderMode || !checkbox.checked) return;
-
-        const visibleCount = cards.querySelectorAll('.profile-trophy-visibility:checked').length;
-        if (visibleCount > MAX_VISIBLE_PROFILE_TROPHIES) {
-            checkbox.checked = false;
-            showNotification(`Você pode exibir no máximo ${MAX_VISIBLE_PROFILE_TROPHIES} troféus.`, 'error');
-            return;
-        }
-
-        const trophyId = Number(checkbox.closest('[data-trophy-id]')?.dataset.trophyId);
-        const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
-        const canLink = trophy?.allowUserLink === true || Number(trophy?.allowUserLink) === 1;
-        if (canLink && !normalizeTrophyUserLink(trophy, trophy.linkUrl)
-            && !openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox: checkbox })) {
-            checkbox.checked = false;
-        }
-    });
-
-    cards.addEventListener('keydown', (event) => {
-        if (isTrophyOrderMode || !['Enter', ' '].includes(event.key)) return;
-        const card = getCard(event);
-        if (!card || event.target !== card || card.dataset.trophyLinkEnabled !== '1') return;
-        event.preventDefault();
-        openProfileTrophyLinkDialog(Number(card.dataset.trophyId));
-    });
-
-    cards.addEventListener('dragstart', (event) => {
-        const card = getCard(event);
-        if (!isTrophyOrderMode || !card || (event.target instanceof Element && event.target.closest('input, label'))) {
-            event.preventDefault();
-            return;
-        }
-        draggedTrophyCard = card;
-        card.classList.add('is-dragging');
-        if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', card.dataset.trophyId || '');
-        }
-    });
-
-    cards.addEventListener('dragover', (event) => {
-        const targetCard = getCard(event);
-        if (!isTrophyOrderMode || !draggedTrophyCard || !targetCard || draggedTrophyCard === targetCard) return;
-        event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-        targetCard.classList.add('is-drop-target');
-        const rect = targetCard.getBoundingClientRect();
-        const after = event.clientY > rect.top + rect.height / 2
-            || (Math.abs(event.clientY - (rect.top + rect.height / 2)) < rect.height / 4
-                && event.clientX > rect.left + rect.width / 2);
-        cards.insertBefore(draggedTrophyCard, after ? targetCard.nextElementSibling : targetCard);
-    });
-
-    cards.addEventListener('dragleave', (event) => {
-        getCard(event)?.classList.remove('is-drop-target');
-    });
-
-    cards.addEventListener('drop', (event) => {
-        if (!isTrophyOrderMode || !draggedTrophyCard) return;
-        event.preventDefault();
-        cards.querySelectorAll('.is-drop-target').forEach((card) => card.classList.remove('is-drop-target'));
-    });
-
-    cards.addEventListener('dragend', () => {
-        cards.querySelectorAll('.is-dragging, .is-drop-target').forEach((card) => {
-            card.classList.remove('is-dragging', 'is-drop-target');
-        });
-        draggedTrophyCard = null;
-    });
-}
-
-function openProfileTrophyLinkDialog(trophyId, { visibilityCheckbox = null } = {}) {
-    const trophy = currentUser?.trophies?.find((item) => Number(item.id) === Number(trophyId));
-    const dialog = document.getElementById('profileTrophyLinkDialog');
-    const title = document.getElementById('profileTrophyLinkTitle');
-    const help = document.getElementById('profileTrophyLinkHelp');
-    const label = document.getElementById('profileTrophyLinkLabel');
-    const input = document.getElementById('profileTrophyLinkInput');
-    const status = document.getElementById('profileTrophyLinkStatus');
-    if (!trophy || !(trophy.allowUserLink === true || Number(trophy.allowUserLink) === 1) || !dialog || !input) return false;
-
-    pendingTrophyVisibilityCheckbox = visibilityCheckbox;
-    dialog.dataset.trophyId = String(trophyId);
-    if (title) {
-        const titleTemplate = String(trophy.linkDialogTitle || 'Link do troféu: {name}');
-        title.textContent = titleTemplate.split('{name}').join(String(trophy.name || 'Troféu'));
-    }
-    if (help) {
-        help.textContent = String(trophy.linkDialogHelp || '').trim()
-            || (visibilityCheckbox
-                ? 'Adicione um link HTTPS para exibir este troféu nos downloads e cards.'
-                : 'Adicione uma URL HTTPS. Deixe vazio e salve para remover o link.');
-    }
-    if (label) {
-        label.textContent = String(trophy.linkInputLabel || '').trim() || 'Seu link HTTPS';
-    }
-    input.value = normalizeTrophyUserLink(trophy, trophy.linkUrl);
-    if (status) {
-        const customHint = String(trophy.linkValidationHint || '').trim();
-        status.textContent = customHint
-            || (visibilityCheckbox
-                ? 'O link é necessário para exibir este troféu.'
-                : getTrophyLinkValidationHint(trophy));
-    }
-    dialog.showModal();
-    input.focus();
-    return true;
-}
-
-function bindProfileTrophyLinkDialog() {
-    const dialog = document.getElementById('profileTrophyLinkDialog');
-    const form = document.getElementById('profileTrophyLinkForm');
-    const input = document.getElementById('profileTrophyLinkInput');
-    const status = document.getElementById('profileTrophyLinkStatus');
-    const saveButton = document.getElementById('saveProfileTrophyLinkBtn');
-    const cancelButton = document.getElementById('cancelProfileTrophyLinkBtn');
-    if (!dialog || !form || form.dataset.bound === '1') return;
-    form.dataset.bound = '1';
-
-    cancelButton?.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) dialog.close();
-    });
-    dialog.addEventListener('close', () => {
-        if (pendingTrophyVisibilityCheckbox?.isConnected) {
-            pendingTrophyVisibilityCheckbox.checked = false;
-        }
-        pendingTrophyVisibilityCheckbox = null;
-    });
-
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const trophyId = Number(dialog.dataset.trophyId);
-        const url = String(input?.value || '').trim();
-        const trophy = currentUser?.trophies?.find((item) => Number(item.id) === trophyId);
-        if (!Number.isInteger(trophyId) || trophyId <= 0) return;
-        if (url && !normalizeTrophyUserLink(trophy, url)) {
-            const customHint = String(trophy?.linkValidationHint || '').trim();
-            if (status) status.textContent = customHint
-                || (trophy?.linkValidationType === 'page'
-                    ? 'O link não corresponde à página permitida para este troféu.'
-                    : 'Informe um link HTTPS válido.');
-            return;
-        }
-        if (pendingTrophyVisibilityCheckbox && !normalizeTrophyUserLink(trophy, url)) {
-            if (status) status.textContent = url
-                ? getTrophyLinkValidationHint(trophy)
-                : 'Informe um link para exibir este troféu.';
-            return;
-        }
-
-        if (saveButton) saveButton.disabled = true;
-        if (status) status.textContent = 'Salvando link...';
-        try {
-            const response = await fetch(`${API_URL}/trophies/me/${trophyId}/link`, {
-                method: 'PUT',
-                headers: AuthAPI.getHeaders(true),
-                body: JSON.stringify({ url })
-            });
-            const result = await response.json();
-            if (!response.ok || !result?.success) {
-                throw new Error(result?.message || 'Não foi possível salvar o link deste troféu.');
-            }
-
-            if (trophy) {
-                trophy.linkUrl = result.linkUrl || '';
-                if (pendingTrophyVisibilityCheckbox) trophy.displayVisible = true;
-            }
-            pendingTrophyVisibilityCheckbox = null;
-            dialog.close();
-            renderProfileTrophyViews(currentUser?.trophies || []);
-            showNotification(result.message || 'Link do troféu salvo.', 'success');
-        } catch (error) {
-            console.error('[TROPHIES] Erro ao salvar link do troféu:', error);
-            if (status) status.textContent = error.message;
-            showNotification(error.message, 'error');
-        } finally {
-            if (saveButton?.isConnected) saveButton.disabled = false;
-        }
-    });
-}
-
-function updateProfileTrophyOrderUi() {
-    const cards = document.getElementById('profileTrophyCards');
-    const button = document.getElementById('toggleTrophyOrderBtn');
-    const hint = document.getElementById('trophyOrderHint');
-    const trophyCards = cards ? Array.from(cards.querySelectorAll('[data-trophy-id]')) : [];
-    if (trophyCards.length === 0) isTrophyOrderMode = false;
-
-    if (button) {
-        button.hidden = trophyCards.length === 0;
-        button.textContent = isTrophyOrderMode ? 'Salvar ordem' : 'Organizar';
-        button.classList.toggle('is-active', isTrophyOrderMode);
-    }
-    if (hint) hint.hidden = !isTrophyOrderMode;
-    if (cards) {
-        cards.classList.toggle('trophy-order-active', isTrophyOrderMode);
-        trophyCards.forEach((card) => {
-            card.draggable = isTrophyOrderMode;
-            card.classList.toggle('is-ordering', isTrophyOrderMode);
-            const visibilityControl = card.querySelector('.profile-trophy-visibility-control');
-            if (visibilityControl) visibilityControl.style.display = isTrophyOrderMode ? 'flex' : 'none';
-        });
-    }
-}
-
-function bindProfileTrophyOrderButton() {
-    const button = document.getElementById('toggleTrophyOrderBtn');
-    const cards = document.getElementById('profileTrophyCards');
-    if (!button || !cards || button.dataset.bound === '1') return;
-    button.dataset.bound = '1';
-
-    button.addEventListener('click', async () => {
-        if (!isTrophyOrderMode) {
-            isTrophyOrderMode = true;
-            updateProfileTrophyOrderUi();
-            showNotification('Marque até 5 troféus para exibir nos downloads e cards. Arraste para ordenar.', 'success');
-            return;
-        }
-
-        const trophyIds = Array.from(cards.querySelectorAll('[data-trophy-id]'))
-            .map((card) => Number(card.dataset.trophyId));
-        const visibleTrophyIds = Array.from(cards.querySelectorAll('.profile-trophy-visibility:checked'))
-            .map((checkbox) => Number(checkbox.closest('[data-trophy-id]')?.dataset.trophyId))
-            .filter((id) => Number.isInteger(id) && id > 0);
-        button.disabled = true;
-        try {
-            const response = await fetch(`${API_URL}/trophies/me/order`, {
-                method: 'PUT',
-                headers: AuthAPI.getHeaders(true),
-                body: JSON.stringify({ trophyIds, visibleTrophyIds })
-            });
-            const result = await response.json();
-            if (!response.ok || !result?.success) {
-                throw new Error(result?.message || 'Não foi possível salvar a ordem dos troféus.');
-            }
-
-            const trophiesById = new Map((currentUser?.trophies || []).map((trophy) => [Number(trophy.id), trophy]));
-            currentUser.trophies = trophyIds.map((id) => trophiesById.get(id)).filter(Boolean);
-            const visibleIds = new Set(visibleTrophyIds);
-            currentUser.trophies.forEach((trophy) => {
-                trophy.displayVisible = visibleIds.has(Number(trophy.id));
-            });
-            isTrophyOrderMode = false;
-            renderProfileTrophyViews(currentUser.trophies);
-            showNotification('Ordem e visibilidade dos troféus salvas.', 'success');
-        } catch (error) {
-            console.error('[TROPHIES] Erro ao salvar ordem dos troféus:', error);
-            showNotification(error.message || 'Não foi possível salvar a ordem dos troféus.', 'error');
-        } finally {
-            button.disabled = false;
-            updateProfileTrophyOrderUi();
-        }
-    });
-}
-
-function bindWhatsappTrophyControls() {
-    const button = document.getElementById('saveWhatsappTrophyPhoneBtn');
-    const input = document.getElementById('whatsappTrophyPhone');
-    const status = document.getElementById('whatsappTrophyStatus');
-    if (!button || !input || button.dataset.bound === '1') return;
-
-    button.dataset.bound = '1';
-    button.addEventListener('click', async () => {
-        const phone = String(input.value || '').trim();
-        button.disabled = true;
-        if (status) status.textContent = 'Salvando número...';
-        try {
-            const response = await fetch(`${API_URL}/trophies/me/whatsapp`, {
-                method: 'PUT',
-                headers: AuthAPI.getHeaders(true),
-                body: JSON.stringify({ phone })
-            });
-            const result = await response.json();
-            if (!response.ok || !result?.success) {
-                throw new Error(result?.message || 'Não foi possível salvar o número.');
-            }
-
-            const trophyResponse = await fetch(`${API_URL}/trophies/me`, {
-                method: 'GET',
-                headers: AuthAPI.getHeaders(true),
-                cache: 'no-store'
-            });
-            const trophyResult = await trophyResponse.json();
-            if (!trophyResponse.ok || !trophyResult?.success) {
-                throw new Error(trophyResult?.message || 'O número foi salvo, mas os troféus não puderam ser atualizados.');
-            }
-
-            currentUser.whatsappPhone = trophyResult.whatsappPhone || '';
-            currentUser.whatsappGroupVerified = trophyResult.whatsappGroupVerified === true;
-            currentUser.whatsappTrophyLinkVisibility = trophyResult.whatsappTrophyLinkVisibility || 'inherit';
-            currentUser.whatsappLinkVisible = trophyResult.whatsappLinkVisible !== false;
-            currentUser.trophies = Array.isArray(trophyResult.trophies) ? trophyResult.trophies : [];
-            const section = document.getElementById('whatsappTrophyLinkSection');
-            if (section) section.hidden = trophyResult.whatsappLinkVisible === false;
-            input.value = currentUser.whatsappPhone;
-            renderProfileTrophyViews(currentUser.trophies);
-            if (status) {
-                status.textContent = currentUser.whatsappGroupVerified
-                    ? 'Número salvo e participação no grupo confirmada pela equipe.'
-                    : 'Número salvo. A equipe ainda precisa confirmar sua participação no grupo.';
-            }
-            showNotification(result.message || 'Número do WhatsApp salvo.', 'success');
-        } catch (error) {
-            console.error('[TROPHIES] Erro ao vincular número do WhatsApp:', error);
-            if (status) status.textContent = error.message;
-            showNotification(error.message, 'error');
-        } finally {
-            button.disabled = false;
-        }
-    });
-}
 
 function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
@@ -545,8 +140,6 @@ function showCustomEmailPrompt(defaultValue = '') {
 
 let isApplyingNotificationSettings = false;
 let isSavingNotificationSettings = false;
-let isApplyingProfileAnimationSettings = false;
-let isSavingProfileAnimationSettings = false;
 let previousAllNotificationsToggleState = false;
 let inboxNotificationsLoading = false;
 let inboxNotificationsCache = [];
@@ -1875,9 +1468,6 @@ const tagFxInstances = new Map();
 let tagFxNoiseCanvas = null;
 let tagFxNoiseCtx = null;
 let tagFxLoopHandle = null;
-const tagFxMotionQuery = window.matchMedia
-    ? window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 768px)')
-    : null;
 
 function ensureTagFxNoiseCanvas() {
     if (tagFxNoiseCanvas) return;
@@ -2038,12 +1628,11 @@ function applyProfileTagFx(el, style, theme) {
 }
 
 function startTagFxLoop() {
-    if (window.ProfileAnimationPreferences?.getMode?.() === 'off') return;
     if (tagFxLoopHandle) return;
     ensureTagFxNoiseCanvas();
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const tick = (time) => {
-        const reduceMotion = Boolean(tagFxMotionQuery?.matches);
         let hasActive = false;
         tagFxInstances.forEach((instance, el) => {
             if (!el.isConnected) {
@@ -2063,44 +1652,6 @@ function startTagFxLoop() {
 
     tagFxLoopHandle = window.requestAnimationFrame(tick);
 }
-
-function stopTagFxLoop() {
-    if (tagFxLoopHandle !== null) {
-        window.cancelAnimationFrame(tagFxLoopHandle);
-        tagFxLoopHandle = null;
-    }
-
-    tagFxInstances.forEach((instance) => {
-        instance.ctx?.clearRect(0, 0, instance.canvas.width, instance.canvas.height);
-    });
-}
-
-if (tagFxMotionQuery) {
-    const syncTagFxMotion = () => {
-        if (tagFxMotionQuery.matches) {
-            stopTagFxLoop();
-        } else {
-            startTagFxLoop();
-        }
-    };
-
-    if (typeof tagFxMotionQuery.addEventListener === 'function') {
-        tagFxMotionQuery.addEventListener('change', syncTagFxMotion);
-    } else {
-        tagFxMotionQuery.addListener(syncTagFxMotion);
-    }
-}
-
-window.addEventListener('profile-animation-mode-change', (event) => {
-    if (event.detail?.mode === 'off') {
-        stopTagFxLoop();
-    } else {
-        startTagFxLoop();
-    }
-    if (!isApplyingProfileAnimationSettings) {
-        syncProfileAnimationControls(event.detail?.mode);
-    }
-});
 
 function resizeTagFxCanvas(instance) {
     const rect = instance.el.getBoundingClientRect();
@@ -3291,6 +2842,53 @@ function setupPasswordVisibilityToggles() {
     });
 }
 
+function setupChangePasswordStrength() {
+    const input = document.getElementById('newPassword');
+    const form = document.getElementById('changePasswordForm');
+    const container = document.getElementById('changePasswordStrength');
+    const label = document.getElementById('changePasswordStrengthLabel');
+    if (!input || !form || !container || !label) return;
+
+    const update = () => {
+        const password = input.value;
+        if (!password) {
+            container.dataset.strength = 'empty';
+            label.textContent = 'Use pelo menos 8 caracteres';
+            return;
+        }
+        if (password.length < 8) {
+            container.dataset.strength = 'weak';
+            label.textContent = 'Senha fraca — use pelo menos 8 caracteres';
+            return;
+        }
+
+        let score = 1;
+        if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+        if (/\d/.test(password)) score += 1;
+        if (/[^A-Za-z0-9]/.test(password)) score += 1;
+        if (password.length >= 12) score += 1;
+
+        if (score >= 4) {
+            container.dataset.strength = 'strong';
+            label.textContent = 'Senha forte';
+        } else if (score === 3) {
+            container.dataset.strength = 'medium';
+            label.textContent = 'Senha média';
+        } else {
+            container.dataset.strength = 'weak';
+            label.textContent = 'Senha válida, mas fraca';
+        }
+    };
+
+    if (input.dataset.boundPasswordStrength !== '1') {
+        input.dataset.boundPasswordStrength = '1';
+        input.addEventListener('input', update);
+        form.addEventListener('reset', () => requestAnimationFrame(update));
+    }
+
+    update();
+}
+
 // Sistema de notificação customizada
 function showNotification(message, type = 'success') {
     const toast = document.getElementById('notificationToast');
@@ -4070,11 +3668,6 @@ document.addEventListener('DOMContentLoaded', async function() {
         return;
     }
 
-    const profileAnimationLoad = window.ProfileAnimationPreferences.load().catch((error) => {
-        console.error('Erro ao carregar preferência de animações do perfil:', error);
-        showNotification(error?.message || 'Não foi possível carregar a preferência de animações do perfil.', 'error');
-    });
-
     // ===== INICIALIZAR ELEMENTOS DO DOM =====
     orderBtn = document.getElementById('toggleRankOrderBtn');
     orderHint = document.getElementById('rankOrderHint');
@@ -4083,7 +3676,6 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     console.log('Session ok, loading profile directly...');
     loadProfile();
-    await profileAnimationLoad;
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', async (event) => {
@@ -4109,7 +3701,6 @@ document.addEventListener('DOMContentLoaded', async function() {
                 resetTwoFactorMessages();
                 await loadTwoFactorStatus();
             } else if (tabName === 'advanced-tab') {
-                initializeProfileAnimationControls();
                 initializeNotificationSettingsControls();
                 await loadAdultPostsPreference();
             }
@@ -4447,7 +4038,6 @@ async function loadProfile() {
         currentUser = result.user;
         currentUser.pendingEmailChangeRequest = Boolean(result.user?.pendingEmailChangeRequest);
         currentRank = result.rank;
-        currentRankProgress = result.rankProgress || null;
         canOrderFixedRanks = Boolean(result?.user?.canOrderFixedRanks);
         syncProfileMissionRewardsUi();
         if (achievementBackgroundResult?.success && achievementBackgroundResult?.backgrounds) {
@@ -4465,14 +4055,12 @@ async function loadProfile() {
         // Mostrar conteedo IMEDIATAMENTE
         document.getElementById('loadingScreen').style.display = 'none';
         document.getElementById('profileContent').style.display = 'block';
-        renderRankHistory();
         
         console.log('[PROFILE] profileContent is now visible');
         
         // Anexar event listeners DEPOIS que os dados são renderizados
         console.log('[PROFILE] Attaching event listeners...');
         attachEventListeners();
-        bindWhatsappTrophyControls();
 
         const shouldOpenAccountSettings = localStorage.getItem('openProfileAccountSettings') === '1';
         if (shouldOpenAccountSettings) {
@@ -4529,21 +4117,6 @@ async function renderProfileData(result) {
 
         // Dados besicos
         document.getElementById('profileUsername').textContent = currentUser.nickname || (currentUser.firstName + ' ' + currentUser.lastName);
-        renderProfileTrophyViews(currentUser.trophies || []);
-        const whatsappTrophyLinkSection = document.getElementById('whatsappTrophyLinkSection');
-        if (whatsappTrophyLinkSection) {
-            whatsappTrophyLinkSection.hidden = currentUser.whatsappLinkVisible === false;
-        }
-        const whatsappPhoneInput = document.getElementById('whatsappTrophyPhone');
-        if (whatsappPhoneInput) {
-            whatsappPhoneInput.value = String(currentUser.whatsappPhone || '');
-        }
-        const whatsappTrophyStatus = document.getElementById('whatsappTrophyStatus');
-        if (whatsappTrophyStatus) {
-            whatsappTrophyStatus.textContent = currentUser.whatsappGroupVerified
-                ? 'Participação no grupo confirmada pela equipe.'
-                : 'A confirmação de participação no grupo é feita pela equipe; salvar o número não confirma a entrada.';
-        }
         
         // Email
         const emailDisplay = document.getElementById('profileEmail');
@@ -4730,9 +4303,9 @@ async function renderProfileData(result) {
             console.log('✅ OK: "Membro Novato" NÃO está em currentCustomRanks');
         }
 
-        // loadProfile renderiza o histórico inicial antes do primeiro paint.
-        // loadCustomRanks() atualiza a lista quando os dados adicionais chegam.
-        console.log('[renderProfileData] Rank history will render from loadProfile...');
+        // NÃO renderizar histórico aqui - deixar para loadCustomRanks() fazer isso
+        // quando os dados estiverem prontos
+        console.log('[renderProfileData] Deferring rank history rendering to loadCustomRanks()...');
         
         // Form data
         const editProfileTagline = document.getElementById('editProfileTagline');
@@ -4774,8 +4347,8 @@ function refreshPrimaryRankBadge() {
     }
 
     if (!rankParaExibir || !rankParaExibir.name) {
-        const autoRank = result.rankComplete?.automaticCompleted
-            || result.rankComplete?.automatic
+        const autoRank = result.rankComplete?.automatic
+            || result.rankComplete?.automaticCompleted
             || (result.rank?.isCustom !== true && !isFounderAchievementRank(result.rank) ? result.rank : null);
         if (autoRank && autoRank.name) {
             rankParaExibir = autoRank;
@@ -4811,7 +4384,7 @@ function refreshPrimaryRankBadge() {
     if (mainBadge) mainBadge.style.display = '';
 }
 
-function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
+function renderRankHistory(history, rankProgress = {}) {
     console.log('[renderRankHistory] CALLED! currentCustomRanks count:', currentCustomRanks?.length || 0);
     console.log('[renderRankHistory] currentCustomRanks:', currentCustomRanks?.map(r => r.name) || []);
     console.log('[renderRankHistory] selectedProfileRankIds:', selectedProfileRankIds);
@@ -4827,32 +4400,12 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     }
     
     console.log('[renderRankHistory] ✓ currentUser OK');
-
-    const backendCurrentProgressionLevel = Number(currentRankComplete?.automatic?.level);
-    const backendCompletedProgressionLevel = Number(currentRankComplete?.automaticCompleted?.level);
-    const backendCurrentProgressionNameKey = normalizeAchievementNameKey(
-        currentRankComplete?.automatic?.name || ''
-    );
-    const backendCurrentProgressionIsInProgress = Number.isInteger(backendCurrentProgressionLevel)
-        && backendCurrentProgressionLevel >= 1
-        && Number.isInteger(backendCompletedProgressionLevel)
-        && backendCompletedProgressionLevel !== backendCurrentProgressionLevel;
     
     // BLOQUEIO FINAL: Remover QUALQUER progressão automática de currentCustomRanks antes de renderizar.
     // Isso evita que a conquista atual de progressão (ex.: Membro Novato) apareça fora da área selecionada.
     const currentCustomRanksForRender = (currentCustomRanks || []).filter((rank) => {
         const rankNameLower = String(rank?.name || '').trim().toLowerCase();
         const isAutomaticProgression = isAutomaticProgressionRankName(rankNameLower);
-        const rankNameKey = normalizeAchievementNameKey(rankNameLower);
-        if (
-            backendCurrentProgressionIsInProgress
-            && (
-                Number(rank?.level) === backendCurrentProgressionLevel
-                || (backendCurrentProgressionNameKey && rankNameKey === backendCurrentProgressionNameKey)
-            )
-        ) {
-            return false;
-        }
 
         if (!isAutomaticProgression) return true;
 
@@ -4874,36 +4427,30 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     console.log('[renderRankHistory] ✓ historyContainer found');
 
     const ALL_RANKS = [
-        { level: 1, name: 'Membro Inicial', minDays: 0, maxDays: 7, color: '#8B5CF6', description: 'Bem-vindo à Guild Holiday' },
-        { level: 2, name: 'Membro Novato', minDays: 7, maxDays: 21, color: '#3B82F6', description: 'Você está se adaptando à comunidade.' },
-        { level: 3, name: 'Membro Iniciado', minDays: 21, maxDays: 45, color: '#06B6D4', description: 'Iniciado nos mistérios da guild' },
-        { level: 4, name: 'Membro Aprendiz', minDays: 45, maxDays: 75, color: '#14B8A6', description: 'Aprendiz dedicado' },
-        { level: 5, name: 'Membro Experiente', minDays: 75, maxDays: 120, color: '#22C55E', description: 'Novato em ascensão' },
-        { level: 6, name: 'Membro Adepto', minDays: 120, maxDays: 180, color: '#84CC16', description: 'Mestre em aprendizado' },
-        { level: 7, name: 'Membro Especialista', minDays: 180, maxDays: 250, color: '#FACC15', description: 'Especialista da guild' },
-        { level: 8, name: 'Membro Mestre', minDays: 250, maxDays: 335, color: '#F59E0B', description: 'Mestre guerreiro' },
-        { level: 9, name: 'Grande Mestre', minDays: 335, maxDays: 430, color: '#F97316', description: 'Grande Mestre' },
-        { level: 10, name: 'Membro Lendário', minDays: 430, maxDays: 540, color: '#EF4444', description: 'Lendário' },
-        { level: 11, name: 'Membro Mítico', minDays: 540, maxDays: 665, color: '#E11D48', description: 'Ser mítico' },
-        { level: 12, name: 'Membro Transcendente', minDays: 665, maxDays: 805, color: '#C026D3', description: 'Transcendente' },
-        { level: 13, name: 'Membro Eterno', minDays: 805, maxDays: 950, color: '#D946EF', description: 'Membro eterno' },
-        { level: 14, name: 'Membro Imortal', minDays: 950, maxDays: 1095, color: '#FF2D95', description: 'Imortal da guild' }
+        { level: 0, name: 'Membro Inicial', minDays: 0, maxDays: 1, color: '#8B5CF6', description: 'Bem-vindo à Guild Holiday' },
+        { level: 1, name: 'Membro Novato', minDays: 1, maxDays: 7, color: '#3B82F6', description: 'Você está se adaptando à comunidade.' },
+        { level: 2, name: 'Membro Iniciado', minDays: 7, maxDays: 21, color: '#06B6D4', description: 'Iniciado nos mistérios da guild' },
+        { level: 3, name: 'Membro Aprendiz', minDays: 21, maxDays: 45, color: '#14B8A6', description: 'Aprendiz dedicado' },
+        { level: 4, name: 'Membro Experiente', minDays: 45, maxDays: 75, color: '#22C55E', description: 'Novato em ascensão' },
+        { level: 5, name: 'Membro Adepto', minDays: 75, maxDays: 120, color: '#84CC16', description: 'Mestre em aprendizado' },
+        { level: 6, name: 'Membro Especialista', minDays: 120, maxDays: 180, color: '#FACC15', description: 'Especialista da guild' },
+        { level: 7, name: 'Membro Mestre', minDays: 180, maxDays: 250, color: '#F59E0B', description: 'Mestre guerreiro' },
+        { level: 8, name: 'Grande Mestre', minDays: 250, maxDays: 335, color: '#F97316', description: 'Grande Mestre' },
+        { level: 9, name: 'Membro Lendário', minDays: 335, maxDays: 430, color: '#EF4444', description: 'Lendário' },
+        { level: 10, name: 'Membro Mítico', minDays: 430, maxDays: 540, color: '#E11D48', description: 'Ser mítico' },
+        { level: 11, name: 'Membro Transcendente', minDays: 540, maxDays: 665, color: '#C026D3', description: 'Transcendente' },
+        { level: 12, name: 'Membro Eterno', minDays: 665, maxDays: 805, color: '#D946EF', description: 'Membro eterno' },
+        { level: 13, name: 'Membro Imortal', minDays: 805, maxDays: 950, color: '#FF2D95', description: 'Imortal da guild' }
     ];
 
     console.log('[renderRankHistory] ✓ ALL_RANKS created');
 
     try {
-        const serverCurrentDays = Number(rankProgress?.currentDays);
-        const hasServerCurrentDays = rankProgress?.currentDays !== null
-            && rankProgress?.currentDays !== undefined
-            && Number.isFinite(serverCurrentDays)
-            && serverCurrentDays >= 0;
         const userCreatedDate = new Date(currentUser.createdAt);
         const now = new Date();
         const diffTime = Math.abs(now - userCreatedDate);
-        const userDays = hasServerCurrentDays
-            ? Math.floor(serverCurrentDays)
-            : Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        // Usar dias completos para manter igual ao backend e evitar rank adiantado.
+        const userDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
 
         console.log('[renderRankHistory] ✓ userDays calculated:', userDays);
 
@@ -5214,6 +4761,12 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         const localized = localizeRankName(rank.name || '');
         const nameKey = normalizeAchievementNameKey(localized || rank.name || '');
         
+        // Sempre bloquear 'membro iniciado' explicitamente, mas permitir se for uma conquista customizada
+        if (nameKey === 'membro iniciado' && !opts.isCustom) {
+            console.log('[DEBUG-PUSH] Explicitly blocking Membro Iniciado');
+            return;
+        }
+
         // Bloquear nomes de progressão automática somente quando NÃO forem conquistas customizadas
         if (AUTO_PROGRESSION_FILTER_SET.has(nameKey) && !opts.isCustom) {
             console.log('[DEBUG-PUSH] BLOQUEANDO progressão automática:', rank.name);
@@ -5265,6 +4818,10 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
     const membroBetaRankForDisplay = (currentCustomRanksForRender || []).find(rank => {
         return String(rank?.name || '').trim().toLowerCase() === 'membro beta';
     }) || null;
+    const membroBetaIsSelectedForDisplay = Boolean(
+        membroBetaRankForDisplay
+        && selectedProfileRankIdsSet.has(Number(membroBetaRankForDisplay.id))
+    );
     // Verificar se Membro Novato foi desbloqueado
     const membroNovatoUnlocked = conquistasPassadas.some(rank => 
         String(rank?.name || '').trim().toLowerCase() === 'membro novato'
@@ -5285,9 +4842,6 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         });
     }
 
-    const hasBackendProgressionLevels = Number.isInteger(backendCurrentProgressionLevel)
-        && backendCurrentProgressionLevel >= 1
-        && backendCurrentProgressionLevel <= ALL_RANKS.length;
     const currentAutoProgressionRankName = eloAtual ? String(eloAtual.name || '').trim().toLowerCase() : null;
     
     const achievedProgressionRanks = Array.from(
@@ -5309,6 +4863,11 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
 
     achievedProgressionRanks.forEach((rank) => {
         const rankNameLower = String(rank?.name || '').trim().toLowerCase();
+        const isMembroIniciado = rankNameLower === 'membro iniciado';
+        if (isMembroIniciado) {
+            console.log('[DEBUG-PROG] Skipping Membro Iniciado (removido de exibição)');
+            return;
+        }
         // Filtrar "Membro BETA" - já foi adicionado em primeiro lugar
         const isBetaRank = rankNameLower === 'membro beta';
         if (isBetaRank) {
@@ -5502,11 +5061,7 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         return entry.isCustom === true || userProgressionDays >= rankMinDays || userProgressionDays < rankMaxDays;
     }).map((entry) => ({
         ...entry,
-        achieved: hasBackendProgressionLevels && entry.isCustom !== true && Number.isInteger(Number(entry.rank?.level))
-            ? Number(entry.rank.level) < backendCurrentProgressionLevel
-                || (Number(entry.rank.level) === backendCurrentProgressionLevel
-                    && backendCompletedProgressionLevel === backendCurrentProgressionLevel)
-            : Number(userDays || 0) >= Number(entry.rank?.maxDays || entry.rank?.minDays || 0)
+        achieved: Number(userDays || 0) >= Number(entry.rank?.maxDays || entry.rank?.minDays || 0)
     }));
 
     const renderMeusElosSection = (title, color, ranks, emptyMessage, renderItem = null, cardRankType = '') => `
@@ -5565,6 +5120,13 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         return 'Conquista especial';
     }
 
+    const currentProgressionName = String(eloAtual?.name || '').trim().toLowerCase();
+    const currentProgressionForDisplay = membroBetaIsSelectedForDisplay
+        ? membroBetaRankForDisplay
+        : (currentProgressionName === 'membro inicial'
+            ? membroInicialForDisplay || eloAtual
+            : eloAtual)
+            || ALL_RANKS.find(rank => String(rank.name).trim().toLowerCase() === 'membro inicial');
     const completedProgressionEntries = progressionAchievementCards
         .filter((entry) => {
             if (!entry?.achieved || !entry.rank) return false;
@@ -5598,6 +5160,11 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
                 addEntry(membroBetaRankForDisplay, { isBetaSelection: true });
             }
             completedProgressionEntries.forEach(({ rank, ...entry }) => addEntry(rank, entry));
+            if (!membroBetaIsSelectedForDisplay && currentProgressionForDisplay) {
+                addEntry(currentProgressionForDisplay, {
+                    isBetaSelection: false
+                });
+            }
             return Array.from(entriesByName.values()).sort((a, b) => {
                 const orderFor = (entry) => entry.isBetaSelection
                     ? -1
@@ -5611,7 +5178,7 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
                 entry.rank,
                 entry.achieved,
                 resolveMyAchievementGoalLabel(entry.rank, 'progression'),
-                entry.achieved ? 'Conquistado' : 'Atual',
+                'Conquistado',
                 'progression',
                 userDays,
                 targetValue,
@@ -5690,24 +5257,17 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         .map(rank => {
             if (!rank || !rank.name) return '';
             const rankNameLower = String(rank.name || '').trim().toLowerCase();
+            const isFixedAutoRank = String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY;
             const targetValue = Number(rank?.maxDays) || Number(rank?.minDays) || 1;
             const minDaysLabel = Number(rank?.minDays) || 0;
             const maxDaysLabel = Number(rank?.maxDays) || targetValue;
-            const isCurrentProgression = hasBackendProgressionLevels
-                ? Number(rank.level) === backendCurrentProgressionLevel
-                    && !(backendCurrentProgressionLevel === ALL_RANKS.length
-                        && backendCompletedProgressionLevel === backendCurrentProgressionLevel)
-                : userDays >= minDaysLabel && userDays < maxDaysLabel;
-            const isPastProgression = hasBackendProgressionLevels
-                ? Number(rank.level) < backendCurrentProgressionLevel
-                    || (Number(rank.level) === backendCurrentProgressionLevel
-                        && backendCompletedProgressionLevel === backendCurrentProgressionLevel)
-                : userDays >= maxDaysLabel;
+            const isPastProgression = userDays >= maxDaysLabel;
+            const isCurrentProgression = userDays >= minDaysLabel && userDays < maxDaysLabel;
             const defaultGoalLabel = rankNameLower === 'membro inicial'
                 ? `${minDaysLabel} dias`
                 : `A partir de ${minDaysLabel} dias`;
 
-            if (isCurrentProgression) {
+            if (isFixedAutoRank || rank === eloAtual || isCurrentProgression) {
                 return renderMilestoneCard(
                     rank,
                     false,
@@ -5798,8 +5358,9 @@ function renderRankHistory(history, rankProgress = currentRankProgress || {}) {
         const canSelect = showSelectionCheckbox && Boolean(rankOrderKey) && isSelectableVisibleRank;
         const isSelectedForDisplay = canSelect && isRankSelectedForDisplay(rank);
         const checkboxColor = safeRankColor;
+        const shouldAutoCheckMilestone = isSelectedForDisplay && ['membro beta', 'membro inicial', 'membro novato', 'membro ativo', 'membro iniciado'].includes(rankNameLower);
         const checkboxHtml = canSelect
-            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${isSelectedForDisplay ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
+            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${shouldAutoCheckMilestone ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
             : '';
         const status = achieved ? 'completed' : 'available';
         const badgeColor = achieved ? '#FFFFFF' : safeRankColor;
@@ -6533,9 +6094,6 @@ async function loadSelectedRanksDisplay() {
             return rankNameLower === 'membro beta' && selectedRankIdSet.has(rankId);
         });
 
-        const profileResult = window.currentProfileRenderResult || {};
-        const completedAutomaticRank = profileResult?.rankComplete?.automaticCompleted
-            || profileResult?.rankComplete?.automatic;
         const filteredSelectedRanks = mergedFetchedRanks.filter((rank) => {
             if (!rank || !rank.name) return false;
             const rankId = String(rank?.id || '').trim();
@@ -6549,17 +6107,6 @@ async function loadSelectedRanksDisplay() {
             }
 
             return true;
-        }).map((rank) => {
-            if (String(rank?.id || '').trim() !== FIXED_AUTO_RANK_KEY || !completedAutomaticRank) {
-                return rank;
-            }
-            return {
-                ...rank,
-                ...completedAutomaticRank,
-                id: FIXED_AUTO_RANK_KEY,
-                rankGroup: 'progression',
-                isFixed: true
-            };
         });
 
         const validSelectedKeys = new Set(
@@ -6641,9 +6188,10 @@ async function loadSelectedRanksDisplay() {
         const betaIsSelectedInStrip = orderedSelectedRanks.some((rank) =>
             normalizeAchievementNameKey(rank?.name || '') === normalizeAchievementNameKey('Membro Beta')
         );
+        const profileResult = window.currentProfileRenderResult || {};
         const currentProgressionRank = !hasBetaProgressionOverrideSelected
-            ? profileResult?.rankComplete?.automaticCompleted
-                || profileResult?.rankComplete?.automatic
+            ? profileResult?.rankComplete?.automatic
+                || profileResult?.rankComplete?.automaticCompleted
                 || (profileResult?.rank?.isCustom !== true ? profileResult?.rank : null)
             : null;
         const currentProgressionName = String(currentProgressionRank?.name || '').trim();
@@ -8363,11 +7911,33 @@ function attachEventListeners() {
             });
         });
 
+        document.querySelectorAll('[data-security-target]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const section = document.getElementById(button.dataset.securityTarget);
+                if (section) {
+                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
         // ===== CHANGE EMAIL BUTTON =====
         const changeEmailBtn = document.getElementById('changeEmailBtn');
         if (changeEmailBtn) {
             changeEmailBtn.addEventListener('click', (e) => {
                 e.preventDefault();
+                document.querySelector('.tab-btn[data-tab="password-tab"]')?.click();
+                requestAnimationFrame(() => {
+                    document.getElementById('changeEmailSecuritySection')?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                });
+            });
+        }
+
+        const changeEmailSecurityBtn = document.getElementById('changeEmailSecurityBtn');
+        if (changeEmailSecurityBtn) {
+            changeEmailSecurityBtn.addEventListener('click', () => {
                 // Preencher email atual no modal
                 document.getElementById('currentEmailDisplay').value = currentUser.email || '';
                 document.getElementById('newEmailInput').value = '';
@@ -8773,6 +8343,7 @@ function attachEventListeners() {
 
         // ===== CHANGE PASSWORD FORM =====
         setupPasswordVisibilityToggles();
+        setupChangePasswordStrength();
 
         const changePasswordForm = document.getElementById('changePasswordForm');
         if (changePasswordForm) {
@@ -10091,12 +9662,12 @@ async function loadTwoFactorStatus() {
                 if (normalizedOptions.length > 0) {
                     els.rememberDaysSelect.innerHTML = normalizedOptions
                         .map((days) => days === 0
-                            ? '<option value="0">Desativado (pedir sempre)</option>'
+                            ? '<option value="0">Desativado</option>'
                             : `<option value="${days}">${days} dias</option>`)
                         .join('');
                 }
 
-                const selectedDays = Number(result.rememberDays ?? 3);
+                const selectedDays = Number(result.rememberDays || 3);
                 els.rememberDaysSelect.value = String(
                     normalizedOptions.includes(selectedDays) ? selectedDays : (normalizedOptions[0] || 3)
                 );
@@ -10110,7 +9681,7 @@ async function loadTwoFactorStatus() {
 async function saveTwoFactorSettings() {
     resetTwoFactorMessages();
     const els = getTwoFactorElements();
-    const rememberDays = Number(els.rememberDaysSelect?.value ?? 3);
+    const rememberDays = Number(els.rememberDaysSelect?.value || 3);
     if (!Number.isFinite(rememberDays)) {
         setTwoFactorError('Escolha um prazo v\u00e1lido.');
         return;
@@ -10346,93 +9917,6 @@ function collectNotificationSettingsFromUI() {
         disableTeamEmailNotifications: Boolean(els.disableTeamEmailNotifications?.checked),
         disableAllNotifications: Boolean(els.disableAllNotifications?.checked)
     };
-}
-
-function getProfileAnimationSettingsElements() {
-    return {
-        pause: document.getElementById('pauseProfileAnimationsToggle'),
-        disable: document.getElementById('disableProfileEffectsToggle')
-    };
-}
-
-function applyProfileAnimationModeToUI(mode) {
-    const normalizedMode = mode === 'pause' || mode === 'off' ? mode : 'normal';
-
-    isApplyingProfileAnimationSettings = true;
-    syncProfileAnimationControls(normalizedMode);
-    window.ProfileAnimationPreferences?.setMode?.(normalizedMode);
-    isApplyingProfileAnimationSettings = false;
-}
-
-function syncProfileAnimationControls(mode) {
-    const els = getProfileAnimationSettingsElements();
-    const normalizedMode = mode === 'pause' || mode === 'off' ? mode : 'normal';
-    if (els.pause) els.pause.checked = normalizedMode === 'pause';
-    if (els.disable) els.disable.checked = normalizedMode === 'off';
-}
-
-async function saveProfileAnimationSettings() {
-    if (isSavingProfileAnimationSettings) return;
-
-    const els = getProfileAnimationSettingsElements();
-    const previousMode = window.ProfileAnimationPreferences?.getMode?.() || 'normal';
-    const requestedMode = els.pause?.checked
-        ? 'pause'
-        : els.disable?.checked
-            ? 'off'
-            : 'normal';
-
-    isSavingProfileAnimationSettings = true;
-    if (els.pause) els.pause.disabled = true;
-    if (els.disable) els.disable.disabled = true;
-
-    let updateConfirmed = false;
-    try {
-        const result = await AuthAPI.updateProfileAnimationSettings(requestedMode);
-        if (!result?.success) {
-            throw new Error(result?.message || 'Não foi possível salvar a preferência de animações.');
-        }
-        updateConfirmed = true;
-
-        const savedSettings = await AuthAPI.getProfileAnimationSettings();
-        if (!savedSettings?.success || savedSettings.settings?.profileAnimationMode !== requestedMode) {
-            throw new Error(
-                savedSettings?.message ||
-                'O servidor não confirmou a preferência salva. Tente novamente.'
-            );
-        }
-
-        applyProfileAnimationModeToUI(savedSettings.settings.profileAnimationMode);
-        showNotification('Preferência de animações salva', 'success');
-    } catch (error) {
-        console.error('Erro ao salvar preferência de animações do perfil:', error);
-        applyProfileAnimationModeToUI(updateConfirmed ? requestedMode : previousMode);
-        showNotification(error?.message || 'Erro ao salvar preferência de animações', 'error');
-    } finally {
-        isSavingProfileAnimationSettings = false;
-        if (els.pause) els.pause.disabled = false;
-        if (els.disable) els.disable.disabled = false;
-    }
-}
-
-function initializeProfileAnimationControls() {
-    const els = getProfileAnimationSettingsElements();
-    if (!els.pause || !els.disable) return;
-
-    applyProfileAnimationModeToUI(window.ProfileAnimationPreferences?.getMode?.() || 'normal');
-
-    [els.pause, els.disable].forEach((input) => {
-        if (input.dataset.boundProfileAnimation === '1') return;
-        input.dataset.boundProfileAnimation = '1';
-        input.addEventListener('change', async () => {
-            if (isApplyingProfileAnimationSettings || isSavingProfileAnimationSettings) return;
-            if (input.checked) {
-                if (input === els.pause) els.disable.checked = false;
-                else els.pause.checked = false;
-            }
-            await saveProfileAnimationSettings();
-        });
-    });
 }
 
 function applyNotificationSettingsToUI(settings) {
