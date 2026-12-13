@@ -1060,6 +1060,7 @@ function supportsAdvancedCardFx() {
 }
 
 function bindCardFx(cardElement) {
+    if (window.ProfileAnimationPreferences?.getMode?.() === 'off') return;
     if (!cardElement || cardElement.dataset.fxBound === '1') return;
     if (!supportsAdvancedCardFx()) return;
 
@@ -2591,9 +2592,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (!rank || !rank.name) return;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
-            if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
-                return;
-            }
             if (isFixedAutoRank && nameLower === 'membro iniciado') {
                 return;
             }
@@ -2668,6 +2666,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             : '';
         const links = isContentLocked ? [] : parseDownloadLinks(download);
         const canUseAnimatedProfile = ENABLE_ANIMATED_DOWNLOAD_CARDS
+            && window.ProfileAnimationPreferences?.getMode?.() !== 'off'
             && Boolean(download.authorCanUseAnimatedProfile)
             && Boolean(download.authorAnimatedDownloadCardEnabled ?? download.authorAnimatedProfileEnabled);
         const animatedCardConfig = canUseAnimatedProfile
@@ -2838,7 +2837,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     document.querySelectorAll('.btn-virus-scan').forEach((button) => {
         button.addEventListener('click', async () => {
             const confirmed = await showConfirmModal(
-                'O VirusTotal verificará o link do download para ajudar a avaliar se ele é confiável. O link poderá ficar visível para outras pessoas; continue apenas se ele for público.',
+                'O VirusTotal analisa a reputação do link, não o conteúdo do arquivo. Uma ou poucas detecções podem ser falso positivo e não provam que o arquivo seja malicioso. O link pode ficar visível para outras pessoas; continue apenas se for público.',
                 {
                     title: 'Examinar link no VirusTotal?',
                     confirmText: 'Examinar vírus',
@@ -2850,6 +2849,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const item = button.closest('.download-link-entry');
             const status = item?.querySelector('.virus-scan-result');
             if (!status) return;
+            const card = button.closest('.download-card');
 
             const originalLabel = button.textContent;
             button.disabled = true;
@@ -2894,9 +2894,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 const malicious = Number(stats.malicious) || 0;
                 const suspicious = Number(stats.suspicious) || 0;
                 const harmless = Number(stats.harmless) || 0;
+                card?.classList.toggle('virus-scan-flagged', malicious > 0 || suspicious > 0);
                 if (malicious > 0) {
                     status.dataset.state = 'danger';
-                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Não baixe o arquivo.`;
+                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Baixe por sua conta e risco.`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
@@ -2917,7 +2918,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                         reportLink.target = '_blank';
                         reportLink.rel = 'noopener noreferrer';
                         reportLink.textContent = 'Abrir relatório';
-                        status.append(' ', reportLink);
+                        status.append(document.createElement('br'), reportLink);
                     }
                 } catch {
                     // O resultado continua visível se o relatório não tiver um link válido.
@@ -4971,10 +4972,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
     document.head.appendChild(styleSheet);
 
+    const profileAnimationLoad = window.ProfileAnimationPreferences.load().catch((error) => {
+        console.error('Erro ao carregar preferência de animações do perfil:', error);
+        return null;
+    });
     setupFormatHelpTooltip();
     setupPostAdvancedOptionsToggle();
     syncAdultPostOptionVisibility();
     await loadCurrentUser();
+    await profileAnimationLoad;
     await loadGlobalDownloadUploadsSetting();
     syncFavoritesToggleButton();
     syncPostButtonAvailability();
@@ -5147,7 +5153,9 @@ async function showUserMiniProfile(userId) {
         `;
         
         const content = document.createElement('div');
-        const canUseAnimatedProfile = Boolean(profile.canUseAnimatedProfile) && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
+        const canUseAnimatedProfile = window.ProfileAnimationPreferences?.getMode?.() !== 'off'
+            && Boolean(profile.canUseAnimatedProfile)
+            && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
         const miniCardConfig = canUseAnimatedProfile
             ? buildAnimatedCardConfig(
                 `mini-${userId || 0}`,
