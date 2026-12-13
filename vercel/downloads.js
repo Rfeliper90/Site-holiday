@@ -1131,8 +1131,8 @@ function normalizeAnimatedProfileGiphyId(value) {
 function buildGiphyEmbedMarkup(value) {
     const gifId = normalizeAnimatedProfileGiphyId(value);
     if (!gifId) return '';
-    const embedUrl = `https://giphy.com/embed/${encodeURIComponent(gifId)}`;
-    return `<iframe class="animated-profile-giphy-embed" src="${embedUrl}" title="GIF do GIPHY" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    const gifUrl = `https://media.giphy.com/media/${encodeURIComponent(gifId)}/giphy.gif`;
+    return `<img class="animated-profile-giphy-embed" src="${gifUrl}" alt="" aria-hidden="true" loading="lazy">`;
 }
 
 function buildAnimatedCardConfig(seedValue, themeValue, visualModeValue, gifUrlValue, giphyIdValue = '') {
@@ -2513,6 +2513,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (isHiddenProfileRank(rank)) return;
             const normalized = String(rank.name).trim().toLowerCase();
             if (!normalized) return;
+            if (
             if (normalized === 'membro inicial' && Number(rank?.id) !== 33) return;
             if (achievementRanks.some(existing => String(existing.name).trim().toLowerCase() === normalized)) return;
             achievementRanks.push(rank);
@@ -2566,7 +2567,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         };
 
         if (rankComplete && !hasFinalDisplayRanks) {
-            const authorAutoRank = rankComplete.automaticCompleted || rankComplete.automatic || null;
+            const authorAutoRank = rankComplete.automatic || rankComplete.automaticCompleted || null;
             if (rankComplete.current && shouldIncludeRank(rankComplete.current)) {
                 sourceRanks.push(rankComplete.current);
             }
@@ -2837,8 +2838,13 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
 
     document.querySelectorAll('.btn-virus-scan').forEach((button) => {
         button.addEventListener('click', async () => {
-            const confirmed = window.confirm(
-                'Este link será consultado pelo VirusTotal e poderá ficar visível para outras pessoas. Continue apenas se ele for público. A análise verifica o link, não o arquivo, e não garante que o download seja seguro.'
+            const confirmed = await showConfirmModal(
+                'O VirusTotal verificará o link do download para ajudar a avaliar se ele é confiável. O link poderá ficar visível para outras pessoas; continue apenas se ele for público.',
+                {
+                    title: 'Examinar link no VirusTotal?',
+                    confirmText: 'Examinar vírus',
+                    cancelText: 'Cancelar'
+                }
             );
             if (!confirmed) return;
 
@@ -2897,7 +2903,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
                 } else if (harmless > 0) {
                     status.dataset.state = 'clear';
-                    status.textContent = `Nenhuma detecção conhecida (${harmless} mecanismo(s) não sinalizaram ameaça). Isso não garante segurança.`;
+                    const mechanismLabel = harmless === 1 ? 'mecanismo' : 'mecanismos';
+                    status.textContent = `Nenhuma detecção conhecida em ${harmless} ${mechanismLabel}.`;
                 } else {
                     status.dataset.state = 'unknown';
                     status.textContent = 'O VirusTotal ainda não tem resultado conclusivo para este link.';
