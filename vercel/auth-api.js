@@ -471,6 +471,20 @@ class AuthAPI {
         }
     }
 
+    static async saveMyTrophyOrder(trophyIds, visibleTrophyIds) {
+        try {
+            const response = await fetch(`${API_URL}/trophies/me/order`, {
+                method: 'PUT',
+                headers: this.getHeaders(true),
+                body: JSON.stringify({ trophyIds, visibleTrophyIds })
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao salvar ordem dos troféus:', error);
+            return { success: false, message: 'Erro de conexão ao salvar os troféus.' };
+        }
+    }
+
     static async getMembers() {
         try {
             const response = await fetch(`${API_URL}/users/members`, {
