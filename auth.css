@@ -1,4 +1,4 @@
-﻿/* ====== AUTENTICAeeO - LOGIN / SIGNUP / FORGOT PASSWORD ====== */
+/* ====== AUTENTICAeeO - LOGIN / SIGNUP / FORGOT PASSWORD ====== */
 
 .auth-container {
     display: flex;
@@ -431,6 +431,149 @@
     margin-top: 5px;
     display: block;
     min-height: 16px;
+}
+
+.auth-form .form-group > .error-message:empty,
+.availability-message:empty {
+    display: none;
+}
+
+.availability-message {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    max-width: 100%;
+    margin-top: 5px;
+    padding: 5px 10px;
+    border: 1px solid rgba(168, 139, 250, 0.32);
+    border-radius: 999px;
+    background: linear-gradient(110deg, rgba(107, 70, 193, 0.16), rgba(236, 72, 153, 0.08));
+    color: #D8CCFF;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    box-shadow: 0 0 12px rgba(107, 70, 193, 0.08);
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.availability-message::before {
+    display: inline-grid;
+    flex: 0 0 15px;
+    width: 15px;
+    height: 15px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(168, 139, 250, 0.18);
+    color: #C4B5FD;
+    content: "i";
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.availability-message[data-state="available"] {
+    border-color: rgba(52, 211, 153, 0.36);
+    background: rgba(16, 185, 129, 0.1);
+    color: #86EFAC;
+}
+
+.availability-message[data-state="available"]::before {
+    background: rgba(52, 211, 153, 0.2);
+    color: #6EE7B7;
+    content: "✓";
+}
+
+.availability-message[data-state="taken"],
+.availability-message[data-state="invalid"],
+.availability-message[data-state="error"] {
+    border-color: rgba(248, 113, 113, 0.38);
+    background: rgba(239, 68, 68, 0.1);
+    color: #FCA5A5;
+}
+
+.availability-message[data-state="taken"]::before,
+.availability-message[data-state="invalid"]::before,
+.availability-message[data-state="error"]::before {
+    background: rgba(248, 113, 113, 0.2);
+    color: #FCA5A5;
+    content: "!";
+}
+
+.availability-message[data-state="checking"] {
+    border-color: rgba(251, 191, 36, 0.36);
+    background: rgba(245, 158, 11, 0.1);
+    color: #FDE68A;
+}
+
+.availability-message[data-state="checking"]::before {
+    border: 2px solid rgba(251, 191, 36, 0.3);
+    border-top-color: #FBBF24;
+    background: transparent;
+    content: "";
+    animation: availability-spin 0.8s linear infinite;
+}
+
+@keyframes availability-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.password-strength {
+    display: grid;
+    gap: 5px;
+    margin-top: 7px;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 11px;
+}
+
+.password-strength-track {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.password-strength-track span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: #EF4444;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.password-strength[data-strength="weak"] .password-strength-track span {
+    width: 35%;
+    background: #EF4444;
+}
+
+.password-strength[data-strength="medium"] .password-strength-track span {
+    width: 68%;
+    background: #F59E0B;
+}
+
+.password-strength[data-strength="strong"] .password-strength-track span {
+    width: 100%;
+    background: #22C55E;
+}
+
+.password-strength[data-strength="weak"] #passwordStrengthLabel {
+    color: #FCA5A5;
+}
+
+.password-strength[data-strength="medium"] #passwordStrengthLabel {
+    color: #FCD34D;
+}
+
+.password-strength[data-strength="strong"] #passwordStrengthLabel {
+    color: #86EFAC;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .availability-message[data-state="checking"]::before {
+        animation: none;
+    }
 }
 
 .resend-verification-btn {
