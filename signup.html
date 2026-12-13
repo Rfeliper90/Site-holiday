@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles-premium.css?v=20260315-5">
-    <link rel="stylesheet" href="auth.css?v=20261115-2">
+    <link rel="stylesheet" href="auth.css?v=20261213-1">
 </head>
 <body>
     <div class="animated-background">
@@ -54,14 +54,16 @@
 
                 <div class="form-group">
                     <label for="nickname">Nickname (usado para login)</label>
-                    <input type="text" id="nickname" name="nickname" required placeholder="Seu nickname (3-20 caracteres)">
+                    <input type="text" id="nickname" name="nickname" required minlength="3" maxlength="20" pattern="(?:[A-Za-z0-9._]|-){3,20}" autocomplete="nickname" aria-describedby="nicknameAvailability" placeholder="Seu nickname (3-20 caracteres)">
                     <span class="error-message" id="nicknameError"></span>
+                    <span class="availability-message" id="nicknameAvailability" role="status" aria-live="polite"></span>
                 </div>
 
                 <div class="form-group">
                     <label for="email">E-mail</label>
-                    <input type="email" id="email" name="email" required placeholder="E-mail v&aacute;lido">
+                    <input type="email" id="email" name="email" required autocomplete="email" aria-describedby="emailAvailability" placeholder="E-mail v&aacute;lido">
                     <span class="error-message" id="emailError"></span>
+                    <span class="availability-message" id="emailAvailability" role="status" aria-live="polite"></span>
                 </div>
 
                 <div class="form-group">
@@ -73,10 +75,16 @@
                 <div class="form-group">
                     <label for="password">Senha</label>
                     <div class="password-wrapper">
-                        <input type="password" id="password" name="password" required placeholder="M&iacute;nimo 6 caracteres">
+                        <input type="password" id="password" name="password" required minlength="8" placeholder="M&iacute;nimo 8 caracteres">
                         <button type="button" id="togglePassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
                     </div>
                     <span class="error-message" id="passwordError"></span>
+                    <div class="password-strength" id="passwordStrength" data-strength="empty" aria-live="polite">
+                        <div class="password-strength-track" aria-hidden="true">
+                            <span id="passwordStrengthFill"></span>
+                        </div>
+                        <span id="passwordStrengthLabel">Use pelo menos 8 caracteres</span>
+                    </div>
                 </div>
 
                 <div class="form-group">
