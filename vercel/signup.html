@@ -4,12 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro - HOLIDAY Guild</title>
-    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261204-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles-premium.css?v=20260315-5">
-    <link rel="stylesheet" href="auth.css?v=20261115-2">
+    <link rel="stylesheet" href="auth.css?v=20261213-1">
 </head>
 <body>
     <div class="animated-background">
@@ -18,11 +17,11 @@
         <div class="smoke-particle smoke-particle-3"></div>
         <div class="smoke-particle smoke-particle-4"></div>
         <div class="smoke-particle smoke-particle-5"></div>
-
+        
         <div class="light-flicker light-1"></div>
         <div class="light-flicker light-2"></div>
         <div class="light-flicker light-3"></div>
-
+        
         <div class="cloud cloud-bg-1"></div>
         <div class="cloud cloud-bg-2"></div>
         <div class="cloud cloud-bg-3"></div>
@@ -55,14 +54,16 @@
 
                 <div class="form-group">
                     <label for="nickname">Nickname (usado para login)</label>
-                    <input type="text" id="nickname" name="nickname" required placeholder="Seu nickname (3-20 caracteres)">
+                    <input type="text" id="nickname" name="nickname" required minlength="3" maxlength="20" pattern="(?:[A-Za-z0-9._]|-){3,20}" autocomplete="nickname" aria-describedby="nicknameAvailability" placeholder="Seu nickname (3-20 caracteres)">
                     <span class="error-message" id="nicknameError"></span>
+                    <span class="availability-message" id="nicknameAvailability" role="status" aria-live="polite"></span>
                 </div>
 
                 <div class="form-group">
                     <label for="email">E-mail</label>
-                    <input type="email" id="email" name="email" required placeholder="E-mail v&aacute;lido">
+                    <input type="email" id="email" name="email" required autocomplete="email" aria-describedby="emailAvailability" placeholder="E-mail v&aacute;lido">
                     <span class="error-message" id="emailError"></span>
+                    <span class="availability-message" id="emailAvailability" role="status" aria-live="polite"></span>
                 </div>
 
                 <div class="form-group">
@@ -74,10 +75,16 @@
                 <div class="form-group">
                     <label for="password">Senha</label>
                     <div class="password-wrapper">
-                        <input type="password" id="password" name="password" required placeholder="M&iacute;nimo 6 caracteres">
+                        <input type="password" id="password" name="password" required minlength="8" placeholder="M&iacute;nimo 8 caracteres">
                         <button type="button" id="togglePassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
                     </div>
                     <span class="error-message" id="passwordError"></span>
+                    <div class="password-strength" id="passwordStrength" data-strength="empty" aria-live="polite">
+                        <div class="password-strength-track" aria-hidden="true">
+                            <span id="passwordStrengthFill"></span>
+                        </div>
+                        <span id="passwordStrengthLabel">Use pelo menos 8 caracteres</span>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -120,7 +127,7 @@
                 </div>
                 <p style="text-align: center; color: #999; margin: 20px 0;">Enviamos um código de 6 d&iacute;gitos para <strong id="verifyEmail" style="color: #EC4899;"></strong></p>
                 <p style="text-align: center; color: #BBB; margin: 10px 0; font-size: 13px;">Verifique sua caixa de entrada (e a pasta de spam)</p>
-
+                
                 <form id="verifyForm" class="auth-form" style="margin-top: 30px;">
                     <div class="form-group">
                         <label for="verificationCode" style="display: flex; align-items: center; gap: 6px;">
@@ -130,22 +137,22 @@
                     </div>
                     <button type="submit" class="btn-submit" style="background: linear-gradient(135deg, #EC4899, #D946EF);">Verificar C&oacute;digo</button>
                 </form>
-
+                
                 <div style="display: flex; align-items: center; gap: 10px; margin: 20px 0; opacity: 0.6;">
                     <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.2);"></div>
                     <span style="color: #999; font-size: 12px;">OU</span>
                     <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.2);"></div>
                 </div>
-
+                
                 <div style="text-align: center;">
                     <p style="color: #BBB; font-size: 13px; margin-bottom: 10px;">N&atilde;o recebeu o c&oacute;digo?</p>
                     <button type="button" id="resendBtn" onclick="resendVerificationCode()" style="background: linear-gradient(135deg, #6B46C1, #8B5CF6); color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: all 0.3s ease;">Reenviar C&oacute;digo</button>
                 </div>
-
+                
                 <div style="text-align: center; margin-top: 15px;">
                     <p id="verificationTimer" style="color: #6B46C1; font-size: 12px; margin: 5px 0; font-weight: bold;">Válido por 10:00</p>
                 </div>
-
+                
                 <span class="error-message" id="verifyError" style="display: block; text-align: center; margin-top: 15px;"></span>
             </div>
         </div>
