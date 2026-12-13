@@ -4724,6 +4724,123 @@
     display: block;
 }
 
+.security-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.security-option-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid rgba(236, 72, 153, 0.38);
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(107, 70, 193, 0.16));
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.security-option-btn:hover,
+.security-option-btn:focus-visible {
+    border-color: #EC4899;
+    background: linear-gradient(135deg, rgba(236, 72, 153, 0.24), rgba(107, 70, 193, 0.24));
+    color: #FFFFFF;
+}
+
+.security-section {
+    scroll-margin-top: 16px;
+}
+
+.security-settings-card,
+.security-email-box {
+    margin-bottom: 18px;
+    padding: 16px;
+    border: 1px solid rgba(107, 70, 193, 0.38);
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(35, 26, 85, 0.4), rgba(23, 19, 61, 0.55));
+}
+
+.security-settings-card h3,
+.security-email-box h3 {
+    margin: 0 0 14px;
+    color: #EC4899;
+    font-size: 16px;
+}
+
+.security-email-box p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.security-email-box .btn-change-email {
+    margin-top: 14px;
+}
+
+.change-password-strength {
+    display: grid;
+    gap: 5px;
+    margin-top: 7px;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 11px;
+}
+
+.password-strength-track {
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.password-strength-track span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: #EF4444;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.change-password-strength[data-strength="weak"] .password-strength-track span {
+    width: 35%;
+    background: #EF4444;
+}
+
+.change-password-strength[data-strength="medium"] .password-strength-track span {
+    width: 68%;
+    background: #F59E0B;
+}
+
+.change-password-strength[data-strength="strong"] .password-strength-track span {
+    width: 100%;
+    background: #22C55E;
+}
+
+.change-password-strength[data-strength="weak"] #changePasswordStrengthLabel {
+    color: #FCA5A5;
+}
+
+.change-password-strength[data-strength="medium"] #changePasswordStrengthLabel {
+    color: #FCD34D;
+}
+
+.change-password-strength[data-strength="strong"] #changePasswordStrengthLabel {
+    color: #86EFAC;
+}
+
+@media (max-width: 520px) {
+    .security-options {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ====== NOTIFICATION SETTINGS (MODAL) ====== */
 .notif-settings-box {
     border: 1px solid rgba(56, 189, 248, 0.3);
