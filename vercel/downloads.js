@@ -109,7 +109,7 @@ const DOWNLOAD_LINK_EXTENSION_FORMAT_MAP = {
     iso: 'iso'
 };
 const COMMENT_ATTACHMENT_MAX_BYTES = 500 * 1024 * 1024;
-const COMMENT_EMOJI_FALLBACK = ['ðŸ˜€', 'ðŸ˜‚', 'ðŸ˜', 'ðŸ˜Ž', 'ðŸ”¥', 'ðŸ’–', 'ðŸ‘', 'ðŸ‘', 'ðŸ¤', 'ðŸŽ®', 'ðŸ“¥', 'âœ¨'];
+const COMMENT_EMOJI_FALLBACK = ['😀', '😂', '😍', '😎', '🔥', '💖', '👍', '👏', '🤝', '🎮', '📥', '✨'];
 const COMMENT_EMOJI_RANGES = [
     [0x1F300, 0x1F5FF],
     [0x1F600, 0x1F64F],
@@ -179,12 +179,12 @@ function buildCommentEmojiCategory(ranges, label, id) {
 const COMMENT_EMOJI_CATEGORIES = [
     buildCommentEmojiCategory([[0x1F600, 0x1F64F], [0x1F970, 0x1F97A]], 'Rostos', 'faces'),
     buildCommentEmojiCategory([[0x1F44A, 0x1F64F], [0x1FAF0, 0x1FAF8]], 'Gestos', 'gestures'),
-    buildCommentEmojiCategory([[0x1F48B, 0x1F49F], [0x2764, 0x2764]], 'CoraÃ§Ãµes', 'hearts'),
+    buildCommentEmojiCategory([[0x1F48B, 0x1F49F], [0x2764, 0x2764]], 'Corações', 'hearts'),
     buildCommentEmojiCategory([[0x1F400, 0x1F43E], [0x1F980, 0x1F9AE]], 'Animais', 'animals'),
     buildCommentEmojiCategory([[0x1F32D, 0x1F37F], [0x1F950, 0x1F96F]], 'Comidas', 'food'),
     buildCommentEmojiCategory([[0x1F3A0, 0x1F3CF], [0x1F3D0, 0x1F3FA]], 'Atividades', 'activities'),
     buildCommentEmojiCategory([[0x1F680, 0x1F6FF], [0x1F6E0, 0x1F6EC]], 'Viagens', 'travel'),
-    buildCommentEmojiCategory([[0x1F4A0, 0x1F4FF], [0x1F9F0, 0x1F9FF], [0x2600, 0x26FF], [0x2700, 0x27BF]], 'Objetos & SÃ­mbolos', 'objects')
+    buildCommentEmojiCategory([[0x1F4A0, 0x1F4FF], [0x1F9F0, 0x1F9FF], [0x2600, 0x26FF], [0x2700, 0x27BF]], 'Objetos & Símbolos', 'objects')
 ].map((category) => {
     const safeEmojis = (category.emojis || []).length > 0 ? category.emojis : COMMENT_EMOJI_FALLBACK.slice();
     return { ...category, emojis: safeEmojis };
@@ -384,7 +384,7 @@ function getAvatarInitials(value) {
     if (!raw) return 'HG';
 
     const chunks = raw
-        .split(/[^a-zA-Z0-9Ã€-Ã¿]+/)
+        .split(/[^a-zA-Z0-9À-ÿ]+/)
         .map((part) => part.trim())
         .filter(Boolean);
 
@@ -414,7 +414,7 @@ function renderDownloadAvatarMarkup({
     const sizeStyle = `width: ${Number(size) || 40}px; height: ${Number(size) || 40}px;`;
 
     if (hasCustomAvatarSource(avatar)) {
-        // Aplicar zoom APENAS se os valores foram explicitamente passados (nÃ£o null)
+        // Aplicar zoom APENAS se os valores foram explicitamente passados (não null)
         if (avatarScale !== null && avatarOffsetX !== null && avatarOffsetY !== null) {
             const scale = Number(avatarScale) || 1;
             const offsetX = Number(avatarOffsetX) || 50;
@@ -619,24 +619,24 @@ function normalizeProfileTagBool(value) {
 function getProfileTagSymbolGlyphs(style) {
     switch (style) {
         case 'angle': return { left: '<', right: '>' };
-        case 'angle2': return { left: 'âŸ¨', right: 'âŸ©' };
-        case 'double-angle': return { left: 'ã€Š', right: 'ã€‹' };
-        case 'chevron': return { left: 'â®', right: 'â¯' };
+        case 'angle2': return { left: '⟨', right: '⟩' };
+        case 'double-angle': return { left: '《', right: '》' };
+        case 'chevron': return { left: '❮', right: '❯' };
         case 'brackets': return { left: '[', right: ']' };
-        case 'square': return { left: 'ã€', right: 'ã€‘' };
-        case 'corner': return { left: 'ã€Ž', right: 'ã€' };
+        case 'square': return { left: '【', right: '】' };
+        case 'corner': return { left: '『', right: '』' };
         case 'round': return { left: '(', right: ')' };
-        case 'ornate': return { left: 'âœ¦', right: 'âœ¦' };
-        case 'spark': return { left: 'âœ¦', right: 'âœ¦' };
-        case 'flare': return { left: 'âœ¶', right: 'âœ¶' };
-        case 'crystal': return { left: 'â—†', right: 'â—†' };
-        case 'laurel': return { left: 'â§', right: 'â§' };
-        case 'aura': return { left: 'âœ§', right: 'âœ§' };
-        case 'wings': return { left: 'à¼º', right: 'à¼»' };
-        case 'blades': return { left: 'âŸ¦', right: 'âŸ§' };
-        case 'orb': return { left: 'â—¯', right: 'â—¯' };
-        case 'sigil': return { left: 'âœµ', right: 'âœµ' };
-        case 'crown': return { left: 'â™”', right: 'â™”' };
+        case 'ornate': return { left: '✦', right: '✦' };
+        case 'spark': return { left: '✦', right: '✦' };
+        case 'flare': return { left: '✶', right: '✶' };
+        case 'crystal': return { left: '◆', right: '◆' };
+        case 'laurel': return { left: '❧', right: '❧' };
+        case 'aura': return { left: '✧', right: '✧' };
+        case 'wings': return { left: '༺', right: '༻' };
+        case 'blades': return { left: '⟦', right: '⟧' };
+        case 'orb': return { left: '◯', right: '◯' };
+        case 'sigil': return { left: '✵', right: '✵' };
+        case 'crown': return { left: '♔', right: '♔' };
         default: return { left: '', right: '' };
     }
 }
@@ -854,13 +854,13 @@ function resolveRankSubtitle(rank) {
     const rankName = String(rank?.name || '').trim().toLowerCase();
     switch (rankName) {
         case 'membro novato':
-            return 'VocÃª estÃ¡ se adaptando Ã  comunidade.';
+            return 'Você está se adaptando à comunidade.';
         case 'membro iniciado':
-            return 'Iniciado nos mistÃ©rios da guild.';
+            return 'Iniciado nos mistérios da guild.';
         case 'membro aprendiz':
             return 'Aprendiz dedicado.';
         case 'membro experiente':
-            return 'Novato em ascensÃ£o.';
+            return 'Novato em ascensão.';
         case 'membro adepto':
             return 'Mestre em aprendizado.';
         case 'membro especialista':
@@ -869,16 +869,16 @@ function resolveRankSubtitle(rank) {
             return 'Mestre guerreiro.';
         case 'grande mestre':
             return 'Grande Mestre da guild.';
-        case 'membro lendÃ¡rio':
-            return 'LendÃ¡rio entre os seus.';
-        case 'membro mÃ­tico':
-            return 'Ser mÃ­tico da comunidade.';
+        case 'membro lendário':
+            return 'Lendário entre os seus.';
+        case 'membro mítico':
+            return 'Ser mítico da comunidade.';
         case 'membro transcendente':
             return 'Transcendente em poder.';
         case 'membro eterno':
             return 'Membro eterno da guild.';
         case 'membro imortal':
-            return 'Imortal, sÃ­mbolo vivo da HOLIDAY Guild.';
+            return 'Imortal, símbolo vivo da HOLIDAY Guild.';
         default:
             return '';
     }
@@ -1029,14 +1029,14 @@ function renderCommentAttachment(comment) {
         return `
             <a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="display: inline-block; margin-top: 8px; border: 1px solid rgba(56,189,248,0.5); border-radius: 8px; overflow: hidden; text-decoration: none;">
                 <img src="${safeHref}" alt="${safeName}" style="display: block; max-width: 220px; max-height: 180px; object-fit: cover; background: rgba(0,0,0,0.25);">
-                <span style="display: block; padding: 6px 8px; font-size: 11px; color: #9be7ff; background: rgba(3, 7, 20, 0.72);">${safeName} Â· ${safeSize}</span>
+                <span style="display: block; padding: 6px 8px; font-size: 11px; color: #9be7ff; background: rgba(3, 7, 20, 0.72);">${safeName} · ${safeSize}</span>
             </a>
         `;
     }
 
     return `
         <a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 10px; border: 1px solid rgba(56,189,248,0.5); border-radius: 8px; color: #9be7ff; text-decoration: none; background: rgba(3, 7, 20, 0.45); font-size: 12px;">
-            <span style="font-size: 14px;">ðŸ“Ž</span>
+            <span style="font-size: 14px;">📎</span>
             <span>${safeName} (${safeSize})</span>
         </a>
     `;
@@ -1221,7 +1221,7 @@ async function cleanupUnattachedR2Uploads(uploadIds) {
     for (const uploadId of uniqueUploadIds) {
         const result = await AuthAPI.abortDownloadFile(uploadId);
         if (!result?.success) {
-            console.error(`NÃ£o foi possÃ­vel remover o upload temporÃ¡rio ${uploadId}:`, result?.message);
+            console.error(`Não foi possível remover o upload temporário ${uploadId}:`, result?.message);
         }
     }
 }
@@ -1251,7 +1251,7 @@ function parseDownloadLinks(download) {
                 });
             }
         } catch {
-            // Ignorar JSON invÃ¡lido e usar fallback.
+            // Ignorar JSON inválido e usar fallback.
         }
     }
 
@@ -1305,7 +1305,7 @@ function buildPostLinkRowHtml(withRemoveButton = true) {
                 <input type="file" class="downloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
-                <small class="download-file-hint">MÃ¡x.: 500MB</small>
+                <small class="download-file-hint">Máx.: 500MB</small>
             </div>
         </div>
     `;
@@ -1467,7 +1467,7 @@ function bindPostLinkRow(row) {
     fileInput?.addEventListener('change', () => {
         const file = fileInput?.files?.[0] || null;
         if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-            showNotification('Arquivo muito grande (mÃ¡ximo 500MB).', 'error');
+            showNotification('Arquivo muito grande (máximo 500MB).', 'error');
             fileInput.value = '';
         }
         syncFileName();
@@ -1503,8 +1503,8 @@ function syncPostButtonAvailability() {
     if (isBlocked) {
         postButton.style.display = 'none';
         const reasonText = emailVerified
-            ? 'VocÃª nÃ£o tem permissÃ£o para postar downloads neste momento. Fale com um administrador para liberar o acesso.'
-            : 'Seu e-mail ainda nÃ£o foi confirmado. Confirme seu e-mail em ConfiguraÃ§Ãµes da Conta para poder postar downloads.';
+            ? 'Você não tem permissão para postar downloads neste momento. Fale com um administrador para liberar o acesso.'
+            : 'Seu e-mail ainda não foi confirmado. Confirme seu e-mail em Configurações da Conta para poder postar downloads.';
 
         if (blockedReasonText) blockedReasonText.textContent = reasonText + ' ';
         if (blockedReasonBox) blockedReasonBox.style.display = 'block';
@@ -1560,7 +1560,7 @@ function syncDownloadUploadPermissionUi() {
             hint.textContent = '';
             hint.style.cssText = '';
         } else {
-            hint.textContent = 'Arquivo atÃ© 500MB';
+            hint.textContent = 'Arquivo até 500MB';
             hint.hidden = false;
             hint.style.cssText = 'color:rgba(255,255,255,.65);font-weight:600;';
         }
@@ -1575,7 +1575,7 @@ function ensureDownloadUploadUnavailableTooltip() {
     tooltip.id = 'downloadUploadUnavailableTooltip';
     tooltip.setAttribute('role', 'tooltip');
     tooltip.setAttribute('aria-hidden', 'true');
-    tooltip.textContent = 'Essa opÃ§Ã£o estÃ¡ indisponivel no momento';
+    tooltip.textContent = 'Essa opção está indisponivel no momento';
     tooltip.style.cssText = [
         'position:fixed',
         'left:0',
@@ -1688,8 +1688,8 @@ function setPostAdvancedOptionsExpanded(expanded) {
     toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
     if (label) {
         label.textContent = isExpanded
-            ? 'Ocultar opÃ§Ãµes avanÃ§adas'
-            : 'Mostrar opÃ§Ãµes avanÃ§adas';
+            ? 'Ocultar opções avançadas'
+            : 'Mostrar opções avançadas';
     }
     content.hidden = !isExpanded;
 }
@@ -1723,7 +1723,7 @@ async function openPostDownloadModal() {
         if (currentUser && !currentUser.emailVerified) {
             showNotification('Confirme seu e-mail antes de postar downloads.', 'error');
         } else {
-            showNotification('VocÃª nÃ£o tem permissÃ£o para postar downloads', 'error');
+            showNotification('Você não tem permissão para postar downloads', 'error');
         }
         return;
     }
@@ -1736,14 +1736,14 @@ async function openPostDownloadModal() {
                 const activeSuspensions = response.suspensions.filter(s => s.status !== 'resolved');
                 if (activeSuspensions.length > 0) {
                     showNotification(
-                        'VocÃª possui postagens suspendidas. Resolva-as antes de postar novas postagens.',
+                        'Você possui postagens suspendidas. Resolva-as antes de postar novas postagens.',
                         'warning'
                     );
                     return;
                 }
             }
         } catch (error) {
-            console.warn('Erro ao verificar suspensÃµes:', error);
+            console.warn('Erro ao verificar suspensões:', error);
             // Continuar mesmo se houver erro
         }
     }
@@ -1795,7 +1795,7 @@ function setupFormatHelpTooltip() {
     });
 }
 
-// Carregar usuÃ¡rio autenticado ao abrir pÃ¡gina
+// Carregar usuário autenticado ao abrir página
 async function loadGlobalDownloadUploadsSetting() {
     try {
         const response = await AuthAPI.getDownloadUploadSettings();
@@ -1843,7 +1843,7 @@ async function loadCurrentUser() {
                 userCanSuspendPosts = suspendResponse.canSuspend;
                 console.log('[LOAD-USER] Pode suspender postagens:', userCanSuspendPosts);
             } else {
-                console.log('[LOAD-USER] Erro ao verificar permissÃ£o de suspensÃ£o:', suspendResponse);
+                console.log('[LOAD-USER] Erro ao verificar permissão de suspensão:', suspendResponse);
             }
             
             // Notificacoes globais ficam no auth-manager.js
@@ -1854,7 +1854,7 @@ async function loadCurrentUser() {
         syncFavoritesToggleButton();
         syncAdultPostOptionVisibility();
     } catch (error) {
-        console.error('Erro ao carregar usuÃ¡rio:', error);
+        console.error('Erro ao carregar usuário:', error);
         currentUser = null;
         showingFavoritesOnly = false;
         syncFavoritesToggleButton();
@@ -1938,7 +1938,7 @@ async function loadSuspendedPostsUser() {
         const response = await AuthAPI.getSuspendedPostsUser?.();
         if (!response || !response.suspensions) return;
 
-        // Filtrar apenas suspensÃµes suspensas (nÃ£o em revisÃ£o ou resolvidas)
+        // Filtrar apenas suspensões suspensas (não em revisão ou resolvidas)
         const suspensions = (response.suspensions || []).filter(s => s.status === 'suspended');
         if (suspensions.length === 0) {
             document.getElementById('suspendedSection').style.display = 'none';
@@ -1952,7 +1952,7 @@ async function loadSuspendedPostsUser() {
         suspensions.forEach(suspension => {
             const statusLabel = 'Suspensa';
             
-            // NÃ£o mostrar "Enviar para RevisÃ£o" se for admin
+            // Não mostrar "Enviar para Revisão" se for admin
             const showSubmitButton = !userCanSuspendPosts;
             
             html += `
@@ -1962,14 +1962,14 @@ async function loadSuspendedPostsUser() {
                         <div><strong>Status:</strong> ${statusLabel}</div>
                         <div><strong>Motivo:</strong> ${escapeHtml(suspension.reason)}</div>
                     </div>
-                    ${suspension.description ? `<p style="font-size: 12px; color: #CCC; margin: 8px 0;">DescriÃ§Ã£o: ${escapeHtml(suspension.description)}</p>` : ''}
+                    ${suspension.description ? `<p style="font-size: 12px; color: #CCC; margin: 8px 0;">Descrição: ${escapeHtml(suspension.description)}</p>` : ''}
                     <div id="buttons-container-${suspension.downloadId}" style="display: flex; gap: 8px; flex-wrap: wrap;">
                         <button onclick="editSuspendedPost(${suspension.downloadId})" style="flex: 1; min-width: 60px; padding: 8px 12px; background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #6B46C1; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(107, 70, 193, 0.3);">Editar</button>
-                        ${showSubmitButton ? `<button onclick="openSuspensionReviewModal(${suspension.downloadId})" style="flex: 1; min-width: 80px; padding: 8px 12px; background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%); color: white; border: 1px solid #22C55E; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);">Enviar para RevisÃ£o</button>` : ''}
+                        ${showSubmitButton ? `<button onclick="openSuspensionReviewModal(${suspension.downloadId})" style="flex: 1; min-width: 80px; padding: 8px 12px; background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%); color: white; border: 1px solid #22C55E; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);">Enviar para Revisão</button>` : ''}
                         <button onclick="deleteSuspendedPost(${suspension.downloadId})" style="flex: 1; min-width: 60px; padding: 8px 12px; background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); color: white; border: 1px solid #EF4444; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);">Excluir</button>
                     </div>
                     <div id="status-message-${suspension.downloadId}" style="display: none; padding: 10px 12px; background: linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(34, 197, 94, 0.1) 100%); border: 1px solid rgba(34, 197, 94, 0.6); border-radius: 4px; color: #86EFAC; font-size: 12px; text-align: center; font-weight: 600; box-shadow: 0 0 10px rgba(34, 197, 94, 0.2);">
-                        Postagem enviada para revisÃ£o! Aguarde enquanto a equipe de moderaÃ§Ã£o analisa.
+                        Postagem enviada para revisão! Aguarde enquanto a equipe de moderação analisa.
                     </div>
                 </div>
             `;
@@ -1985,11 +1985,11 @@ async function loadSuspendedPostsUser() {
 async function editSuspendedPost(downloadId) {
     const download = allDownloads.find(d => d.id == downloadId);
     if (!download) {
-        showNotification('Postagem nÃ£o encontrada', 'error');
+        showNotification('Postagem não encontrada', 'error');
         return;
     }
     
-    // Abrir o formulÃ¡rio de ediÃ§Ã£o para este download
+    // Abrir o formulário de edição para este download
     showEditDownloadForm(download);
 }
 
@@ -1997,11 +1997,11 @@ async function openSuspensionReviewModal(downloadId) {
     const download = allDownloads.find(d => d.id == downloadId);
     
     if (!download || download.suspensionStatus !== 'suspended') {
-        showNotification('Esta postagem nÃ£o estÃ¡ suspensa', 'error');
+        showNotification('Esta postagem não está suspensa', 'error');
         return;
     }
 
-    // Criar modal para enviar revisÃ£o
+    // Criar modal para enviar revisão
     const modal = document.createElement('div');
     modal.style.cssText = `
         position: fixed;
@@ -2029,9 +2029,9 @@ async function openSuspensionReviewModal(downloadId) {
     `;
     
     content.innerHTML = `
-        <h3 style="color: #C4B5FD; margin-bottom: 15px; font-size: 20px;">Enviar para RevisÃ£o</h3>
-        <p style="color: rgba(255,255,255,0.8); margin-bottom: 20px;">Sua postagem foi editada. Descreva as alteraÃ§Ãµes que vocÃª fez:</p>
-        <textarea id="reviewMessage" placeholder="O que vocÃª alterou na postagem?" style="
+        <h3 style="color: #C4B5FD; margin-bottom: 15px; font-size: 20px;">Enviar para Revisão</h3>
+        <p style="color: rgba(255,255,255,0.8); margin-bottom: 20px;">Sua postagem foi editada. Descreva as alterações que você fez:</p>
+        <textarea id="reviewMessage" placeholder="O que você alterou na postagem?" style="
             width: 100%;
             padding: 12px;
             background: rgba(255,255,255,0.1);
@@ -2046,7 +2046,7 @@ async function openSuspensionReviewModal(downloadId) {
         "></textarea>
         <div style="display: flex; gap: 10px; justify-content: center;">
             <button id="cancelReview" style="padding: 10px 20px; background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #6B46C1; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Cancelar</button>
-            <button id="confirmReview" style="padding: 10px 20px; background: linear-gradient(135deg, #A78BFA 0%, #C4B5FD 100%); color: #1A1A2E; border: 1px solid #A78BFA; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Enviar para RevisÃ£o</button>
+            <button id="confirmReview" style="padding: 10px 20px; background: linear-gradient(135deg, #A78BFA 0%, #C4B5FD 100%); color: #1A1A2E; border: 1px solid #A78BFA; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Enviar para Revisão</button>
         </div>
     `;
     
@@ -2066,19 +2066,19 @@ async function openSuspensionReviewModal(downloadId) {
     confirmBtn.addEventListener('click', async () => {
         const message = messageInput.value.trim();
         if (!message) {
-            showNotification('Por favor, descreva as alteraÃ§Ãµes que vocÃª fez', 'warning');
+            showNotification('Por favor, descreva as alterações que você fez', 'warning');
             return;
         }
         
-        // Enviar para revisÃ£o
+        // Enviar para revisão
         const response = await AuthAPI.requestDownloadReview(downloadId, message);
         if (response.success) {
-            showNotification('Postagem enviada para revisÃ£o! Aguarde o feedback da equipe.', 'success');
+            showNotification('Postagem enviada para revisão! Aguarde o feedback da equipe.', 'success');
             modal.remove();
             loadDownloads();
             loadSuspendedPostsUser();
         } else {
-            showNotification(response.message || 'Erro ao enviar para revisÃ£o', 'error');
+            showNotification(response.message || 'Erro ao enviar para revisão', 'error');
         }
     });
     
@@ -2088,16 +2088,16 @@ async function openSuspensionReviewModal(downloadId) {
 }
 
 async function deleteSuspendedPost(downloadId) {
-    const confirmed = confirm('Tem certeza que deseja excluir esta postagem suspensa? Esta aÃ§Ã£o nÃ£o pode ser desfeita.');
+    const confirmed = confirm('Tem certeza que deseja excluir esta postagem suspensa? Esta ação não pode ser desfeita.');
     if (!confirmed) return;
 
     try {
         const response = await AuthAPI.deleteDownload(downloadId);
         if (response.success) {
-            showNotification('Postagem excluÃ­da com sucesso', 'success');
+            showNotification('Postagem excluída com sucesso', 'success');
             // Recarregar a lista de postagens suspensas
             await loadSuspendedPostsUser();
-            // Recarregar downloads se estiver na pÃ¡gina
+            // Recarregar downloads se estiver na página
             await loadDownloads();
         } else {
             showNotification(response.message || 'Erro ao excluir postagem', 'error');
@@ -2168,7 +2168,7 @@ async function filterAndRender(options = {}) {
     const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
     const sortValue = document.getElementById('sortSelect')?.value || 'date-desc';
     
-    // Extrair tipo de ordenaÃ§Ã£o e verificar se Ã© favoritos
+    // Extrair tipo de ordenação e verificar se é favoritos
     const sortType = sortValue === 'favorites' ? 'date-desc' : sortValue;
     showingFavoritesOnly = (sortValue === 'favorites');
     
@@ -2279,13 +2279,13 @@ function animateReactionFeedback(button, reactionType, isAdded = true) {
     const burst = isCommentBurst ? document.createElement('img') : document.createElement('span');
     if (isCommentBurst) {
         burst.src = buildReactionIconDataUri('comment', accentColor);
-        burst.alt = 'ComentÃ¡rio';
+        burst.alt = 'Comentário';
         burst.setAttribute(
             'style',
             'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:25px;height:25px;z-index:2;filter:drop-shadow(0 0 10px rgba(0,0,0,0.35));'
         );
     } else {
-        burst.textContent = reactionType === 'like' ? 'ðŸ‘' : 'â­';
+        burst.textContent = reactionType === 'like' ? '👍' : '⭐';
         burst.setAttribute(
             'style',
             'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;font-size:23px;line-height:1;z-index:2;filter:drop-shadow(0 0 10px rgba(0,0,0,0.35));'
@@ -2368,10 +2368,10 @@ function syncReactionButtonsVisualState(root = document) {
     });
 }
 
-// Funeeo para lidar com reaÃ§Ãµes (like/coraÃ§Ã£o)
+// Funeeo para lidar com reações (like/coração)
 async function handleReaction(e) {
     if (!currentUser) {
-        showNotification('VocÃª deve estar logado para reagir', 'error');
+        showNotification('Você deve estar logado para reagir', 'error');
         return;
     }
 
@@ -2388,7 +2388,7 @@ async function handleReaction(e) {
             console.log('Reacao adicionada/removida com sucesso');
             console.log('Resposta:', response);
             
-            // Atualizar o botÃ£o visualmente
+            // Atualizar o botão visualmente
             if (response.userReactions) {
                 const likeBtn = document.querySelector(`[data-type="like"][data-id="${downloadId}"]`);
                 const heartBtn = document.querySelector(`[data-type="heart"][data-id="${downloadId}"]`);
@@ -2417,11 +2417,11 @@ async function handleReaction(e) {
                 await filterAndRender({ preservePage: true });
             }
         } else {
-            showNotification(response.message || 'Erro ao adicionar reaÃ§Ã£o', 'error');
+            showNotification(response.message || 'Erro ao adicionar reação', 'error');
         }
     } catch (error) {
-        console.error('Erro ao adicionar reaÃ§Ã£o:', error);
-        showNotification('Erro ao processar reaÃ§Ã£o', 'error');
+        console.error('Erro ao adicionar reação:', error);
+        showNotification('Erro ao processar reação', 'error');
     }
 }
 
@@ -2525,8 +2525,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         ]);
         const BLOCKED_AUTO_PROGRESSION_RANKS = new Set([
             'membro novato', 'membro aprendiz', 'membro experiente', 'membro adepto',
-            'membro especialista', 'membro mestre', 'grande mestre', 'membro lendÃ¡rio',
-            'membro mÃ­tico', 'membro transcendente', 'membro eterno', 'membro imortal'
+            'membro especialista', 'membro mestre', 'grande mestre', 'membro lendário',
+            'membro mítico', 'membro transcendente', 'membro eterno', 'membro imortal'
         ]);
         const sourceRanks = [];
 
@@ -2592,6 +2592,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (!rank || !rank.name) return;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
+            if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
+                return;
+            }
             if (isFixedAutoRank && nameLower === 'membro iniciado') {
                 return;
             }
@@ -2634,7 +2637,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const isAdultLocked = Boolean(download?.isAdultLocked);
         const isMembersOnlyLocked = Boolean(download?.membersOnlyLocked);
         const isOwnerOrAdmin = currentUser && (Number(currentUser.id) === Number(download.userId) || userCanManageDownloads);
-        const isSuspendedLocked = isSuspended && !userCanManageDownloads; // Admins podem ver conteÃºdo suspenso
+        const isSuspendedLocked = isSuspended && !userCanManageDownloads; // Admins podem ver conteúdo suspenso
         const isContentLocked = isAdultLocked || isMembersOnlyLocked || isSuspendedLocked;
         const rawDisplayName = String(download?.name || '');
         const displayName = isAdultPost
@@ -2649,8 +2652,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const lockReasonFallback = isMembersOnlyLocked
             ? 'Precisa estar logado para ver essa postagem.'
             : isSuspended
-            ? 'Essa postagem feriu um dos nossos termos de serviÃ§o e foi bloqueada temporamente.'
-            : 'As postagens +18 ficam desativadas por padrÃ£o para respeitar sua preferÃªncia. Se quiser vÃª-las, clique em â€œAtivar agoraâ€.';
+            ? 'Essa postagem feriu um dos nossos termos de serviço e foi bloqueada temporamente.'
+            : 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.';
         const effectiveDescription = isContentLocked
             ? (download.adultLockReason || lockReasonFallback)
             : (download.description || '');
@@ -2717,16 +2720,16 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             return `
             <div class="download-link-entry">
                 <a href="${escapeHtml(linkItem.url)}" target="_blank" rel="noopener noreferrer" class="btn-download${extraClass}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; font-size: 12px; line-height: 1;">${escapeHtml(buttonLabel)}</a>
-                <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar vÃ­rus</button>
-                <span class="virus-scan-tooltip" id="${scanTooltipId}" role="tooltip">Esta verificaÃ§Ã£o consulta o link no VirusTotal.</span>
+                <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar vírus</button>
+                <span class="virus-scan-tooltip" id="${scanTooltipId}" role="tooltip">Esta verificação consulta o link no VirusTotal.</span>
                 <span class="virus-scan-result" data-state="idle" role="status" aria-live="polite" hidden></span>
             </div>
             `;
         }).join('');
-        const lockPanelLabel = isUnderReview ? 'Aguardando revisÃ£o da equipe de moderaÃ§Ã£o...' :
-                               isSuspended ? 'Esta postagem foi suspensa pela equipe de moderaÃ§Ã£o.' :
-                               isMembersOnlyLocked ? 'Este conteÃºdo Ã© restrito apenas para membros logados' : 'Este Ã© conteÃºdo +18 (ConteÃºdo adulto)';
-        const lockLinksLabel = isUnderReview ? 'Postagem em revisÃ£o' :
+        const lockPanelLabel = isUnderReview ? 'Aguardando revisão da equipe de moderação...' :
+                               isSuspended ? 'Esta postagem foi suspensa pela equipe de moderação.' :
+                               isMembersOnlyLocked ? 'Este conteúdo é restrito apenas para membros logados' : 'Este é conteúdo +18 (Conteúdo adulto)';
+        const lockLinksLabel = isUnderReview ? 'Postagem em revisão' :
                                isSuspended ? 'Postagem bloqueada' :
                               isMembersOnlyLocked ? 'Acesso restrito (membros)' : 'Links bloqueados (+18)';
         const reactionsPanelHtml = isContentLocked
@@ -2786,14 +2789,14 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         ${(currentUser && (Number(currentUser.id) === Number(download.userId) || userCanManageDownloads)) ? `
                             ${isSuspended && download?.suspensionStatus === 'suspended' ? `
-                                <div style="padding: 10px 12px; background: linear-gradient(135deg, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0.1) 100%); border: 1px solid rgba(249, 115, 22, 0.6); border-radius: 4px; color: #FDBA74; font-size: 11px; font-weight: 600; text-align: center; box-shadow: 0 0 10px rgba(249, 115, 22, 0.2);">VocÃª pode editÃ¡-la, removÃª-la ou enviar para revisÃ£o.</div>
+                                <div style="padding: 10px 12px; background: linear-gradient(135deg, rgba(249, 115, 22, 0.2) 0%, rgba(249, 115, 22, 0.1) 100%); border: 1px solid rgba(249, 115, 22, 0.6); border-radius: 4px; color: #FDBA74; font-size: 11px; font-weight: 600; text-align: center; box-shadow: 0 0 10px rgba(249, 115, 22, 0.2);">Você pode editá-la, removê-la ou enviar para revisão.</div>
                                 <div style="display: flex; gap: 8px;">
-                                    <button class="btn-edit-download" data-id="${download.id}" style="background: linear-gradient(135deg, #F97316 0%, #FDBA74 100%); border: 1px solid #F97316; color: white; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);" title="Editar para resolver suspensÃ£o">Editar</button>
-                                    ${!userCanSuspendPosts ? `<button class="btn-request-review" data-id="${download.id}" style="background: linear-gradient(135deg, #A78BFA 0%, #C4B5FD 100%); border: 1px solid #A78BFA; color: #1A1A2E; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);" title="Enviar para revisÃ£o da equipe">Enviar RevisÃ£o</button>` : ''}
+                                    <button class="btn-edit-download" data-id="${download.id}" style="background: linear-gradient(135deg, #F97316 0%, #FDBA74 100%); border: 1px solid #F97316; color: white; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);" title="Editar para resolver suspensão">Editar</button>
+                                    ${!userCanSuspendPosts ? `<button class="btn-request-review" data-id="${download.id}" style="background: linear-gradient(135deg, #A78BFA 0%, #C4B5FD 100%); border: 1px solid #A78BFA; color: #1A1A2E; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);" title="Enviar para revisão da equipe">Enviar Revisão</button>` : ''}
                                     <button class="btn-delete-download" data-id="${download.id}" style="background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); border: 1px solid #EF4444; color: white; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);">Excluir</button>
                                 </div>
                             ` : isUnderReview ? `
-                                <div style="display: inline-block; padding: 8px 12px; background: linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, rgba(167, 139, 250, 0.1) 100%); border: 1px solid rgba(167, 139, 250, 0.6); border-radius: 4px; color: #C4B5FD; font-size: 12px; font-weight: 600; box-shadow: 0 0 10px rgba(167, 139, 250, 0.2);">Aguardando revisÃ£o...</div>
+                                <div style="display: inline-block; padding: 8px 12px; background: linear-gradient(135deg, rgba(167, 139, 250, 0.2) 0%, rgba(167, 139, 250, 0.1) 100%); border: 1px solid rgba(167, 139, 250, 0.6); border-radius: 4px; color: #C4B5FD; font-size: 12px; font-weight: 600; box-shadow: 0 0 10px rgba(167, 139, 250, 0.2);">Aguardando revisão...</div>
                             ` : `
                                 <div style="display: flex; gap: 8px;">
                                     <button class="btn-edit-download" data-id="${download.id}" style="background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); border: 1px solid #EC4899; color: white; cursor: pointer; font-size: 12px; padding: 6px 12px; border-radius: 4px; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(236, 72, 153, 0.3);">Editar</button>
@@ -2837,10 +2840,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     document.querySelectorAll('.btn-virus-scan').forEach((button) => {
         button.addEventListener('click', async () => {
             const confirmed = await showConfirmModal(
-                'O VirusTotal analisa a reputaÃ§Ã£o do link, nÃ£o o conteÃºdo do arquivo. Uma ou poucas detecÃ§Ãµes podem ser falso positivo e nÃ£o provam que o arquivo seja malicioso. O link pode ficar visÃ­vel para outras pessoas; continue apenas se for pÃºblico.',
+                'O VirusTotal analisa a reputação do link, não o conteúdo do arquivo. Uma ou poucas detecções podem ser falso positivo e não provam que o arquivo seja malicioso. O link pode ficar visível para outras pessoas; continue apenas se for público.',
                 {
                     title: 'Examinar link no VirusTotal?',
-                    confirmText: 'Examinar vÃ­rus',
+                    confirmText: 'Examinar vírus',
                     cancelText: 'Cancelar'
                 }
             );
@@ -2881,12 +2884,12 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     result = null;
                 }
                 if (!response.ok || !result?.success) {
-                    throw new Error(result?.message || 'NÃ£o foi possÃ­vel examinar este link.');
+                    throw new Error(result?.message || 'Não foi possível examinar este link.');
                 }
 
                 if (result.status === 'pending') {
                     status.dataset.state = 'pending';
-                    status.textContent = 'AnÃ¡lise solicitada. Aguarde cerca de 1 minuto e examine novamente.';
+                    status.textContent = 'Análise solicitada. Aguarde cerca de 1 minuto e examine novamente.';
                     return;
                 }
 
@@ -2900,14 +2903,14 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Baixe por sua conta e risco.`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
-                    status.textContent = `AtenÃ§Ã£o: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
+                    status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
                 } else if (harmless > 0) {
                     status.dataset.state = 'clear';
                     const mechanismLabel = harmless === 1 ? 'mecanismo' : 'mecanismos';
-                    status.textContent = `Nenhuma detecÃ§Ã£o conhecida em ${harmless} ${mechanismLabel}.`;
+                    status.textContent = `Nenhuma detecção conhecida em ${harmless} ${mechanismLabel}.`;
                 } else {
                     status.dataset.state = 'unknown';
-                    status.textContent = 'O VirusTotal ainda nÃ£o tem resultado conclusivo para este link.';
+                    status.textContent = 'O VirusTotal ainda não tem resultado conclusivo para este link.';
                 }
 
                 try {
@@ -2917,11 +2920,11 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                         reportLink.href = reportUrl.toString();
                         reportLink.target = '_blank';
                         reportLink.rel = 'noopener noreferrer';
-                        reportLink.textContent = 'Abrir relatÃ³rio';
+                        reportLink.textContent = 'Abrir relatório';
                         status.append(document.createElement('br'), reportLink);
                     }
                 } catch {
-                    // O resultado continua visÃ­vel se o relatÃ³rio nÃ£o tiver um link vÃ¡lido.
+                    // O resultado continua visível se o relatório não tiver um link válido.
                 }
             } catch (error) {
                 status.dataset.state = 'error';
@@ -2933,18 +2936,18 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         });
     });
 
-    // Adicionar event listeners para reaÃ§Ãµes
+    // Adicionar event listeners para reações
     document.querySelectorAll('.btn-reaction').forEach(btn => {
         btn.addEventListener('click', handleReaction);
     });
     syncReactionButtonsVisualState(grid);
     requestAnimationFrame(() => syncReactionButtonsVisualState(grid));
 
-    // Adicionar event listeners para comentÃ¡rios
+    // Adicionar event listeners para comentários
     document.querySelectorAll('.btn-comment').forEach(btn => {
         btn.addEventListener('click', (e) => {
             if (!currentUser) {
-                showNotification('VocÃª deve estar logado para comentar', 'error');
+                showNotification('Você deve estar logado para comentar', 'error');
                 return;
             }
             const commentBtn = e.currentTarget;
@@ -2955,7 +2958,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         });
     });
 
-    // Adicionar event listeners para usuÃ¡rios
+    // Adicionar event listeners para usuários
     document.querySelectorAll('.user-name, .user-avatar').forEach(el => {
         el.addEventListener('click', (e) => {
             const userId = e.currentTarget.dataset.userId;
@@ -2971,7 +2974,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             e.preventDefault();
             const downloadId = e.currentTarget.dataset.id;
             
-            // Criar modal de confirmaÃ§Ã£o
+            // Criar modal de confirmação
             const modal = document.createElement('div');
             modal.style.cssText = `
                 position: fixed;
@@ -3000,7 +3003,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             
             content.innerHTML = `
                 <h3 style="color: #EC4899; margin-bottom: 15px; font-size: 20px;">Deletar Download?</h3>
-                <p style="color: rgba(255,255,255,0.8); margin-bottom: 30px;">Esta aÃ§Ã£o nÃ£o pode ser desfeita. Tem certeza?</p>
+                <p style="color: rgba(255,255,255,0.8); margin-bottom: 30px;">Esta ação não pode ser desfeita. Tem certeza?</p>
                 <div style="display: flex; gap: 10px; justify-content: center;">
                     <button id="cancelDelete" style="padding: 10px 20px; background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #6B46C1; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Cancelar</button>
                     <button id="confirmDelete" style="padding: 10px 20px; background: linear-gradient(135deg, #EC4899 0%, #DB2777 100%); color: white; border: 1px solid #EC4899; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Confirmar Delete</button>
@@ -3013,7 +3016,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const cancelBtn = document.getElementById('cancelDelete');
             const confirmBtn = document.getElementById('confirmDelete');
             
-            // Efeitos hover para botÃ£o cancelar
+            // Efeitos hover para botão cancelar
             cancelBtn.addEventListener('mouseenter', () => {
                 cancelBtn.style.background = 'linear-gradient(135deg, #8B5CF6 0%, #A78BFA 100%)';
                 cancelBtn.style.transform = 'translateY(-2px)';
@@ -3026,7 +3029,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 cancelBtn.style.boxShadow = '0 0 0px rgba(236, 72, 153, 0)';
             });
             
-            // Efeitos hover para botÃ£o confirmar
+            // Efeitos hover para botão confirmar
             confirmBtn.addEventListener('mouseenter', () => {
                 confirmBtn.style.background = 'linear-gradient(135deg, #DB2777 0%, #EC4899 100%)';
                 confirmBtn.style.transform = 'translateY(-2px)';
@@ -3072,7 +3075,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             }
         });
         
-        // Efeito de hover para botÃ£o de editar
+        // Efeito de hover para botão de editar
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'linear-gradient(135deg, #8B5CF6 0%, #A78BFA 100%)';
             btn.style.transform = 'translateY(-2px)';
@@ -3086,7 +3089,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         });
     });
 
-    // Adicionar event listeners para enviar revisÃ£o
+    // Adicionar event listeners para enviar revisão
     document.querySelectorAll('.btn-request-review').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -3094,7 +3097,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             openSuspensionReviewModal(downloadId);
         });
 
-        // Efeito de hover para botÃ£o de revisÃ£o
+        // Efeito de hover para botão de revisão
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'linear-gradient(135deg, #C4B5FD 0%, #DDD6FE 100%)';
             btn.style.transform = 'translateY(-2px)';
@@ -3114,7 +3117,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             e.preventDefault();
             const downloadId = e.currentTarget.dataset.id;
             
-            // Criar modal de suspensÃ£o com campo de motivo
+            // Criar modal de suspensão com campo de motivo
             const modal = document.createElement('div');
             modal.style.cssText = `
                 position: fixed;
@@ -3143,8 +3146,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             
             content.innerHTML = `
                 <h3 style="color: #F97316; margin-bottom: 15px; font-size: 20px;">Suspender Postagem</h3>
-                <p style="color: rgba(255,255,255,0.8); margin-bottom: 20px;">ForneÃ§a um motivo para a suspensÃ£o:</p>
-                <textarea id="suspensionReason" placeholder="Motivo da suspensÃ£o..." style="
+                <p style="color: rgba(255,255,255,0.8); margin-bottom: 20px;">Forneça um motivo para a suspensão:</p>
+                <textarea id="suspensionReason" placeholder="Motivo da suspensão..." style="
                     width: 100%;
                     padding: 12px;
                     background: rgba(255,255,255,0.1);
@@ -3173,7 +3176,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             // Focus no textarea
             reasonInput.focus();
             
-            // Efeitos hover para botÃ£o cancelar
+            // Efeitos hover para botão cancelar
             cancelBtn.addEventListener('mouseenter', () => {
                 cancelBtn.style.background = 'linear-gradient(135deg, #8B5CF6 0%, #A78BFA 100%)';
                 cancelBtn.style.transform = 'translateY(-2px)';
@@ -3186,7 +3189,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 cancelBtn.style.boxShadow = '0 0 0px rgba(236, 72, 153, 0)';
             });
             
-            // Efeitos hover para botÃ£o confirmar
+            // Efeitos hover para botão confirmar
             confirmBtn.addEventListener('mouseenter', () => {
                 confirmBtn.style.background = 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)';
                 confirmBtn.style.transform = 'translateY(-2px)';
@@ -3206,7 +3209,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             confirmBtn.addEventListener('click', async () => {
                 const reason = reasonInput.value.trim();
                 if (!reason) {
-                    showNotification('Por favor, forneÃ§a um motivo para a suspensÃ£o', 'warning');
+                    showNotification('Por favor, forneça um motivo para a suspensão', 'warning');
                     return;
                 }
                 
@@ -3225,7 +3228,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             });
         });
         
-        // Efeito de hover para botÃ£o de suspender
+        // Efeito de hover para botão de suspender
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)';
             btn.style.transform = 'translateY(-2px)';
@@ -3240,7 +3243,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     });
 
     // Adicionar event listeners para reabrir postagem
-    // FunÃ§Ã£o para mostrar modal de confirmaÃ§Ã£o temÃ¡tico
+    // Função para mostrar modal de confirmação temático
     function showConfirmModal(message, opts = {}) {
         return new Promise(resolve => {
             const modal = document.getElementById('confirmModal');
@@ -3251,7 +3254,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const cancelBtn = document.getElementById('confirmCancelBtn');
             const closeBtn = document.getElementById('confirmModalClose');
 
-            titleEl.textContent = opts.title || 'Confirmar aÃ§Ã£o';
+            titleEl.textContent = opts.title || 'Confirmar ação';
             msgEl.textContent = message || '';
             okBtn.textContent = opts.confirmText || 'Confirmar';
             cancelBtn.textContent = opts.cancelText || 'Cancelar';
@@ -3298,7 +3301,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             }
         });
         
-        // Efeito de hover para botÃ£o de reabrir
+        // Efeito de hover para botão de reabrir
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'linear-gradient(135deg, #A78BFA 0%, #C4B5FD 100%)';
             btn.style.transform = 'translateY(-2px)';
@@ -3312,7 +3315,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         });
     });
 
-    // Adicionar efeito de hover para botÃ£o de excluir
+    // Adicionar efeito de hover para botão de excluir
     document.querySelectorAll('.btn-delete-download').forEach(btn => {
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'linear-gradient(135deg, #DB2777 0%, #EC4899 100%)';
@@ -3330,13 +3333,13 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     attachInteractiveCardEffects(grid);
 }
 
-// Mostrar formulÃ¡rio de comentÃ¡rios
+// Mostrar formulário de comentários
 async function showCommentForm(downloadId) {
     document.querySelectorAll('[data-comment-modal="1"]').forEach((existingModal) => existingModal.remove());
 
     const commentsResponse = await AuthAPI.getDownloadComments(downloadId);
     if (!commentsResponse?.success) {
-        showNotification(commentsResponse?.message || 'NÃ£o foi possÃ­vel abrir os comentÃ¡rios.', 'error');
+        showNotification(commentsResponse?.message || 'Não foi possível abrir os comentários.', 'error');
         return;
     }
     const comments = commentsResponse.success ? commentsResponse.comments : [];
@@ -3432,7 +3435,7 @@ async function showCommentForm(downloadId) {
                     ${contentHtml}
                     ${attachmentHtml}
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button class="btn-add-reaction" data-comment-id="${comment.id}" data-emoji1="ðŸ˜Š" data-emoji2="ðŸ‘" style="margin-top: 10px; background: linear-gradient(135deg, #374151 0%, #1F2937 100%); color: #F9FAFB; border: 1px solid #6B46C1; padding: 5px 12px; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: 600; transition: all 0.3s; height: 30px; display: flex; align-items: center; justify-content: center; position: relative;"><span class="reaction-emoji-display">ðŸ˜Š</span></button>
+                        <button class="btn-add-reaction" data-comment-id="${comment.id}" data-emoji1="😊" data-emoji2="👍" style="margin-top: 10px; background: linear-gradient(135deg, #374151 0%, #1F2937 100%); color: #F9FAFB; border: 1px solid #6B46C1; padding: 5px 12px; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: 600; transition: all 0.3s; height: 30px; display: flex; align-items: center; justify-content: center; position: relative;"><span class="reaction-emoji-display">😊</span></button>
                         <button class="btn-reply-comment" data-comment-id="${comment.id}" data-user-nickname="@${safeNickname}" style="margin-top: 10px; background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #EC4899; padding: 5px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Responder</button>
                         ${pinButtonHtml}
                         ${editButtonHtml}
@@ -3444,7 +3447,7 @@ async function showCommentForm(downloadId) {
     } else {
         commentsHTML = `
             <div style="display: flex; align-items: center; justify-content: center; min-height: 120px; border: 1px dashed rgba(107, 70, 193, 0.55); border-radius: 8px;">
-                <p style="color: #999; text-align: center; padding: 20px; margin: 0;">Nenhum comentÃ¡rio ainda. Seja o primeiro a comentar!</p>
+                <p style="color: #999; text-align: center; padding: 20px; margin: 0;">Nenhum comentário ainda. Seja o primeiro a comentar!</p>
             </div>
         `;
     }
@@ -3452,7 +3455,7 @@ async function showCommentForm(downloadId) {
     content.innerHTML = `
         <div style="text-align: center;">
             <h3 style="color: #EC4899; margin: 0 0 10px 0; font-size: 22px; font-weight: 700;">Comentarios</h3>
-            <p style="color: #999; margin: 0 0 20px 0; font-size: 12px;">${comments.length} comentÃ¡rio(s)</p>
+            <p style="color: #999; margin: 0 0 20px 0; font-size: 12px;">${comments.length} comentário(s)</p>
         </div>
         
         <div style="background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%); padding: 15px; border-radius: 8px; min-height: 160px; max-height: 36vh; overflow-y: auto; margin-bottom: 20px; border: 1px solid #6B46C1;">
@@ -3472,13 +3475,13 @@ async function showCommentForm(downloadId) {
         </div>
 
         <div id="editCommentSection" style="display: none; background: linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(107, 70, 193, 0.1) 100%); padding: 12px; border-radius: 6px; margin-bottom: 15px; border: 2px solid #38BDF8;">
-            <p style="margin: 0 0 10px 0; color: #38BDF8; font-size: 12px; font-weight: 600;">Editando comentÃ¡rio</p>
-            <textarea id="editCommentContent" placeholder="Edite o comentÃ¡rio..." style="width: 100%; padding: 10px; background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%); border: 2px solid #38BDF8; border-radius: 6px; color: white; font-family: inherit; height: 90px; resize: vertical; font-size: 13px;" maxlength="500"></textarea>
+            <p style="margin: 0 0 10px 0; color: #38BDF8; font-size: 12px; font-weight: 600;">Editando comentário</p>
+            <textarea id="editCommentContent" placeholder="Edite o comentário..." style="width: 100%; padding: 10px; background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%); border: 2px solid #38BDF8; border-radius: 6px; color: white; font-family: inherit; height: 90px; resize: vertical; font-size: 13px;" maxlength="500"></textarea>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
                 <span style="font-size: 11px; color: #999;" id="editCharCount">0/500</span>
                 <div style="display: flex; gap: 8px;">
                     <button id="cancelEditComment" type="button" style="background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #EC4899; padding: 6px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Cancelar</button>
-                    <button id="saveEditComment" type="button" style="background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%); color: white; border: 1px solid #38BDF8; padding: 6px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Salvar ediÃ§Ã£o</button>
+                    <button id="saveEditComment" type="button" style="background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%); color: white; border: 1px solid #38BDF8; padding: 6px 12px; border-radius: 4px; font-size: 11px; cursor: pointer; font-weight: 600;">Salvar edição</button>
                 </div>
             </div>
         </div>
@@ -3486,14 +3489,14 @@ async function showCommentForm(downloadId) {
         <form id="commentForm" style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px; padding-top: 15px; border-top: 2px solid #6B46C1;">
             <div>
                 <label style="color: #EC4899; font-size: 12px; font-weight: 600; display: block; margin-bottom: 8px;">Adicione seu comentario:</label>
-                <textarea id="commentContent" placeholder="Digite seu comentÃ¡rio aqui..." style="width: 100%; padding: 12px; background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%); border: 2px solid #6B46C1; border-radius: 6px; color: white; font-family: inherit; height: 100px; resize: vertical; font-size: 13px;" maxlength="500"></textarea>
+                <textarea id="commentContent" placeholder="Digite seu comentário aqui..." style="width: 100%; padding: 12px; background: linear-gradient(135deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.2) 100%); border: 2px solid #6B46C1; border-radius: 6px; color: white; font-family: inherit; height: 100px; resize: vertical; font-size: 13px;" maxlength="500"></textarea>
             </div>
 
             <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                 <button id="toggleEmojiPicker" type="button" style="padding: 8px 12px; background: linear-gradient(135deg, #374151 0%, #1F2937 100%); color: #F9FAFB; border: 1px solid #6B46C1; border-radius: 5px; cursor: pointer; font-weight: 600;">Escolher emoji</button>
                 <button id="chooseCommentAttachment" type="button" style="padding: 8px 12px; background: linear-gradient(135deg, #374151 0%, #1F2937 100%); color: #F9FAFB; border: 1px solid #6B46C1; border-radius: 5px; cursor: pointer; font-weight: 600;">Anexar arquivo</button>
                 <input id="commentAttachmentInput" type="file" style="display: none;" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.pdf,.txt,.zip,.rar,.7z,.apk,.iso,.exe,.msi,.mp3,.mp4,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.json">
-                <span style="font-size: 11px; color: #9CA3AF;">Imagens, GIF e arquivos atÃ© 500MB</span>
+                <span style="font-size: 11px; color: #9CA3AF;">Imagens, GIF e arquivos até 500MB</span>
             </div>
 
             <div id="commentAttachmentPreview" style="display: none; padding: 10px; border: 1px solid rgba(56,189,248,0.55); border-radius: 8px; background: rgba(0,0,0,0.25);"></div>
@@ -3501,7 +3504,7 @@ async function showCommentForm(downloadId) {
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 11px; color: #999;" id="charCount">0/500</span>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <button type="submit" style="padding: 10px 20px; background: linear-gradient(135deg, #EC4899 0%, #DB2777 100%); color: white; border: 1px solid #EC4899; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(236, 72, 153, 0.3);">Enviar ComentÃ¡rio</button>
+                    <button type="submit" style="padding: 10px 20px; background: linear-gradient(135deg, #EC4899 0%, #DB2777 100%); color: white; border: 1px solid #EC4899; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(236, 72, 153, 0.3);">Enviar Comentário</button>
                     <button id="closeComments" type="button" style="padding: 10px 20px; background: linear-gradient(135deg, #6B46C1 0%, #8B5CF6 100%); color: white; border: 1px solid #EC4899; border-radius: 5px; cursor: pointer; font-weight: 600; transition: all 0.3s; box-shadow: 0 0 10px rgba(236, 72, 153, 0.3);">Fechar</button>
                 </div>
             </div>
@@ -3555,7 +3558,7 @@ async function showCommentForm(downloadId) {
         }
         const previewHtml = isImage
             ? `<img src="${escapeHtml(previewObjectUrl)}" alt="${safeName}" style="display:block; max-width: 220px; max-height: 180px; border-radius: 6px; margin-bottom: 8px; object-fit: cover;">`
-            : `<div style="font-size: 24px; margin-bottom: 6px;">ðŸ“Ž</div>`;
+            : `<div style="font-size: 24px; margin-bottom: 6px;">📎</div>`;
 
         if (!attachmentPreview) return;
         attachmentPreview.style.display = 'block';
@@ -3617,7 +3620,7 @@ async function showCommentForm(downloadId) {
         });
     });
 
-    // Enviar comentÃ¡rio
+    // Enviar comentário
     query('#commentForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!textarea) return;
@@ -3626,7 +3629,7 @@ async function showCommentForm(downloadId) {
         const hasTextContent = /\S/u.test(textContentRaw);
 
         if (!hasTextContent && !activeAttachment) {
-            showNotification('ComentÃ¡rio vazio. Digite algo ou envie um anexo.', 'error');
+            showNotification('Comentário vazio. Digite algo ou envie um anexo.', 'error');
             return;
         }
 
@@ -3634,7 +3637,7 @@ async function showCommentForm(downloadId) {
             attachment: activeAttachment
         });
         if (response.success) {
-            showNotification('ComentÃ¡rio adicionado com sucesso!', 'success');
+            showNotification('Comentário adicionado com sucesso!', 'success');
             await loadDownloads();
             if (previewObjectUrl) {
                 URL.revokeObjectURL(previewObjectUrl);
@@ -3642,7 +3645,7 @@ async function showCommentForm(downloadId) {
             }
             await showCommentForm(downloadId);
         } else {
-            showNotification(response.message || 'Erro ao adicionar comentÃ¡rio', 'error');
+            showNotification(response.message || 'Erro ao adicionar comentário', 'error');
         }
     });
 
@@ -3717,17 +3720,17 @@ async function showCommentForm(downloadId) {
         const hasAttachment = Boolean(comment?.attachmentPath);
 
         if (!trimmedEditedText && !hasAttachment) {
-            showNotification('ComentÃ¡rio vazio. Digite algo ou mantenha um anexo.', 'error');
+            showNotification('Comentário vazio. Digite algo ou mantenha um anexo.', 'error');
             return;
         }
 
         const response = await AuthAPI.updateDownloadComment(commentId, editedText);
         if (!response?.success) {
-            showNotification(response?.message || 'Erro ao editar comentÃ¡rio', 'error');
+            showNotification(response?.message || 'Erro ao editar comentário', 'error');
             return;
         }
 
-        showNotification('ComentÃ¡rio editado com sucesso!', 'success');
+        showNotification('Comentário editado com sucesso!', 'success');
         await loadDownloads();
         if (previewObjectUrl) {
             URL.revokeObjectURL(previewObjectUrl);
@@ -3743,8 +3746,8 @@ async function showCommentForm(downloadId) {
             if (!commentId) return;
 
             const confirmed = await showThemedConfirm({
-                title: 'Excluir comentÃ¡rio',
-                message: 'Deseja excluir este comentÃ¡rio?',
+                title: 'Excluir comentário',
+                message: 'Deseja excluir este comentário?',
                 confirmText: 'Excluir',
                 cancelText: 'Cancelar'
             });
@@ -3752,11 +3755,11 @@ async function showCommentForm(downloadId) {
 
             const response = await AuthAPI.deleteDownloadComment(commentId);
             if (!response?.success) {
-                showNotification(response?.message || 'Erro ao excluir comentÃ¡rio', 'error');
+                showNotification(response?.message || 'Erro ao excluir comentário', 'error');
                 return;
             }
 
-            showNotification('ComentÃ¡rio excluÃ­do com sucesso!', 'success');
+            showNotification('Comentário excluído com sucesso!', 'success');
             await loadDownloads();
             if (previewObjectUrl) {
                 URL.revokeObjectURL(previewObjectUrl);
@@ -3767,7 +3770,7 @@ async function showCommentForm(downloadId) {
         });
     });
 
-    // Event listeners para clique no nome do usuÃ¡rio do comentÃ¡rio
+    // Event listeners para clique no nome do usuário do comentário
     content.querySelectorAll('.btn-user-profile-from-comment').forEach((btn) => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
@@ -3786,7 +3789,7 @@ async function showCommentForm(downloadId) {
         });
     });
 
-    // Event listeners para fixar comentÃ¡rios
+    // Event listeners para fixar comentários
     content.querySelectorAll('.btn-pin-comment').forEach((btn) => {
         btn.addEventListener('click', async () => {
             const commentId = btn.dataset.commentId;
@@ -3794,36 +3797,36 @@ async function showCommentForm(downloadId) {
             if (!commentId) return;
 
             try {
-                console.log(`[PIN] Tentando ${currentlyPinned ? 'desafixar' : 'fixar'} comentÃ¡rio ${commentId}`);
+                console.log(`[PIN] Tentando ${currentlyPinned ? 'desafixar' : 'fixar'} comentário ${commentId}`);
                 const response = await AuthAPI.pinComment(commentId, !currentlyPinned);
                 console.log(`[PIN] Resposta do servidor:`, response);
                 
                 if (response && response.success) {
-                    const msg = currentlyPinned ? 'ComentÃ¡rio desafixado com sucesso!' : 'ComentÃ¡rio fixado com sucesso!';
+                    const msg = currentlyPinned ? 'Comentário desafixado com sucesso!' : 'Comentário fixado com sucesso!';
                     showNotification(msg, 'success');
                     
-                    // Recarregar comentÃ¡rios para reordenar (fixados no topo)
+                    // Recarregar comentários para reordenar (fixados no topo)
                     const commentsResponse = await AuthAPI.getDownloadComments(downloadId);
                     if (commentsResponse.success && commentsResponse.comments) {
-                        // Renderizar comentÃ¡rios novamente na mesma modal
+                        // Renderizar comentários novamente na mesma modal
                         await showCommentForm(downloadId);
                     }
                 } else {
-                    const errorMsg = response?.message || 'Erro ao fixar comentÃ¡rio. Tente novamente.';
+                    const errorMsg = response?.message || 'Erro ao fixar comentário. Tente novamente.';
                     console.error(`[PIN] Erro:`, response);
                     showNotification(errorMsg, 'error');
                 }
             } catch (error) {
-                console.error(`[PIN] ExceÃ§Ã£o ao fixar:`, error);
-                showNotification('âŒ Erro de conexÃ£o ao fixar. Verifique sua internet e tente novamente.', 'error');
+                console.error(`[PIN] Exceção ao fixar:`, error);
+                showNotification('❌ Erro de conexão ao fixar. Verifique sua internet e tente novamente.', 'error');
             }
         });
     });
 
-    // Event listeners para adicionar reaÃ§Ãµes
+    // Event listeners para adicionar reações
     content.querySelectorAll('.btn-add-reaction').forEach((btn) => {
-        const emoji1 = btn.dataset.emoji1 || 'ðŸ˜Š';
-        const emoji2 = btn.dataset.emoji2 || 'ðŸ‘';
+        const emoji1 = btn.dataset.emoji1 || '😊';
+        const emoji2 = btn.dataset.emoji2 || '👍';
         const display = btn.querySelector('.reaction-emoji-display');
         
         // Alternar emojis ao passar o mouse
@@ -3844,7 +3847,7 @@ async function showCommentForm(downloadId) {
             if (!commentId) return;
 
             if (!currentUser) {
-                showNotification('VocÃª deve estar logado para reagir', 'error');
+                showNotification('Você deve estar logado para reagir', 'error');
                 return;
             }
 
@@ -3855,7 +3858,7 @@ async function showCommentForm(downloadId) {
         });
     });
 
-    // Renderizar reaÃ§Ãµes para cada comentÃ¡rio
+    // Renderizar reações para cada comentário
     comments.forEach((comment) => {
         const reactionsContainer = content.querySelector(`#reactions-${comment.id}`);
         if (reactionsContainer) {
@@ -3887,7 +3890,7 @@ async function showCommentForm(downloadId) {
         const replyTo = (query('#replyUserName')?.textContent || '').trim();
 
         if (!responseText) {
-            showNotification('Resposta nÃ£o pode estar vazia', 'error');
+            showNotification('Resposta não pode estar vazia', 'error');
             return;
         }
 
@@ -3917,7 +3920,7 @@ async function showCommentForm(downloadId) {
     });
 }
 
-// Mostrar formulÃ¡rio de editar download
+// Mostrar formulário de editar download
 function showEditDownloadForm(download) {
     const modal = document.createElement('div');
     modal.style.cssText = `
@@ -3962,10 +3965,10 @@ function showEditDownloadForm(download) {
             <div style="padding: 10px; border: 1px solid rgba(236, 72, 153, 0.45); border-radius: 8px; background: rgba(0,0,0,0.2);">
                 <label style="display: flex; gap: 8px; align-items: center; color: #FBCFE8; font-weight: 600; cursor: pointer;">
                     <input type="checkbox" id="editDownloadIsAdult" class="themed-checkbox">
-                    Esta postagem Ã© maior de 18 anos?
+                    Esta postagem é maior de 18 anos?
                 </label>
-                <small style="display: block; margin-top: 6px; color: rgba(255,255,255,0.65);">ConteÃºdo +18 sÃ³ serÃ¡ exibido para contas 18+ com opÃ§Ã£o ativada.</small>
-                <small style="display: block; margin-top: 6px; color: rgba(251, 191, 36, 0.95);">Qualquer conteÃºdo +18, explÃ­cito ou nÃ£o, deve ser marcado nessa opÃ§Ã£o. Se nÃ£o marcar, haverÃ¡ consequÃªncias e puniÃ§Ãµes.</small>
+                <small style="display: block; margin-top: 6px; color: rgba(255,255,255,0.65);">Conteúdo +18 só será exibido para contas 18+ com opção ativada.</small>
+                <small style="display: block; margin-top: 6px; color: rgba(251, 191, 36, 0.95);">Qualquer conteúdo +18, explícito ou não, deve ser marcado nessa opção. Se não marcar, haverá consequências e punições.</small>
             </div>
             ` : ''}
             <div style="padding: 10px; border: 1px solid rgba(236, 72, 153, 0.45); border-radius: 8px; background: rgba(0,0,0,0.2);">
@@ -3973,13 +3976,13 @@ function showEditDownloadForm(download) {
                     <input type="checkbox" id="editDownloadMembersOnly" class="themed-checkbox">
                     Mostrar postagem apenas para membros
                 </label>
-                <small style="display: block; margin-top: 6px; color: rgba(255,255,255,0.65);">Quando marcado, quem nÃ£o estiver logado verÃ¡ a postagem bloqueada.</small>
+                <small style="display: block; margin-top: 6px; color: rgba(255,255,255,0.65);">Quando marcado, quem não estiver logado verá a postagem bloqueada.</small>
             </div>
             <div>
                 <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 8px;">Links do Download</label>
                 <div id="editLinksContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
-                    <small style="color: #A78BFA;">MÃ¡ximo de ${MAX_DOWNLOAD_LINKS} links/arquivos</small>
+                    <small style="color: #A78BFA;">Máximo de ${MAX_DOWNLOAD_LINKS} links/arquivos</small>
                     <button id="editBtnAddLink" type="button" style="padding: 7px 12px; background: #6B46C1; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">+ Link</button>
                 </div>
             </div>
@@ -4038,13 +4041,13 @@ function showEditDownloadForm(download) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo atÃ© 500MB</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até 500MB</small>
             </div>
             <div class="download-file-picker edit-download-file-picker" ${useFile ? '' : 'hidden'}>
                 <input type="file" class="editDownloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn edit-download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(normalizedUrl.split('/').pop() || 'Arquivo atual mantido') : 'Nenhum arquivo escolhido'}</span>
-                <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'MÃ¡x.: 500MB'}</small>
+                <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'Máx.: 500MB'}</small>
             </div>
         `;
         row.querySelector('.editDownloadLinkInput').value = useLink ? normalizedUrl : '';
@@ -4151,7 +4154,7 @@ function showEditDownloadForm(download) {
         fileInput?.addEventListener('change', () => {
             const file = fileInput?.files?.[0] || null;
             if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                showNotification('Arquivo muito grande (mÃ¡ximo 500MB).', 'error');
+                showNotification('Arquivo muito grande (máximo 500MB).', 'error');
                 fileInput.value = '';
             }
             ensureAtLeastOneMode('file');
@@ -4203,14 +4206,14 @@ function showEditDownloadForm(download) {
     if (canPreserveHiddenLinksOnSave) {
         const preserveInfo = document.createElement('small');
         preserveInfo.style.cssText = 'display: block; margin-top: 8px; color: #FBBF24;';
-        preserveInfo.textContent = 'Os links deste download estÃ£o ocultos por bloqueio +18. Se salvar sem alterar os links, os links atuais serÃ£o mantidos.';
+        preserveInfo.textContent = 'Os links deste download estão ocultos por bloqueio +18. Se salvar sem alterar os links, os links atuais serão mantidos.';
         editLinksContainer.insertAdjacentElement('afterend', preserveInfo);
     }
 
     editBtnAddLink?.addEventListener('click', () => {
         const rowCount = editLinksContainer.querySelectorAll('.edit-download-link-row').length;
         if (rowCount >= MAX_DOWNLOAD_LINKS) {
-            showNotification(`MÃ¡ximo de ${MAX_DOWNLOAD_LINKS} links por postagem`, 'error');
+            showNotification(`Máximo de ${MAX_DOWNLOAD_LINKS} links por postagem`, 'error');
             syncEditLinksState();
             return;
         }
@@ -4260,17 +4263,17 @@ function showEditDownloadForm(download) {
             .flat();
         
         if (!name) {
-            showNotification('Nome Ã© obrigatÃ³rio', 'error');
+            showNotification('Nome é obrigatório', 'error');
             return;
         }
 
         if (entries.length === 0 && !canPreserveHiddenLinksOnSave) {
-            showNotification('Nome e pelo menos um link/arquivo sÃ£o obrigatÃ³rios', 'error');
+            showNotification('Nome e pelo menos um link/arquivo são obrigatórios', 'error');
             return;
         }
         
         if (entries.length > MAX_DOWNLOAD_LINKS) {
-            showNotification(`MÃ¡ximo de ${MAX_DOWNLOAD_LINKS} links/arquivos permitidos`, 'error');
+            showNotification(`Máximo de ${MAX_DOWNLOAD_LINKS} links/arquivos permitidos`, 'error');
             return;
         }
 
@@ -4297,10 +4300,10 @@ function showEditDownloadForm(download) {
 
                     const file = entry.file;
                     if (!Boolean(globalDownloadUploadsEnabled)) {
-                        throw new Error('Essa opÃ§Ã£o estÃ¡ indisponivel no momento');
+                        throw new Error('Essa opção está indisponivel no momento');
                     }
                     if (!Boolean(globalDownloadUploadsEnabled)) {
-                        throw new Error('Essa opÃ§Ã£o estÃ¡ indisponivel no momento');
+                        throw new Error('Essa opção está indisponivel no momento');
                     }
                     if (Number(file?.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
                         throw new Error('Arquivo muito grande. Limite de 500MB para uploads de download.');
@@ -4308,7 +4311,7 @@ function showEditDownloadForm(download) {
 
                     const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
                     if (inferredFormat === 'outro') {
-                        throw new Error('Esse tipo de arquivo nÃ£o Ã© suportado para upload de download.');
+                        throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
                     }
 
                     const uploadResponse = await AuthAPI.uploadDownloadFile(file);
@@ -4373,12 +4376,12 @@ function updateAddLinkButtonState() {
     addLinkBtn.style.cursor = maxReached ? 'not-allowed' : 'pointer';
     addLinkBtn.title = '';
     if (limitHint) {
-        limitHint.textContent = `MÃ¡ximo de ${MAX_DOWNLOAD_LINKS} links por postagem.`;
+        limitHint.textContent = `Máximo de ${MAX_DOWNLOAD_LINKS} links por postagem.`;
         limitHint.hidden = !maxReached;
     }
 }
 
-// Adicionar botÃ£o de adicionar link
+// Adicionar botão de adicionar link
 document.getElementById('btnAddLink')?.addEventListener('click', (e) => {
     e.preventDefault();
     const container = document.getElementById('linksContainer');
@@ -4419,7 +4422,7 @@ function showErrorMessage(message) {
     errorDiv.style.display = 'block';
 }
 
-// Mostrar notificaÃ§Ã£o toast
+// Mostrar notificação toast
 function showNotification(message, type = 'info') {
     const notification = document.createElement('div');
     notification.style.cssText = `
@@ -4444,7 +4447,7 @@ function showNotification(message, type = 'info') {
 }
 
 function showThemedConfirm({
-    title = 'Confirmar aÃ§Ã£o',
+    title = 'Confirmar ação',
     message = 'Tem certeza?',
     confirmText = 'Confirmar',
     cancelText = 'Cancelar'
@@ -4475,7 +4478,7 @@ function showThemedConfirm({
         `;
 
         content.innerHTML = `
-            <h3 style="margin: 0 0 10px 0; color: #F9A8D4; font-size: 18px; font-weight: 700;">${escapeHtml(String(title || 'Confirmar aÃ§Ã£o'))}</h3>
+            <h3 style="margin: 0 0 10px 0; color: #F9A8D4; font-size: 18px; font-weight: 700;">${escapeHtml(String(title || 'Confirmar ação'))}</h3>
             <p style="margin: 0 0 18px 0; color: rgba(237,233,254,0.92); line-height: 1.45;">${escapeHtml(String(message || 'Tem certeza?'))}</p>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
                 <button type="button" data-confirm-action="cancel" style="padding: 9px 14px; border-radius: 8px; border: 1px solid rgba(139,92,246,0.75); background: rgba(139,92,246,0.16); color: #E9D5FF; font-weight: 700; cursor: pointer;">
@@ -4536,7 +4539,7 @@ async function refreshNavbarNotificationBadgeAfterAchievement() {
             return;
         }
     } catch (error) {
-        console.error('Erro ao atualizar badge de notificaÃ§Ãµes:', error);
+        console.error('Erro ao atualizar badge de notificações:', error);
     }
 
     const badge = document.getElementById('notificationBadge');
@@ -4550,18 +4553,18 @@ async function refreshNavbarNotificationBadgeAfterAchievement() {
     badge.style.justifyContent = 'center';
 }
 
-// Debounce para evitar re-render mÃºltiplo enquanto digita (evita perda de foco)
+// Debounce para evitar re-render múltiplo enquanto digita (evita perda de foco)
 let searchDebounceTimer = null;
 function debouncedFilterAndRender() {
     clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => filterAndRender(), 300);
 }
 
-// Event listeners para busca e ordenaÃ§Ã£o
+// Event listeners para busca e ordenação
 document.getElementById('searchInput')?.addEventListener('input', debouncedFilterAndRender);
 document.getElementById('sortSelect')?.addEventListener('change', filterAndRender);
 
-// Inicializar pÃ¡gina
+// Inicializar página
 // Enviar novo download
 async function submitDownload() {
     const name = document.getElementById('downloadName').value.trim();
@@ -4574,13 +4577,13 @@ async function submitDownload() {
     if (errorDiv) errorDiv.style.display = 'none';
 
     if (!name || entries.length === 0) {
-        errorDiv.textContent = 'Nome e pelo menos um link/arquivo sÃ£o obrigatÃ³rios!';
+        errorDiv.textContent = 'Nome e pelo menos um link/arquivo são obrigatórios!';
         errorDiv.style.display = 'block';
         return;
     }
 
     if (entries.length > MAX_DOWNLOAD_LINKS) {
-        errorDiv.textContent = `MÃ¡ximo de ${MAX_DOWNLOAD_LINKS} links/arquivos permitidos!`;
+        errorDiv.textContent = `Máximo de ${MAX_DOWNLOAD_LINKS} links/arquivos permitidos!`;
         errorDiv.style.display = 'block';
         return;
     }
@@ -4600,7 +4603,7 @@ async function submitDownload() {
             }
             const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
             if (inferredFormat === 'outro') {
-                throw new Error('Esse tipo de arquivo nÃ£o Ã© suportado para upload de download.');
+                throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
             }
 
             const uploadResponse = await AuthAPI.uploadDownloadFile(file);
@@ -4625,7 +4628,7 @@ async function submitDownload() {
                 await refreshNavbarNotificationBadgeAfterAchievement();
             }
             
-            // Limpar formulÃ¡rio
+            // Limpar formulário
             document.getElementById('postDownloadForm').reset();
             closePostDownloadModal();
             resetPostLinksUi();
@@ -4646,14 +4649,14 @@ async function submitDownload() {
     }
 }
 
-// Renderizar reaÃ§Ãµes de um comentÃ¡rio
+// Renderizar reações de um comentário
 function renderCommentReactions(comment, reactionsContainer, downloadId) {
     if (!reactionsContainer || !comment) return;
     
     // Limpar container
     reactionsContainer.innerHTML = '';
     
-    // Se nÃ£o hÃ¡ reaÃ§Ãµes, deixar container vazio
+    // Se não há reações, deixar container vazio
     const reactions = comment.reactions || [];
     if (reactions.length === 0) {
         return;
@@ -4691,10 +4694,10 @@ function renderCommentReactions(comment, reactionsContainer, downloadId) {
         
         badge.addEventListener('click', async () => {
             if (!currentUser) {
-                showNotification('VocÃª deve estar logado para reagir', 'error');
+                showNotification('Você deve estar logado para reagir', 'error');
                 return;
             }
-            // Ao clicar, toggle a reaÃ§Ã£o
+            // Ao clicar, toggle a reação
             await addReactionToComment(comment.id, emoji, downloadId);
         });
         
@@ -4792,7 +4795,7 @@ function openCommentReactionPicker(onSelectEmoji) {
 
     panel.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; padding: 12px 14px; border-bottom:1px solid rgba(107,70,193,0.55);">
-            <strong style="color:#EC4899; font-size:15px;">Escolher ReaÃ§Ã£o</strong>
+            <strong style="color:#EC4899; font-size:15px;">Escolher Reação</strong>
             <button type="button" id="closeReactionPicker" style="background:transparent; color:#F9FAFB; border:1px solid rgba(236,72,153,0.5); border-radius:6px; padding:4px 10px; cursor:pointer;">Fechar</button>
         </div>
         <div style="padding: 10px 14px; border-bottom:1px solid rgba(107,70,193,0.4);">
@@ -4905,15 +4908,15 @@ function openCommentReactionPicker(onSelectEmoji) {
     });
 }
 
-// Adicionar reaÃ§Ã£o a comentÃ¡rio
+// Adicionar reação a comentário
 async function addReactionToComment(commentId, emoji, downloadId) {
     if (!currentUser) {
-        showNotification('VocÃª deve estar logado para reagir', 'error');
+        showNotification('Você deve estar logado para reagir', 'error');
         return;
     }
 
     if (!commentId || !emoji) {
-        showNotification('Erro ao processar reaÃ§Ã£o', 'error');
+        showNotification('Erro ao processar reação', 'error');
         return;
     }
 
@@ -4921,16 +4924,16 @@ async function addReactionToComment(commentId, emoji, downloadId) {
         const response = await AuthAPI.addCommentReaction(commentId, emoji);
         
         if (response.success) {
-            showNotification('ReaÃ§Ã£o adicionada!', 'success');
+            showNotification('Reação adicionada!', 'success');
             
-            // Buscar apenas os comentÃ¡rios atualizados
+            // Buscar apenas os comentários atualizados
             if (downloadId) {
                 const commentsResponse = await AuthAPI.getDownloadComments(downloadId);
                 if (commentsResponse.success && commentsResponse.comments) {
-                    // Encontrar o comentÃ¡rio atualizado
+                    // Encontrar o comentário atualizado
                     const updatedComment = commentsResponse.comments.find(c => String(c.id) === String(commentId));
                     if (updatedComment) {
-                        // Atualizar apenas as reaÃ§Ãµes deste comentÃ¡rio
+                        // Atualizar apenas as reações deste comentário
                         const reactionsContainer = document.querySelector(`#reactions-${commentId}`);
                         if (reactionsContainer) {
                             renderCommentReactions(updatedComment, reactionsContainer, downloadId);
@@ -4939,16 +4942,16 @@ async function addReactionToComment(commentId, emoji, downloadId) {
                 }
             }
         } else {
-            showNotification(response.message || 'Erro ao adicionar reaÃ§Ã£o', 'error');
+            showNotification(response.message || 'Erro ao adicionar reação', 'error');
         }
     } catch (error) {
-        console.error('Erro ao adicionar reaÃ§Ã£o:', error);
-        showNotification('Erro ao processar reaÃ§Ã£o', 'error');
+        console.error('Erro ao adicionar reação:', error);
+        showNotification('Erro ao processar reação', 'error');
     }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // Injetar animaÃ§Ã£o CSS para reaÃ§Ãµes de comentÃ¡rios
+    // Injetar animação CSS para reações de comentários
     const styleSheet = document.createElement('style');
     styleSheet.textContent = `
         @keyframes reaction-pulse {
@@ -4973,7 +4976,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.head.appendChild(styleSheet);
 
     const profileAnimationLoad = window.ProfileAnimationPreferences.load().catch((error) => {
-        console.error('Erro ao carregar preferÃªncia de animaÃ§Ãµes do perfil:', error);
+        console.error('Erro ao carregar preferência de animações do perfil:', error);
         return null;
     });
     setupFormatHelpTooltip();
@@ -5009,9 +5012,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         closePostDownloadModal();
     });
 
-    // NÃ£o fechar ao clicar fora do conteÃºdo (fechar apenas no X).
+    // Não fechar ao clicar fora do conteúdo (fechar apenas no X).
     
-    // Configurar formulÃ¡rio de postagem
+    // Configurar formulário de postagem
     const postDownloadForm = document.getElementById('postDownloadForm');
     if (postDownloadForm) {
         postDownloadForm.addEventListener('submit', async (e) => {
@@ -5044,18 +5047,18 @@ function showCommentInlineForm(downloadId) {
     const card = document.querySelector(`.download-card[data-id="${downloadId}"]`);
     if (!card) return;
     
-    // Verificar se jÃ¡ existe um formulÃ¡rio aberto
+    // Verificar se já existe um formulário aberto
     let commentForm = card.querySelector('.comment-form-inline');
     if (commentForm) {
         commentForm.remove();
         return;
     }
     
-    // Criar e inserir formulÃ¡rio inline
+    // Criar e inserir formulário inline
     const formHTML = `
         <div class="comment-form-inline" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #333;">
             <div style="display: flex; gap: 10px; margin-bottom: 10px;">
-                <textarea id="commentInput-${downloadId}" placeholder="Digite seu comentÃ¡rio..." maxlength="500" style="flex: 1; padding: 10px; border: 1px solid #6B46C1; border-radius: 5px; background: rgba(0,0,0,0.3); color: white; font-family: inherit; resize: vertical; min-height: 60px;"></textarea>
+                <textarea id="commentInput-${downloadId}" placeholder="Digite seu comentário..." maxlength="500" style="flex: 1; padding: 10px; border: 1px solid #6B46C1; border-radius: 5px; background: rgba(0,0,0,0.3); color: white; font-family: inherit; resize: vertical; min-height: 60px;"></textarea>
             </div>
             <div style="display: flex; gap: 10px; justify-content: flex-end;">
                 <button class="btn-cancel-comment" data-id="${downloadId}" style="padding: 8px 16px; border: 1px solid #666; border-radius: 5px; background: transparent; color: #999; cursor: pointer; font-weight: 600;">Cancelar</button>
@@ -5064,7 +5067,7 @@ function showCommentInlineForm(downloadId) {
         </div>
     `;
     
-    // Inserir depois das reaÃ§Ãµes
+    // Inserir depois das reações
     const reactionsDiv = card.querySelector('.download-reactions');
     if (reactionsDiv) {
         reactionsDiv.insertAdjacentHTML('afterend', formHTML);
@@ -5080,18 +5083,18 @@ function showCommentInlineForm(downloadId) {
                 const content = textarea.value.trim();
                 
                 if (content.length === 0) {
-                    showNotification('ComentÃ¡rio vazio. Digite algo ou envie um anexo.', 'error');
+                    showNotification('Comentário vazio. Digite algo ou envie um anexo.', 'error');
                     return;
                 }
                 
                 if (content.length > 500) {
-                    showNotification('ComentÃ¡rio muito longo (mÃ¡ximo 500 caracteres)', 'error');
+                    showNotification('Comentário muito longo (máximo 500 caracteres)', 'error');
                     return;
                 }
                 
                 await submitInlineComment(downloadId, content);
                 card.querySelector('.comment-form-inline').remove();
-                // Atualizar contagem de comentÃ¡rios
+                // Atualizar contagem de comentários
                 await loadDownloads();
             });
         }
@@ -5115,22 +5118,22 @@ async function submitInlineComment(downloadId, content) {
     const response = await AuthAPI.addDownloadComment(downloadId, content);
     
     if (response.success) {
-        showNotification('ComentÃ¡rio adicionado com sucesso!', 'success');
-        // Recarregar a pÃ¡gina de downloads para atualizar contadores
+        showNotification('Comentário adicionado com sucesso!', 'success');
+        // Recarregar a página de downloads para atualizar contadores
         await loadDownloads();
     } else {
-        showNotification(response.message || 'Erro ao adicionar comentÃ¡rio', 'error');
+        showNotification(response.message || 'Erro ao adicionar comentário', 'error');
     }
 }
 
-// Mostrar mini perfil do usuÃ¡rio
+// Mostrar mini perfil do usuário
 async function showUserMiniProfile(userId) {
     try {
-        // Buscar informaeees do usuÃ¡rio
+        // Buscar informaeees do usuário
         const response = await AuthAPI.getUserMiniProfile(userId);
         
         if (!response.success || !response.profile) {
-            showNotification('Erro ao carregar perfil do usuÃ¡rio', 'error');
+            showNotification('Erro ao carregar perfil do usuário', 'error');
             return;
         }
 
@@ -5184,7 +5187,7 @@ async function showUserMiniProfile(userId) {
 
         // Definir safeCustomTitle ANTES de usar em ranksHTML
         const safeNickname = escapeHtml(String(profile.nickname || '').replace(/^@+/, '') || 'usuario');
-        const safeFullName = escapeHtml(`${String(profile.firstName || '').trim()} ${String(profile.lastName || '').trim()}`.trim() || 'UsuÃ¡rio');
+        const safeFullName = escapeHtml(`${String(profile.firstName || '').trim()} ${String(profile.lastName || '').trim()}`.trim() || 'Usuário');
         const safeCustomTitle = profile.customTitle ? escapeHtml(String(profile.customTitle).trim()) : null;
         const safeCustomTitleSubtitle = profile.customTitleSubtitle ? escapeHtml(String(profile.customTitleSubtitle).trim()) : '';
 
@@ -5214,7 +5217,7 @@ async function showUserMiniProfile(userId) {
             ? true
             : (rawShowFullName === true || rawShowFullName === 1 || rawShowFullName === '1' || rawShowFullName === 'true');
         
-        // NÃ£o mostrar nome completo se for "Admin User"
+        // Não mostrar nome completo se for "Admin User"
         const isAdminUserProfile = safeFullName.toLowerCase().trim() === 'admin user';
         const shouldShowFullName = showFullNameInMiniProfile && !isAdminUserProfile;
         const safeBio = escapeHtml(String(profile.bio || '').trim());
@@ -5329,7 +5332,7 @@ async function showUserMiniProfile(userId) {
         });
     } catch (error) {
         console.error('Erro ao carregar perfil:', error);
-        showNotification('Erro ao carregar perfil do usuÃ¡rio', 'error');
+        showNotification('Erro ao carregar perfil do usuário', 'error');
     }
 }
 
@@ -5359,8 +5362,8 @@ function applyAvatarZoomTransform(imgElement, avatarScale, avatarOffsetX, avatar
     imgElement.style.objectFit = 'cover';
 }
 
-// Modal de Zoom de Avatar (Viewer Only - DinÃ¢mico)
-function openAvatarZoomViewer(avatarUrl, nickname = 'UsuÃ¡rio', initialScale = 1, initialOffsetX = 50, initialOffsetY = 50) {
+// Modal de Zoom de Avatar (Viewer Only - Dinâmico)
+function openAvatarZoomViewer(avatarUrl, nickname = 'Usuário', initialScale = 1, initialOffsetX = 50, initialOffsetY = 50) {
     // Criar overlay
     const overlay = document.createElement('div');
     overlay.style.cssText = `
@@ -5506,7 +5509,7 @@ function openAvatarZoomViewer(avatarUrl, nickname = 'UsuÃ¡rio', initialScale =
     let dragStartX = 0;
     let dragStartY = 0;
 
-    // FunÃ§Ãµes
+    // Funções
     const updateTransform = () => {
         img.style.left = `${offsetX}%`;
         img.style.top = `${offsetY}%`;
@@ -5520,7 +5523,7 @@ function openAvatarZoomViewer(avatarUrl, nickname = 'UsuÃ¡rio', initialScale =
     // Carregar imagem
     img.src = escapeHtml(avatarUrl);
 
-    // Aplicar transformaÃ§Ãµes iniciais ao carregar
+    // Aplicar transformações iniciais ao carregar
     img.onload = () => {
         updateTransform();
     };
@@ -5581,5 +5584,6 @@ function openAvatarZoomViewer(avatarUrl, nickname = 'UsuÃ¡rio', initialScale =
     updatePercent();
     updateTransform();
 }
+
 
 
