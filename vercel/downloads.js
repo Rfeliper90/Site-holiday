@@ -897,6 +897,43 @@ function buildRankBadge(rank) {
     `;
 }
 
+function renderTrophyBadges(trophies, { compact = false } = {}) {
+    const visibleTrophies = Array.isArray(trophies)
+        ? trophies.filter((trophy) => trophy && String(trophy.name || '').trim()).slice(0, 5)
+        : [];
+    if (visibleTrophies.length === 0) return '';
+
+    const classes = compact
+        ? 'download-trophies download-trophies-compact'
+        : 'download-trophies';
+    const trophyItems = visibleTrophies.map((trophy) => {
+        const name = String(trophy.name || '').trim();
+        const description = String(trophy.description || '').replace(/\s+/g, ' ').trim();
+        const tooltipText = description || name;
+        const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
+        const candidateUrl = Number(trophy.allowUserLink) === 1
+            ? normalizeTaglineHref(trophy.linkUrl)
+            : '';
+        const linkUrl = candidateUrl && /^https:\/\//i.test(candidateUrl) ? candidateUrl : '';
+        const tagName = linkUrl ? 'a' : 'span';
+        const interactionAttributes = linkUrl
+            ? `href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${name}: ${tooltipText}`)}"`
+            : `tabindex="0" role="img" aria-label="${escapeHtml(`${name}: ${tooltipText}`)}"`;
+        const image = imageUrl
+            ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async">`
+            : '<span class="download-trophy-fallback" aria-hidden="true">🏆</span>';
+
+        return `
+            <${tagName} class="download-trophy" data-trophy-description="${escapeHtml(tooltipText)}" ${interactionAttributes}>
+                ${image}
+                <span class="download-trophy-name">${escapeHtml(name)}</span>
+            </${tagName}>
+        `;
+    }).join('');
+
+    return `<div class="${classes}" aria-label="Troféus selecionados">${trophyItems}</div>`;
+}
+
 let rankSubtitleTooltipEl = null;
 
 function ensureRankSubtitleTooltipElement() {
@@ -950,7 +987,7 @@ function positionRankSubtitleTooltip(anchorRect) {
 
 function showRankSubtitleTooltip(targetEl) {
     if (!targetEl) return;
-    const subtitle = String(targetEl.dataset.rankSubtitle || '').trim();
+    const subtitle = String(targetEl.dataset.rankSubtitle || targetEl.dataset.trophyDescription || '').trim();
     if (!subtitle) return;
 
     const tooltip = ensureRankSubtitleTooltipElement();
@@ -963,7 +1000,7 @@ function showRankSubtitleTooltip(targetEl) {
 
 function initRankBadgeTooltips(root = document) {
     const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
-    scope.querySelectorAll('.download-rank-badge[data-rank-subtitle]').forEach((badge) => {
+    scope.querySelectorAll('.download-rank-badge[data-rank-subtitle], .download-trophy[data-trophy-description]').forEach((badge) => {
         if (badge.dataset.tooltipBound === '1') return;
         badge.dataset.tooltipBound = '1';
 
@@ -1060,7 +1097,6 @@ function supportsAdvancedCardFx() {
 }
 
 function bindCardFx(cardElement) {
-    if (window.ProfileAnimationPreferences?.getMode?.() === 'off') return;
     if (!cardElement || cardElement.dataset.fxBound === '1') return;
     if (!supportsAdvancedCardFx()) return;
 
@@ -2669,7 +2705,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             : '';
         const links = isContentLocked ? [] : parseDownloadLinks(download);
         const canUseAnimatedProfile = ENABLE_ANIMATED_DOWNLOAD_CARDS
-            && window.ProfileAnimationPreferences?.getMode?.() !== 'off'
             && Boolean(download.authorCanUseAnimatedProfile)
             && Boolean(download.authorAnimatedDownloadCardEnabled ?? download.authorAnimatedProfileEnabled);
         const animatedCardConfig = canUseAnimatedProfile
@@ -2701,6 +2736,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
               avatarOffsetX: Number(download.avatarOffsetX) || 50,
               avatarOffsetY: Number(download.avatarOffsetY) || 50
           });
+        const authorTrophiesHTML = renderTrophyBadges(download.authorTrophies, { compact: true });
         const downloadButtonsHTML = links.map((linkItem, idx) => {
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
             const baseLabel = links.length > 1 ? `LINK ${idx + 1}` : 'DOWNLOAD';
@@ -2780,7 +2816,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                                ${userAvatarHtml}
                            </div>
                            <div>
+                               <div class="download-author-line">
                                <strong class="user-name" style="cursor: pointer; color: ${cardAccentColor}; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);" data-user-id="${download.userId}">@${escapeHtml(download.nickname)}</strong>
+                                   ${authorTrophiesHTML}
+                               </div>
                                <div style="margin-top: 4px; display: flex; flex-direction: column; gap: 6px;">
                                    <div>${achievementsHTML}</div>
                                </div>
@@ -2840,7 +2879,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     document.querySelectorAll('.btn-virus-scan').forEach((button) => {
         button.addEventListener('click', async () => {
             const confirmed = await showConfirmModal(
-                'O VirusTotal analisa a reputação do link, não o conteúdo do arquivo. Uma ou poucas detecções podem ser falso positivo e não provam que o arquivo seja malicioso. O link pode ficar visível para outras pessoas; continue apenas se for público.',
+                'O VirusTotal verificará o link do download para ajudar a avaliar se ele é confiável. O link poderá ficar visível para outras pessoas; continue apenas se ele for público.',
                 {
                     title: 'Examinar link no VirusTotal?',
                     confirmText: 'Examinar vírus',
@@ -2852,7 +2891,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const item = button.closest('.download-link-entry');
             const status = item?.querySelector('.virus-scan-result');
             if (!status) return;
-            const card = button.closest('.download-card');
 
             const originalLabel = button.textContent;
             button.disabled = true;
@@ -2897,10 +2935,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 const malicious = Number(stats.malicious) || 0;
                 const suspicious = Number(stats.suspicious) || 0;
                 const harmless = Number(stats.harmless) || 0;
-                card?.classList.toggle('virus-scan-flagged', malicious > 0 || suspicious > 0);
                 if (malicious > 0) {
                     status.dataset.state = 'danger';
-                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Baixe por sua conta e risco.`;
+                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Não baixe o arquivo.`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
@@ -2921,7 +2958,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                         reportLink.target = '_blank';
                         reportLink.rel = 'noopener noreferrer';
                         reportLink.textContent = 'Abrir relatório';
-                        status.append(document.createElement('br'), reportLink);
+                        status.append(' ', reportLink);
                     }
                 } catch {
                     // O resultado continua visível se o relatório não tiver um link válido.
@@ -4975,15 +5012,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
     document.head.appendChild(styleSheet);
 
-    const profileAnimationLoad = window.ProfileAnimationPreferences.load().catch((error) => {
-        console.error('Erro ao carregar preferência de animações do perfil:', error);
-        return null;
-    });
     setupFormatHelpTooltip();
     setupPostAdvancedOptionsToggle();
     syncAdultPostOptionVisibility();
     await loadCurrentUser();
-    await profileAnimationLoad;
     await loadGlobalDownloadUploadsSetting();
     syncFavoritesToggleButton();
     syncPostButtonAvailability();
@@ -5156,9 +5188,7 @@ async function showUserMiniProfile(userId) {
         `;
         
         const content = document.createElement('div');
-        const canUseAnimatedProfile = window.ProfileAnimationPreferences?.getMode?.() !== 'off'
-            && Boolean(profile.canUseAnimatedProfile)
-            && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
+        const canUseAnimatedProfile = Boolean(profile.canUseAnimatedProfile) && Boolean(profile.animatedMiniProfileEnabled ?? profile.animatedProfileEnabled);
         const miniCardConfig = canUseAnimatedProfile
             ? buildAnimatedCardConfig(
                 `mini-${userId || 0}`,
@@ -5233,6 +5263,7 @@ async function showUserMiniProfile(userId) {
             avatarOffsetY: null
         });
         const miniTaglineHtml = formatProfileTaglineHtml(profile.profileTagline || '');
+        const miniTrophiesHTML = renderTrophyBadges(profile.trophies);
         
         // Mostrar ranks normalmente (sempre)
         const ranksHTML = filteredMiniRanks.length > 0
@@ -5258,6 +5289,7 @@ async function showUserMiniProfile(userId) {
                     ${miniProfileAvatarHtml}
                 </div>
                 <h3 style="margin: 10px 0; color: #EC4899; text-shadow: 0 0 8px rgba(0,0,0,0.8), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);">@${safeNickname}</h3>
+                ${miniTrophiesHTML}
                 ${shouldShowFullName ? `<p style="margin: 5px 0; font-size: 14px; color: #ccc; text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 3px rgba(0,0,0,0.8);">${safeFullName}</p>` : ''}
                 ${safeCustomTitle ? `<p class="custom-title-tooltip" style="margin: 5px 0; font-size: 14px; color: #F472B6; font-weight: 600; cursor: pointer; text-shadow: 0 0 8px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9), 2px 2px 4px rgba(0,0,0,0.8);" data-custom-title-subtitle="${safeCustomTitleSubtitle}">${safeCustomTitle}</p>` : ''}
                 
