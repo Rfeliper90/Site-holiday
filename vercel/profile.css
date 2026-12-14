@@ -2571,10 +2571,6 @@
     gap: 12px;
 }
 
-.profile-trophies-grid:not(.is-organizing) .profile-trophy-card:not(.is-visible) {
-    display: none;
-}
-
 .profile-trophy-card {
     position: relative;
     display: flex;
