@@ -4619,7 +4619,7 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 // Inicializar página
 // Enviar novo download
 function updateDownloadUploadProgress(status, details, percent) {
-    const modal = document.getElementById('downloadUploadProgressModal');
+    const panel = document.getElementById('downloadUploadProgressPanel');
     const statusElement = document.getElementById('downloadUploadProgressStatus');
     const detailsElement = document.getElementById('downloadUploadProgressDetails');
     const percentElement = document.getElementById('downloadUploadProgressPercent');
@@ -4627,8 +4627,8 @@ function updateDownloadUploadProgress(status, details, percent) {
     const fill = document.getElementById('downloadUploadProgressFill');
     const safePercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
 
-    if (!modal || !statusElement || !detailsElement || !percentElement || !track || !fill) return;
-    modal.style.display = 'flex';
+    if (!panel || !statusElement || !detailsElement || !percentElement || !track || !fill) return;
+    panel.style.display = 'block';
     statusElement.textContent = status;
     detailsElement.textContent = details;
     percentElement.textContent = `${safePercent}%`;
@@ -4637,8 +4637,8 @@ function updateDownloadUploadProgress(status, details, percent) {
 }
 
 function hideDownloadUploadProgress() {
-    const modal = document.getElementById('downloadUploadProgressModal');
-    if (modal) modal.style.display = 'none';
+    const panel = document.getElementById('downloadUploadProgressPanel');
+    if (panel) panel.style.display = 'none';
 }
 
 async function submitDownload() {
