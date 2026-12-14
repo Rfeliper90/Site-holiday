@@ -2947,7 +2947,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 const harmless = Number(stats.harmless) || 0;
                 if (malicious > 0) {
                     status.dataset.state = 'danger';
-                    status.textContent = `Alerta: ${malicious} mecanismo(s) marcaram o link como malicioso. Não baixe o arquivo.`;
+                    const detectorLabel = malicious === 1
+                        ? 'mecanismo de segurança sinalizou'
+                        : 'mecanismos de segurança sinalizaram';
+                    status.textContent = `Atenção: ${malicious} ${detectorLabel} este link como potencialmente malicioso. Pode ser falso positivo, mas ainda existe risco. Se decidir baixar, faça por sua conta e risco.`;
                 } else if (suspicious > 0) {
                     status.dataset.state = 'warning';
                     status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
