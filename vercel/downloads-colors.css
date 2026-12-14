@@ -62,6 +62,11 @@
     height: 470px;
 }
 
+.download-card.has-virus-scan-result {
+    height: auto;
+    min-height: 470px;
+}
+
 .animated-download-card {
     position: relative;
     overflow: hidden;
