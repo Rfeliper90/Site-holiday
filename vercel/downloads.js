@@ -4618,6 +4618,29 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 
 // Inicializar página
 // Enviar novo download
+function updateDownloadUploadProgress(status, details, percent) {
+    const modal = document.getElementById('downloadUploadProgressModal');
+    const statusElement = document.getElementById('downloadUploadProgressStatus');
+    const detailsElement = document.getElementById('downloadUploadProgressDetails');
+    const percentElement = document.getElementById('downloadUploadProgressPercent');
+    const track = document.getElementById('downloadUploadProgressTrack');
+    const fill = document.getElementById('downloadUploadProgressFill');
+    const safePercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+
+    if (!modal || !statusElement || !detailsElement || !percentElement || !track || !fill) return;
+    modal.style.display = 'flex';
+    statusElement.textContent = status;
+    detailsElement.textContent = details;
+    percentElement.textContent = `${safePercent}%`;
+    track.setAttribute('aria-valuenow', String(safePercent));
+    fill.style.width = `${safePercent}%`;
+}
+
+function hideDownloadUploadProgress() {
+    const modal = document.getElementById('downloadUploadProgressModal');
+    if (modal) modal.style.display = 'none';
+}
+
 async function submitDownload() {
     const name = document.getElementById('downloadName').value.trim();
     const description = document.getElementById('downloadDesc').value;
@@ -4641,8 +4664,19 @@ async function submitDownload() {
     }
 
     const uploadedFileIds = [];
+    const fileEntries = entries.filter((entry) => entry.type === 'file');
+    const totalFileBytes = fileEntries.reduce((total, entry) => total + (Number(entry.file?.size) || 0), 0);
+    const submitButton = document.querySelector('#postDownloadForm button[type="submit"]');
+    const originalButtonText = submitButton?.textContent || '';
+    if (submitButton) {
+        submitButton.disabled = true;
+        if (fileEntries.length > 0) submitButton.textContent = 'Enviando arquivo...';
+    }
+
     try {
         const links = [];
+        let completedFileBytes = 0;
+        let fileIndex = 0;
         for (const entry of entries) {
             if (entry.type === 'url') {
                 links.push({ url: entry.url, format: entry.format });
@@ -4658,7 +4692,37 @@ async function submitDownload() {
                 throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
             }
 
-            const uploadResponse = await AuthAPI.uploadDownloadFile(file);
+            const currentFileIndex = fileIndex;
+            updateDownloadUploadProgress(
+                'Preparando o envio do arquivo...',
+                `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`,
+                totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0
+            );
+            const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
+                const fileBytes = Number(file.size) || 0;
+                const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
+                const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
+                let fileFraction = fileProgress * 0.9;
+                let status = 'Enviando arquivo em partes...';
+                let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
+
+                if (progress.phase === 'assembling') {
+                    fileFraction = 0.9 + (fileProgress * 0.09);
+                    status = 'Montando arquivo no servidor...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
+                } else if (progress.phase === 'complete') {
+                    fileFraction = 0.99;
+                    status = 'Arquivo pronto. Continuando...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} concluído`;
+                } else if (Number.isFinite(progress.chunkIndex) && Number.isFinite(progress.chunkCount)) {
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · Parte ${progress.chunkIndex + 1}/${progress.chunkCount} · ${file.name}`;
+                }
+
+                const overallPercent = totalFileBytes > 0
+                    ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
+                    : 0;
+                updateDownloadUploadProgress(status, details, Math.min(99, overallPercent));
+            });
             if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                 throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
             }
@@ -4669,12 +4733,22 @@ async function submitDownload() {
                 url: String(uploaded.url),
                 format: normalizeDownloadLinkFormat(entry.format || uploaded.format || 'auto')
             });
+            completedFileBytes += Number(file.size) || 0;
+            fileIndex += 1;
         }
 
+        if (fileEntries.length > 0) {
+            updateDownloadUploadProgress('Publicando download no site...', 'Finalizando a postagem...', 99);
+        }
         const response = await AuthAPI.createDownload(name, description, { links, isAdult, membersOnly });
 
         if (response.success) {
             uploadedFileIds.length = 0;
+            if (fileEntries.length > 0) {
+                updateDownloadUploadProgress('Download publicado com sucesso!', 'Concluído', 100);
+                await new Promise((resolve) => setTimeout(resolve, 600));
+                hideDownloadUploadProgress();
+            }
             showNotification('Download postado com sucesso!', 'success');
             if (Array.isArray(response.gainedPostAchievementRanks) && response.gainedPostAchievementRanks.length > 0) {
                 await refreshNavbarNotificationBadgeAfterAchievement();
@@ -4689,15 +4763,22 @@ async function submitDownload() {
             // Recarregar downloads
             await loadDownloads();
         } else {
+            hideDownloadUploadProgress();
             await cleanupUnattachedR2Uploads(uploadedFileIds);
             errorDiv.textContent = response.message || 'Erro ao postar download';
             errorDiv.style.display = 'block';
         }
     } catch (error) {
+        hideDownloadUploadProgress();
         await cleanupUnattachedR2Uploads(uploadedFileIds);
         console.error('Erro ao postar download:', error);
         errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
         errorDiv.style.display = 'block';
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = originalButtonText;
+        }
     }
 }
 
