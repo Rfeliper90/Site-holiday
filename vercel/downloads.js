@@ -1468,11 +1468,17 @@ function bindPostLinkRow(row) {
     const fileNameLabel = row.querySelector('.downloadFileName');
 
     const ensureAtLeastOneMode = (preferred = 'link') => {
+        if (preferred === 'file' && useFileToggle?.checked && useLinkToggle) {
+            useLinkToggle.checked = false;
+        } else if (preferred === 'link' && useLinkToggle?.checked && useFileToggle) {
+            useFileToggle.checked = false;
+        }
+
         const linkOn = useLinkToggle?.checked === true;
         const fileOn = useFileToggle?.checked === true;
         if (linkOn || fileOn) return;
 
-        if (preferred === 'file') {
+        if (preferred === 'file' && !useFileToggle?.disabled) {
             if (useFileToggle) useFileToggle.checked = true;
             return;
         }
@@ -1505,6 +1511,9 @@ function bindPostLinkRow(row) {
         if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
             showNotification('Arquivo muito grande (máximo 500MB).', 'error');
             fileInput.value = '';
+        } else if (file && useFileToggle) {
+            useFileToggle.checked = true;
+            if (useLinkToggle) useLinkToggle.checked = false;
         }
         syncFileName();
         ensureAtLeastOneMode('file');
