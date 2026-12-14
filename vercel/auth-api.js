@@ -1941,7 +1941,7 @@ class AuthAPI {
     }
 
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
-    static async uploadDownloadFile(file) {
+    static async uploadDownloadFile(file, onProgress) {
         let token = '';
         let uploadId = '';
         try {
@@ -1997,22 +1997,75 @@ class AuthAPI {
                 throw new Error('O servidor não retornou os dados necessários para enviar o arquivo.');
             }
 
+            if (typeof onProgress === 'function') {
+                onProgress({
+                    phase: 'uploading',
+                    loaded: 0,
+                    total: file.size,
+                    chunkIndex: 0,
+                    chunkCount,
+                    fileName: file.name
+                });
+            }
+
+            const uploadChunk = (chunk, chunkIndex, completedChunkBytes) => new Promise((resolve, reject) => {
+                const form = new FormData();
+                form.append('chunk', chunk, `chunk-${chunkIndex}.part`);
+                const xhr = new XMLHttpRequest();
+                xhr.open(
+                    'POST',
+                    `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/chunks/${chunkIndex}`,
+                    true
+                );
+                xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+                xhr.upload.onprogress = (event) => {
+                    if (!event.lengthComputable || typeof onProgress !== 'function') return;
+                    onProgress({
+                        phase: 'uploading',
+                        loaded: completedChunkBytes + Math.min(chunk.size, event.loaded),
+                        total: file.size,
+                        chunkIndex,
+                        chunkCount,
+                        fileName: file.name
+                    });
+                };
+                xhr.onload = () => {
+                    const response = {
+                        ok: xhr.status >= 200 && xhr.status < 300,
+                        status: xhr.status,
+                        text: async () => xhr.responseText
+                    };
+                    parseApiResponse(response, `Envio do bloco ${chunkIndex + 1}`)
+                        .then(resolve)
+                        .catch(reject);
+                };
+                xhr.onerror = () => reject(new Error(`Falha de rede ao enviar o bloco ${chunkIndex + 1}.`));
+                xhr.onabort = () => reject(new Error(`O envio do bloco ${chunkIndex + 1} foi cancelado.`));
+                xhr.send(form);
+            });
+
+            let completedChunkBytes = 0;
             for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
                 const start = chunkIndex * chunkSize;
                 const end = Math.min(file.size, start + chunkSize);
-                const form = new FormData();
-                form.append('chunk', file.slice(start, end), `chunk-${chunkIndex}.part`);
-                const chunkResponse = await fetch(
-                    `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/chunks/${chunkIndex}`,
-                    {
-                        method: 'POST',
-                        headers: { Authorization: `Bearer ${token}` },
-                        body: form
-                    }
-                );
-                await parseApiResponse(chunkResponse, `Envio do bloco ${chunkIndex + 1}`);
+                const chunk = file.slice(start, end);
+                await uploadChunk(chunk, chunkIndex, completedChunkBytes);
+                completedChunkBytes += chunk.size;
+                if (typeof onProgress === 'function') {
+                    onProgress({
+                        phase: 'uploading',
+                        loaded: completedChunkBytes,
+                        total: file.size,
+                        chunkIndex,
+                        chunkCount,
+                        fileName: file.name
+                    });
+                }
             }
 
+            if (typeof onProgress === 'function') {
+                onProgress({ phase: 'assembling', loaded: 0, total: file.size, fileName: file.name });
+            }
             const completeResponse = await fetch(
                 `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/complete`,
                 {
@@ -2025,7 +2078,12 @@ class AuthAPI {
                 }
             );
             const completeResult = await parseApiResponse(completeResponse, 'Finalização do upload');
-            if (completeResult.file) return completeResult;
+            if (completeResult.file) {
+                if (typeof onProgress === 'function') {
+                    onProgress({ phase: 'complete', loaded: file.size, total: file.size, fileName: file.name });
+                }
+                return completeResult;
+            }
 
             for (let attempt = 0; attempt < 120; attempt += 1) {
                 await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -2037,7 +2095,20 @@ class AuthAPI {
                     }
                 );
                 const statusResult = await parseApiResponse(statusResponse, 'Verificação do upload');
-                if (statusResult.file) return statusResult;
+                if (typeof onProgress === 'function' && statusResult.processing) {
+                    onProgress({
+                        phase: 'assembling',
+                        loaded: Number(statusResult.progressBytes) || 0,
+                        total: Number(statusResult.totalBytes) || file.size,
+                        fileName: file.name
+                    });
+                }
+                if (statusResult.file) {
+                    if (typeof onProgress === 'function') {
+                        onProgress({ phase: 'complete', loaded: file.size, total: file.size, fileName: file.name });
+                    }
+                    return statusResult;
+                }
                 if (!statusResult.processing) {
                     throw new Error('O servidor não conseguiu finalizar o arquivo enviado.');
                 }
