@@ -10,21 +10,30 @@ import {
     DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP,
     DOWNLOAD_UPLOAD_RESERVATION_TTL_MS,
     DOWNLOAD_STORAGE_CAP_BYTES,
+    DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB,
     MAX_DOWNLOAD_UPLOAD_BYTES,
     createDownloadObjectKey,
     createDownloadUploadId,
     createPresignedDownloadRead,
     createPresignedDownloadUpload,
     deleteDownloadObject,
+    getDownloadUploadMaxFileSizeBytes,
     getDownloadUploadMetadata,
-    openDownloadObjectForScan,
     inspectDownloadObject,
     isValidDownloadUploadId,
     listStoredDownloadObjects,
     sanitizeDownloadFilename
 } from '../utils/r2-download-storage.js';
+import {
+    DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+    assembleDownloadUploadChunks,
+    getDownloadUploadChunkByteLength,
+    getDownloadUploadChunkCount
+} from '../utils/download-upload-chunks.js';
+import { resolveDownloadUploadMaxFileSizeMb } from '../utils/download-upload-limit.js';
 import Download from '../models/Download.js';
 import User from '../models/User.js';
+import Trophy from '../models/Trophy.js';
 import Rank from '../models/Rank.js';
 import PostageRank from '../models/PostageRank.js';
 import DownloadComment from '../models/DownloadComment.js';
@@ -34,22 +43,15 @@ import { protect } from '../middleware/auth.js';
 import {
     commentRateLimiter,
     downloadUploadRateLimiter,
-    downloadFileVirusScanRateLimiter,
-    downloadFileVirusScanStatusRateLimiter,
+    downloadUploadChunkRateLimiter,
     reactionRateLimiter,
     postRateLimiter
 } from '../middleware/rate-limit.js';
-import {
-    createVirusTotalFileScanner,
-    VirusTotalFileScanError
-} from '../utils/virustotal-file-scan.js';
 import { getJwtSecret } from '../config/jwt-secret.js';
 import db from '../config/database.js';
+import { getMostAdvancedProgressionRank, getProgressionRankOrder } from '../utils/progression-rank.js';
 
 const router = express.Router();
-const virusTotalFileScanner = createVirusTotalFileScanner({
-    openFile: openDownloadObjectForScan
-});
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -70,23 +72,6 @@ const LIKE_ACHIEVEMENT_GROUP = 'like_achievement';
 const FIXED_AUTO_RANK_KEY = 'fixed:auto';
 const FIXED_MANUAL_RANK_KEY = 'fixed:manual';
 const ALLOWED_FIXED_RANK_KEYS = new Set([FIXED_AUTO_RANK_KEY, FIXED_MANUAL_RANK_KEY]);
-const PROGRESSION_RANK_SEQUENCE = [
-    'membro inicial',
-    'membro novato',
-    'membro iniciado',
-    'membro aprendiz',
-    'membro experiente',
-    'membro adepto',
-    'membro especialista',
-    'membro mestre',
-    'grande mestre',
-    'membro lendário',
-    'membro mítico',
-    'membro transcendente',
-    'membro eterno',
-    'membro imortal'
-];
-const PROGRESSION_RANK_ORDER = new Map(PROGRESSION_RANK_SEQUENCE.map((name, index) => [name, index]));
 const LIKE_ACHIEVEMENT_RANKS = [
     { minLikes: 3, name: 'Reacao Inicial', color: '#38BDF8', icon: 'L3', description: 'Conquistado ao atingir 3 likes recebidos' },
     { minLikes: 8, name: 'Apreciado', color: '#60A5FA', icon: 'L8', description: 'Conquistado ao atingir 8 likes recebidos' },
@@ -146,6 +131,20 @@ const ALLOWED_ANIMATED_VISUAL_MODES = new Set(['theme', 'gif']);
 const COMMENT_ATTACHMENTS_DIR = path.join(__dirname, '../../uploads/comment-files');
 const MAX_COMMENT_ATTACHMENT_BYTES = 500 * 1024 * 1024; // 500MB
 const DOWNLOAD_FILES_DIR = path.join(__dirname, '../../uploads/download-files');
+const DOWNLOAD_UPLOAD_CHUNKS_DIR = path.join(__dirname, '../../uploads/.download-upload-chunks');
+const DOWNLOAD_UPLOAD_CHUNK_TTL_MS = DOWNLOAD_UPLOAD_RESERVATION_TTL_MS;
+const downloadUploadChunkSessions = new Map();
+let downloadUploadChunkStagingReady;
+function initializeDownloadUploadChunkStaging() {
+    if (!downloadUploadChunkStagingReady) {
+        downloadUploadChunkStagingReady = fsPromises.rm(DOWNLOAD_UPLOAD_CHUNKS_DIR, {
+            recursive: true,
+            force: true
+        }).then(() => fsPromises.mkdir(DOWNLOAD_UPLOAD_CHUNKS_DIR, { recursive: true }));
+    }
+    return downloadUploadChunkStagingReady;
+}
+
 const ALLOWED_DOWNLOAD_FILE_MIMES = new Set([
     'application/vnd.android.package-archive',
     'application/java-archive',
@@ -240,22 +239,44 @@ const downloadFileStorage = multer.diskStorage({
     }
 });
 
-const downloadFileUpload = multer({
-    storage: downloadFileStorage,
-    limits: { fileSize: MAX_DOWNLOAD_UPLOAD_BYTES },
-    fileFilter: (req, file, cb) => {
-        const ext = String(path.extname(file.originalname || '')).toLowerCase();
-        const mime = String(file.mimetype || '').toLowerCase();
-        const isAllowed = ALLOWED_DOWNLOAD_FILE_EXTS.has(ext) || ALLOWED_DOWNLOAD_FILE_MIMES.has(mime);
-        if (isAllowed) return cb(null, true);
-        cb(new Error('Tipo de arquivo não suportado para upload de download.'));
+const downloadUploadChunkStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, req.downloadUploadChunkSession.directory);
+    },
+    filename: (req, file, cb) => {
+        const index = String(req.downloadUploadChunkIndex).padStart(6, '0');
+        cb(null, `chunk-${index}.part`);
     }
 });
+
+const downloadUploadChunkMiddleware = multer({
+    storage: downloadUploadChunkStorage,
+    limits: {
+        fileSize: DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+        files: 1,
+        fields: 0
+    }
+}).single('chunk');
+
+function createDownloadFileUploadMiddleware(maxFileSizeBytes) {
+    return multer({
+        storage: downloadFileStorage,
+        limits: { fileSize: Math.min(maxFileSizeBytes, MAX_DOWNLOAD_UPLOAD_BYTES) },
+        fileFilter: (req, file, cb) => {
+            const ext = String(path.extname(file.originalname || '')).toLowerCase();
+            const mime = String(file.mimetype || '').toLowerCase();
+            const isAllowed = ALLOWED_DOWNLOAD_FILE_EXTS.has(ext) || ALLOWED_DOWNLOAD_FILE_MIMES.has(mime);
+            if (isAllowed) return cb(null, true);
+            cb(new Error('Tipo de arquivo não suportado para upload de download.'));
+        }
+    }).single('file');
+}
 
 function buildDownloadFilePayload(file, req) {
     if (!file) return null;
     const relativePath = `/uploads/download-files/${file.filename}`;
-    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const protocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
+    const baseUrl = `${protocol}://${req.get('host')}`;
     const absoluteUrl = new URL(relativePath, baseUrl).toString();
     const ext = String(path.extname(file.originalname || '')).toLowerCase();
     const inferredFormat = DOWNLOAD_UPLOAD_EXTENSION_FORMAT_MAP[ext] || 'outro';
@@ -268,6 +289,32 @@ function buildDownloadFilePayload(file, req) {
         size: Number(file.size || 0),
         format: inferredFormat
     };
+}
+
+async function cleanupExpiredDownloadUploadChunkSessions() {
+    const now = Date.now();
+    for (const [uploadId, session] of downloadUploadChunkSessions) {
+        if (now - session.lastActivity < DOWNLOAD_UPLOAD_CHUNK_TTL_MS
+            || session.inFlightChunks.size > 0
+            || session.finalizing) {
+            continue;
+        }
+
+        if (session.completedFile) {
+            try {
+                const reference = await findDownloadReferencingLocalFile(session.completedFile.path);
+                if (!reference) {
+                    await removeDownloadFileByPath(session.completedFile.path);
+                }
+            } catch (error) {
+                console.error('Erro ao limpar arquivo local de upload expirado:', error);
+                continue;
+            }
+        }
+
+        await fsPromises.rm(session.directory, { recursive: true, force: true });
+        downloadUploadChunkSessions.delete(uploadId);
+    }
 }
 
 async function removeDownloadFileByPath(relativePath) {
@@ -492,7 +539,7 @@ function applyAdultVisibilityForViewer(downloads, viewer) {
                 description: '',
                 link: '',
                 links_json: null,
-                adultLockReason: 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.'
+                adultLockReason: 'Conteúdo +18 bloqueado. Clique em Ativar agora.'
             });
             continue;
         }
@@ -555,7 +602,7 @@ function getAdultAccessDecision(download, viewer) {
     if (!viewer?.showAdultPosts) {
         return {
             allowed: false,
-            message: 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.'
+            message: 'Conteúdo +18 bloqueado. Ative a visualização +18 no perfil.'
         };
     }
 
@@ -666,12 +713,9 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
 
     const rankedRows = (progressionRows || [])
         .map((row) => {
-            const nameKey = String(row?.name || '').trim().toLowerCase();
             return {
                 ...row,
-                _progressionOrder: PROGRESSION_RANK_ORDER.has(nameKey)
-                    ? Number(PROGRESSION_RANK_ORDER.get(nameKey))
-                    : -1
+                _progressionOrder: getProgressionRankOrder(row?.name)
             };
         })
         .filter((row) => row._progressionOrder >= 0 && String(row?.name || '').trim().toLowerCase() !== 'membro beta')
@@ -696,22 +740,35 @@ async function getHighestOwnedProgressionRank(userId, fallbackRank = null) {
     return fallbackRank || null;
 }
 
+async function getCurrentProgressionRank(userId, rankComplete) {
+    if (rankComplete?.automaticCompleted) {
+        return rankComplete.automaticCompleted;
+    }
+
+    const ownedProgressionRank = await getHighestOwnedProgressionRank(userId, null);
+    return getMostAdvancedProgressionRank([
+        rankComplete?.automatic,
+        rankComplete?.current?.isCustom !== true ? rankComplete?.current : null,
+        ownedProgressionRank
+    ]);
+}
+
 async function buildFixedProfileRanks(userId, rankComplete, userHasBetaRank = false) {
     const fixedRanks = [];
-    
-    const completedDisplayRank = rankComplete?.automaticCompleted || rankComplete?.automatic || null;
-    const autoDisplayRank = completedDisplayRank
+
+    const currentProgressionRank = await getCurrentProgressionRank(userId, rankComplete);
+    const autoDisplayRank = currentProgressionRank
         ? {
             id: FIXED_AUTO_RANK_KEY,
-            ...completedDisplayRank,
-            description: completedDisplayRank.description || 'Conquista automática concluída',
+            ...currentProgressionRank,
+            description: currentProgressionRank.description || 'Conquista automática concluída',
             customText: '',
             backgroundImage: null,
             isVisible: 0,
             rankGroup: 'fixed_automatic',
             isFixed: true
         }
-        : await getHighestOwnedProgressionRank(userId, null);
+        : null;
     if (rankComplete?.custom) {
         fixedRanks.push({
             id: FIXED_MANUAL_RANK_KEY,
@@ -821,6 +878,7 @@ export async function getProfileDisplayRanks(userId, rankComplete) {
     const hasBetaOverrideSelected = (customRows || []).some((rank) =>
         String(rank?.name || '').trim().toLowerCase() === 'membro beta'
     );
+    
     // Filtrar progressões automáticas (apenas as de dias, não as especiais)
     const AUTO_PROGRESSION_NAMES = new Set([
         'membro inicial', 'membro novato', 'membro iniciado', 'membro aprendiz',
@@ -859,37 +917,31 @@ export async function getProfileDisplayRanks(userId, rankComplete) {
         return true;
     });
 
-    const autoDisplayRank = rankComplete?.automaticCompleted
-        || rankComplete?.automatic
-        || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null)
-        || null;
+    const autoDisplayRank = fixedByKey.get(FIXED_AUTO_RANK_KEY)
+        || await getCurrentProgressionRank(userId, rankComplete);
     const autoRankName = String(autoDisplayRank?.name || '').trim();
     const autoRankNameKey = autoRankName.normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
-    const hasOrderedAutoRank = finalOrdered.some((rank) => {
-        const rankNameKey = String(rank?.name || '').trim().normalize('NFD')
+    const hasAutoRankAlready = autoRankNameKey
+        && finalOrdered.some((rank) => String(rank?.name || '').trim().normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase();
-        return String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY
-            || (autoRankNameKey && rankNameKey === autoRankNameKey);
-    });
+            .toLowerCase() === autoRankNameKey);
 
-    if (hasOrderedAutoRank || !autoDisplayRank || !autoRankName) return finalOrdered;
-
-    return [
-        ...finalOrdered,
-        {
-            ...autoDisplayRank,
+    if (!hasBetaOverrideSelected && autoRankName && !hasAutoRankAlready) {
+        finalOrdered.unshift({
             id: FIXED_AUTO_RANK_KEY,
+            ...autoDisplayRank,
             name: autoRankName,
             color: autoRankNameKey === 'membro inicial' ? '#8B5CF6' : autoDisplayRank.color,
             description: autoDisplayRank.description
                 || (autoRankNameKey === 'membro inicial' ? 'Bem-vindo à Guild Holiday' : ''),
             rankGroup: 'progression',
             isFixed: true
-        }
-    ];
+        });
+    }
+
+    return finalOrdered;
 }
 
 async function getAnimatedProfilePermissions(userId) {
@@ -1001,28 +1053,6 @@ function getR2UploadIdFromUrl(rawUrl) {
     }
 }
 
-function getDownloadLinkAt(download, linkIndex) {
-    let links = [];
-    if (typeof download?.links_json === 'string' && download.links_json.trim()) {
-        try {
-            const parsed = JSON.parse(download.links_json);
-            if (Array.isArray(parsed)) links = parsed;
-        } catch {
-            throw new Error('A postagem contém uma lista de links inválida.');
-        }
-    }
-
-    const normalized = links
-        .map((item) => typeof item === 'string'
-            ? item.trim()
-            : String(item?.url || item?.link || '').trim())
-        .filter(Boolean);
-    if (normalized.length === 0 && typeof download?.link === 'string' && download.link.trim()) {
-        normalized.push(download.link.trim());
-    }
-    return normalized[linkIndex] || '';
-}
-
 function getR2UploadIdsFromLinks(links) {
     const values = Array.isArray(links) ? links : [];
     return [...new Set(values
@@ -1055,6 +1085,16 @@ async function findDownloadReferencingR2Upload(uploadId, excludedDownloadId = nu
          WHERE (link LIKE ? OR links_json LIKE ?) ${exclusionSql}
          LIMIT 1`,
         params
+    );
+}
+
+async function findDownloadReferencingLocalFile(relativePath) {
+    const urlPattern = `%${String(relativePath || '')}%`;
+    return dbGet(
+        `SELECT id FROM downloads
+         WHERE (link LIKE ? OR links_json LIKE ?)
+         LIMIT 1`,
+        [urlPattern, urlPattern]
     );
 }
 
@@ -1410,28 +1450,56 @@ function getDownloadUploadPermissionMessage(req) {
         : 'Confirme seu e-mail antes de postar downloads.';
 }
 
-async function getDownloadUploadSettingEnabled() {
-    const row = await dbGet(
-        `SELECT settingValue FROM site_settings WHERE settingKey = 'download_uploads_enabled' LIMIT 1`
+async function getDownloadUploadSettings(userId = null) {
+    const rows = await dbAll(
+        `SELECT settingKey, settingValue FROM site_settings
+         WHERE settingKey IN ('download_uploads_enabled', 'download_upload_max_mb')`
     );
-    return String(row?.settingValue || '0') === '1';
+    const settings = new Map(rows.map((row) => [row.settingKey, row.settingValue]));
+    const defaultMaxFileSizeMb = Number(settings.get('download_upload_max_mb') ?? DEFAULT_DOWNLOAD_UPLOAD_SIZE_MB);
+    const defaultMaxFileSizeBytes = getDownloadUploadMaxFileSizeBytes(defaultMaxFileSizeMb);
+    let userOverrideMaxFileSizeMb = null;
+
+    if (userId !== null && userId !== undefined) {
+        const userLimit = await dbGet(
+            'SELECT maxFileSizeMb FROM download_upload_user_limits WHERE userId = ?',
+            [userId]
+        );
+        if (userLimit) {
+            userOverrideMaxFileSizeMb = userLimit.maxFileSizeMb;
+        }
+    }
+
+    const maxFileSizeMb = resolveDownloadUploadMaxFileSizeMb(defaultMaxFileSizeMb, userOverrideMaxFileSizeMb);
+    const maxFileSizeBytes = getDownloadUploadMaxFileSizeBytes(maxFileSizeMb);
+    return {
+        enabled: String(settings.get('download_uploads_enabled') || '0') === '1',
+        defaultMaxFileSizeMb,
+        defaultMaxFileSizeBytes,
+        maxFileSizeMb,
+        maxFileSizeBytes
+    };
 }
+
+router.get('/upload-settings', protect, async (req, res) => {
+    try {
+        const settings = await getDownloadUploadSettings(req.user.id);
+        return res.json({
+            success: true,
+            enabled: settings.enabled,
+            maxFileSizeMb: settings.maxFileSizeMb,
+            defaultMaxFileSizeMb: settings.defaultMaxFileSizeMb
+        });
+    } catch (error) {
+        console.error('Erro ao carregar limite de upload do usuário:', error);
+        return res.status(500).json({ success: false, message: 'Erro ao carregar limite de envio.' });
+    }
+});
 
 // POST - Solicitar uma autorização temporária para enviar o arquivo diretamente ao R2
 router.post('/upload-ticket', protect, downloadUploadRateLimiter, async (req, res) => {
     let uploadId = '';
     try {
-        let metadata;
-        try {
-            metadata = getDownloadUploadMetadata({
-                filename: req.body?.filename,
-                contentType: req.body?.contentType,
-                size: req.body?.size
-            });
-        } catch (error) {
-            return res.status(400).json({ success: false, message: error.message });
-        }
-
         const canPost = await Download.hasPostPermission(req.user.id);
         if (!canPost) {
             return res.status(403).json({
@@ -1439,12 +1507,23 @@ router.post('/upload-ticket', protect, downloadUploadRateLimiter, async (req, re
                 message: getDownloadUploadPermissionMessage(req)
             });
         }
-        const canUpload = await getDownloadUploadSettingEnabled();
-        if (!canUpload) {
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
             return res.status(403).json({
                 success: false,
-                message: 'Essa opção está indisponivel no momento'
+                message: 'Indisponível'
             });
+        }
+        let metadata;
+        try {
+            metadata = getDownloadUploadMetadata({
+                filename: req.body?.filename,
+                contentType: req.body?.contentType,
+                size: req.body?.size,
+                maxFileSizeBytes: uploadSettings.maxFileSizeBytes
+            });
+        } catch (error) {
+            return res.status(400).json({ success: false, message: error.message });
         }
 
         uploadId = createDownloadUploadId();
@@ -1557,8 +1636,8 @@ router.post('/upload-complete', protect, downloadUploadRateLimiter, async (req, 
                 message: 'A autorização do upload expirou. Escolha o arquivo novamente.'
             });
         }
-        const canUpload = await getDownloadUploadSettingEnabled();
-        if (!canUpload) {
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
             await deleteDownloadObject(uploadId);
             await dbRun(
                 `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
@@ -1566,7 +1645,18 @@ router.post('/upload-complete', protect, downloadUploadRateLimiter, async (req, 
             );
             return res.status(403).json({
                 success: false,
-                message: 'Essa opção está indisponivel no momento'
+                message: 'Indisponível'
+            });
+        }
+        if (Number(reservation.expectedSize) > uploadSettings.maxFileSizeBytes) {
+            await deleteDownloadObject(uploadId);
+            await dbRun(
+                `DELETE FROM download_upload_reservations WHERE uploadId = ? AND userId = ?`,
+                [uploadId, req.user.id]
+            );
+            return res.status(400).json({
+                success: false,
+                message: `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`
             });
         }
         if (reservation.status !== 'attached' && Number(reservation.expiresAt) <= Date.now()) {
@@ -1688,171 +1778,6 @@ router.delete('/upload/:uploadId', protect, async (req, res) => {
     }
 });
 
-router.post('/virus-scan-file', downloadFileVirusScanRateLimiter, async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.body?.consent !== true) {
-        return res.status(400).json({
-            success: false,
-            message: 'Confirme que deseja enviar o arquivo ao VirusTotal.'
-        });
-    }
-
-    const apiKey = String(process.env.VIRUSTOTAL_API_KEY || '').trim();
-    if (!apiKey) {
-        return res.status(503).json({
-            success: false,
-            message: 'A verificação de arquivos ainda não foi configurada.'
-        });
-    }
-
-    const downloadId = Number(req.body?.downloadId);
-    const linkIndex = Number(req.body?.linkIndex);
-    if (!Number.isSafeInteger(downloadId) || downloadId < 1
-        || !Number.isInteger(linkIndex) || linkIndex < 0 || linkIndex > 2) {
-        return res.status(400).json({
-            success: false,
-            message: 'Postagem ou arquivo inválido.'
-        });
-    }
-
-    try {
-        const download = await Download.getDownloadById(downloadId);
-        if (!download) {
-            return res.status(404).json({ success: false, message: 'Postagem não encontrada.' });
-        }
-
-        const viewer = await getViewerAdultContext(req);
-        const visibleDownload = applyAdultVisibilityForViewer([download], viewer)[0];
-        if (!visibleDownload || visibleDownload.isAdultLocked || visibleDownload.membersOnlyLocked) {
-            return res.status(404).json({ success: false, message: 'Postagem não encontrada ou sem acesso.' });
-        }
-        if (['suspended', 'under_review'].includes(String(download.suspensionStatus || '').toLowerCase())) {
-            return res.status(403).json({
-                success: false,
-                message: 'Esta postagem não está disponível para verificação.'
-            });
-        }
-
-        const selectedLink = getDownloadLinkAt(download, linkIndex);
-        let selectedUrl;
-        try {
-            selectedUrl = new URL(selectedLink);
-        } catch {
-            return res.status(400).json({
-                success: false,
-                message: 'O link do arquivo nesta postagem é inválido.'
-            });
-        }
-        const apiProtocol = process.env.NODE_ENV === 'production' ? 'https' : req.protocol;
-        const expectedOrigin = `${apiProtocol}://${String(req.get('host') || '').toLowerCase()}`;
-        if (selectedUrl.origin !== expectedOrigin) {
-            return res.status(400).json({
-                success: false,
-                message: 'A análise está disponível apenas para arquivos enviados diretamente ao site.'
-            });
-        }
-        const uploadId = getR2UploadIdFromUrl(selectedLink);
-        if (!uploadId) {
-            return res.status(400).json({
-                success: false,
-                message: 'A verificação de arquivo está disponível apenas para arquivos enviados ao site.'
-            });
-        }
-
-        const reservation = await dbGet(
-            `SELECT originalName, expectedSize, status, downloadId
-             FROM download_upload_reservations
-             WHERE uploadId = ?`,
-            [uploadId]
-        );
-        if (!reservation || reservation.status !== 'attached'
-            || Number(reservation.downloadId) !== downloadId) {
-            return res.status(404).json({
-                success: false,
-                message: 'Arquivo não encontrado nesta postagem.'
-            });
-        }
-
-        let storedObject;
-        try {
-            storedObject = await inspectDownloadObject(uploadId);
-        } catch (error) {
-            if (error?.$metadata?.httpStatusCode === 404 || error?.name === 'NotFound') {
-                return res.status(404).json({
-                    success: false,
-                    message: 'O arquivo não está disponível no armazenamento.'
-                });
-            }
-            throw error;
-        }
-        if (Number(storedObject.ContentLength) !== Number(reservation.expectedSize)) {
-            return res.status(409).json({
-                success: false,
-                message: 'O tamanho do arquivo armazenado não corresponde ao registro.'
-            });
-        }
-
-        const scan = virusTotalFileScanner.startScan({
-            uploadId,
-            filename: reservation.originalName,
-            size: Number(storedObject.ContentLength),
-            apiKey
-        });
-        return res.status(202).json({ success: true, scan });
-    } catch (error) {
-        if (error instanceof VirusTotalFileScanError) {
-            return res.status(error.httpStatus).json({
-                success: false,
-                code: error.code,
-                message: error.message
-            });
-        }
-        console.error('[VirusTotal] Erro ao iniciar análise do arquivo:', error?.message || 'erro desconhecido');
-        return res.status(503).json({
-            success: false,
-            message: 'Não foi possível iniciar a análise do arquivo.'
-        });
-    }
-});
-
-router.get(
-    '/virus-scan-file/:scanId',
-    downloadFileVirusScanStatusRateLimiter,
-    async (req, res) => {
-        res.setHeader('Cache-Control', 'no-store');
-        const scanId = String(req.params.scanId || '').trim();
-        if (!scanId || scanId.length > 64) {
-            return res.status(400).json({ success: false, message: 'Identificador de análise inválido.' });
-        }
-
-        const apiKey = String(process.env.VIRUSTOTAL_API_KEY || '').trim();
-        if (!apiKey) {
-            return res.status(503).json({
-                success: false,
-                message: 'A verificação de arquivos ainda não foi configurada.'
-            });
-        }
-
-        try {
-            const scan = await virusTotalFileScanner.getScan(scanId, apiKey);
-            return res.json({ success: true, scan });
-        } catch (error) {
-            if (error instanceof VirusTotalFileScanError) {
-                return res.status(error.httpStatus).json({
-                    success: false,
-                    code: error.code,
-                    message: error.message
-                });
-            }
-            console.error('[VirusTotal] Erro ao consultar análise do arquivo:', error?.message || 'erro desconhecido');
-            return res.status(503).json({
-                success: false,
-                message: 'Não foi possível consultar o resultado da análise.'
-            });
-        }
-    }
-);
-
 // GET - Redirecionar para uma URL temporária de download do objeto privado no R2
 router.get('/file/:uploadId', async (req, res) => {
     const uploadId = String(req.params.uploadId || '').trim();
@@ -1861,9 +1786,16 @@ router.get('/file/:uploadId', async (req, res) => {
     }
 
     try {
+        const reservation = await dbGet(
+            `SELECT originalName
+             FROM download_upload_reservations
+             WHERE uploadId = ?`,
+            [uploadId]
+        );
+        const filename = reservation?.originalName || req.query?.name;
         const signedUrl = await createPresignedDownloadRead(
             uploadId,
-            sanitizeDownloadFilename(req.query?.name)
+            sanitizeDownloadFilename(filename)
         );
         res.setHeader('Cache-Control', 'private, no-store');
         return res.redirect(302, signedUrl);
@@ -1876,20 +1808,434 @@ router.get('/file/:uploadId', async (req, res) => {
     }
 });
 
-function localDownloadUploadOnly(req, res, next) {
-    const hostname = String(req.hostname || '').toLowerCase();
-    const isLocalRequest = hostname === 'localhost' || hostname === '127.0.0.1';
-    if (process.env.NODE_ENV === 'production' && !isLocalRequest) {
-        return res.status(410).json({
+async function downloadFileUploadOnly(req, res, next) {
+    try {
+        const canPost = await Download.hasPostPermission(req.user.id);
+        if (!canPost) {
+            return res.status(403).json({
+                success: false,
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            return res.status(403).json({ success: false, message: 'Indisponível' });
+        }
+
+        req.downloadUploadMaxFileSizeMb = uploadSettings.maxFileSizeMb;
+        return createDownloadFileUploadMiddleware(uploadSettings.maxFileSizeBytes)(req, res, next);
+    } catch (error) {
+        console.error('Erro ao preparar upload local de download:', error);
+        return res.status(503).json({
             success: false,
-            message: 'Use o envio de arquivo atualizado pelo site.'
+            message: 'Não foi possível preparar o envio do arquivo.'
         });
     }
-    return downloadFileUpload.single('file')(req, res, next);
 }
 
-// POST - Upload local para desenvolvimento; produção envia direto ao R2
-router.post('/upload-file', protect, localDownloadUploadOnly, async (req, res) => {
+function requireDownloadUploadChunkSession(req, res, next) {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    const session = downloadUploadChunkSessions.get(uploadId);
+    if (!session) {
+        return res.status(404).json({
+            success: false,
+            message: 'A sessão de upload expirou. Escolha o arquivo novamente.'
+        });
+    }
+    if (Number(session.userId) !== Number(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'Esta sessão de upload não pertence à sua conta.' });
+    }
+
+    session.lastActivity = Date.now();
+    req.downloadUploadChunkSession = session;
+    next();
+}
+
+function prepareDownloadUploadChunk(req, res, next) {
+    const session = req.downloadUploadChunkSession;
+    const rawIndex = String(req.params.chunkIndex || '');
+    if (!/^(0|[1-9]\d*)$/.test(rawIndex)) {
+        return res.status(400).json({ success: false, message: 'Índice de bloco inválido.' });
+    }
+
+    const chunkIndex = Number(rawIndex);
+    let expectedBytes;
+    try {
+        expectedBytes = getDownloadUploadChunkByteLength(session.size, chunkIndex);
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+    }
+
+    if (session.completedFile) {
+        return res.status(409).json({ success: false, message: 'Este upload já foi finalizado.' });
+    }
+    if (session.inFlightChunks.has(chunkIndex)) {
+        return res.status(409).json({ success: false, message: 'Este bloco já está sendo recebido.' });
+    }
+    if (session.inFlightChunks.size >= 2) {
+        return res.status(429).json({
+            success: false,
+            message: 'Esta sessão já está enviando dois blocos ao mesmo tempo.'
+        });
+    }
+
+    session.inFlightChunks.add(chunkIndex);
+    req.downloadUploadMaxFileSizeMb = DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES / (1024 * 1024);
+    req.downloadUploadChunkIndex = chunkIndex;
+    req.downloadUploadChunkExpectedBytes = expectedBytes;
+    next();
+}
+
+function receiveDownloadUploadChunk(req, res, next) {
+    downloadUploadChunkMiddleware(req, res, (error) => {
+        if (error) {
+            req.downloadUploadChunkSession?.inFlightChunks.delete(req.downloadUploadChunkIndex);
+            return next(error);
+        }
+        next();
+    });
+}
+
+async function removeDownloadUploadChunkSession(session) {
+    await fsPromises.rm(session.directory, { recursive: true, force: true });
+    downloadUploadChunkSessions.delete(session.uploadId);
+}
+
+async function finalizeDownloadUploadChunkSession(session, { userId, emailVerified, requestContext }) {
+    let assembledPath = '';
+    let finalPath = '';
+    let failureMessage = 'Não foi possível montar o arquivo enviado.';
+
+    try {
+        const canPost = await Download.hasPostPermission(userId);
+        if (!canPost) {
+            failureMessage = getDownloadUploadPermissionMessage({ user: { emailVerified } });
+            throw new Error(failureMessage);
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(userId);
+        if (!uploadSettings.enabled) {
+            failureMessage = 'Indisponível';
+            throw new Error(failureMessage);
+        }
+        if (session.size > uploadSettings.maxFileSizeBytes) {
+            failureMessage = `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`;
+            throw new Error(failureMessage);
+        }
+
+        await fsPromises.mkdir(DOWNLOAD_FILES_DIR, { recursive: true });
+        assembledPath = path.join(session.directory, `assembled-${session.uploadId}.part`);
+        const extension = path.extname(session.originalName).toLowerCase();
+        const filename = `download-${session.uploadId}${extension}`;
+        finalPath = path.join(DOWNLOAD_FILES_DIR, filename);
+        const assembledSize = await assembleDownloadUploadChunks({
+            directory: session.directory,
+            outputPath: assembledPath,
+            fileSizeBytes: session.size,
+            onProgress: (completedBytes) => {
+                session.finalizationProgressBytes = completedBytes;
+            }
+        });
+        await fsPromises.rename(assembledPath, finalPath);
+        const filePayload = buildDownloadFilePayload({
+            filename,
+            path: finalPath,
+            originalname: session.originalName,
+            mimetype: session.contentType,
+            size: assembledSize
+        }, requestContext);
+        session.completedFile = {
+            ...filePayload,
+            uploadId: `local-${session.uploadId}`
+        };
+        session.finalizationError = '';
+        try {
+            await fsPromises.rm(session.directory, { recursive: true, force: true });
+        } catch (error) {
+            console.error('Erro ao remover blocos após montar o arquivo:', error);
+        }
+    } catch (error) {
+        if (assembledPath) {
+            try {
+                await fsPromises.rm(assembledPath, { force: true });
+            } catch (cleanupError) {
+                console.error('Erro ao remover arquivo parcial montado:', cleanupError);
+            }
+        }
+        if (finalPath && !session.completedFile) {
+            try {
+                await fsPromises.rm(finalPath, { force: true });
+            } catch (cleanupError) {
+                console.error('Erro ao remover arquivo final incompleto:', cleanupError);
+            }
+        }
+        try {
+            await fsPromises.rm(session.directory, { recursive: true, force: true });
+        } catch (cleanupError) {
+            console.error('Erro ao limpar upload incompleto de download:', cleanupError);
+        }
+        session.finalizationError = failureMessage;
+        console.error('Erro ao montar upload de download:', error);
+    } finally {
+        session.finalizing = false;
+        session.lastActivity = Date.now();
+    }
+}
+
+router.post('/upload-file/start', protect, downloadUploadRateLimiter, async (req, res) => {
+    let session;
+    try {
+        const canPost = await Download.hasPostPermission(req.user.id);
+        if (!canPost) {
+            return res.status(403).json({
+                success: false,
+                message: getDownloadUploadPermissionMessage(req)
+            });
+        }
+
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
+            return res.status(403).json({ success: false, message: 'Indisponível' });
+        }
+
+        let metadata;
+        try {
+            metadata = getDownloadUploadMetadata({
+                filename: req.body?.filename,
+                contentType: req.body?.contentType,
+                size: req.body?.size,
+                maxFileSizeBytes: uploadSettings.maxFileSizeBytes
+            });
+        } catch (error) {
+            return res.status(400).json({ success: false, message: error.message });
+        }
+
+        await initializeDownloadUploadChunkStaging();
+        await cleanupExpiredDownloadUploadChunkSessions();
+
+        const userId = Number(req.user.id);
+        const activeSessions = Array.from(downloadUploadChunkSessions.values())
+            .filter((entry) => entry.userId === userId && !entry.completedFile);
+        if (activeSessions.length >= 2) {
+            return res.status(429).json({
+                success: false,
+                message: 'Você já possui dois uploads em andamento. Finalize ou aguarde a expiração de um deles.'
+            });
+        }
+
+        const uploadId = createDownloadUploadId();
+        const directory = path.join(DOWNLOAD_UPLOAD_CHUNKS_DIR, uploadId);
+        await fsPromises.mkdir(directory, { recursive: false });
+        const chunkCount = getDownloadUploadChunkCount(metadata.size);
+        session = {
+            uploadId,
+            userId,
+            directory,
+            originalName: metadata.originalName,
+            contentType: metadata.contentType,
+            format: metadata.format,
+            size: metadata.size,
+            chunkCount,
+            receivedChunks: new Set(),
+            inFlightChunks: new Set(),
+            lastActivity: Date.now(),
+            finalizing: false,
+            finalizationError: '',
+            finalizationProgressBytes: 0,
+            completedFile: null
+        };
+        downloadUploadChunkSessions.set(uploadId, session);
+
+        return res.status(201).json({
+            success: true,
+            upload: {
+                uploadId,
+                chunkSize: DOWNLOAD_UPLOAD_CHUNK_SIZE_BYTES,
+                chunkCount,
+                originalName: metadata.originalName,
+                size: metadata.size,
+                format: metadata.format
+            }
+        });
+    } catch (error) {
+        if (session) {
+            try {
+                await removeDownloadUploadChunkSession(session);
+            } catch (cleanupError) {
+                console.error('Erro ao limpar sessão de upload não preparada:', cleanupError);
+            }
+        }
+        console.error('Erro ao preparar upload em partes de download:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'Não foi possível preparar o envio do arquivo.'
+        });
+    }
+});
+
+router.post(
+    '/upload-file/:uploadId/chunks/:chunkIndex',
+    protect,
+    downloadUploadChunkRateLimiter,
+    requireDownloadUploadChunkSession,
+    prepareDownloadUploadChunk,
+    receiveDownloadUploadChunk,
+    async (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        const chunkIndex = req.downloadUploadChunkIndex;
+        session.inFlightChunks.delete(chunkIndex);
+
+        if (!req.file || req.file.size !== req.downloadUploadChunkExpectedBytes) {
+            if (req.file?.path) {
+                try {
+                    await fsPromises.rm(req.file.path, { force: true });
+                } catch (error) {
+                    console.error('Erro ao remover bloco inválido de upload:', error);
+                    return res.status(500).json({
+                        success: false,
+                        message: 'Não foi possível limpar o bloco inválido.'
+                    });
+                }
+            }
+            session.receivedChunks.delete(chunkIndex);
+            return res.status(400).json({
+                success: false,
+                message: `O bloco ${chunkIndex + 1} chegou com tamanho inválido.`
+            });
+        }
+
+        session.receivedChunks.add(chunkIndex);
+        session.lastActivity = Date.now();
+        return res.json({
+            success: true,
+            receivedChunks: session.receivedChunks.size,
+            totalChunks: session.chunkCount
+        });
+    }
+);
+
+router.post(
+    '/upload-file/:uploadId/complete',
+    protect,
+    downloadUploadRateLimiter,
+    requireDownloadUploadChunkSession,
+    async (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        if (session.completedFile) {
+            return res.status(201).json({ success: true, file: session.completedFile });
+        }
+        if (session.finalizationError) {
+            return res.status(500).json({ success: false, message: session.finalizationError });
+        }
+        if (session.finalizing) {
+            return res.status(202).json({
+                success: true,
+                processing: true,
+                progressBytes: session.finalizationProgressBytes,
+                totalBytes: session.size
+            });
+        }
+        if (session.inFlightChunks.size > 0) {
+            return res.status(409).json({ success: false, message: 'Ainda há blocos sendo enviados.' });
+        }
+        if (session.receivedChunks.size !== session.chunkCount) {
+            return res.status(409).json({
+                success: false,
+                message: `Faltam blocos do arquivo (${session.receivedChunks.size}/${session.chunkCount}).`
+            });
+        }
+
+        session.finalizing = true;
+        const requestHost = req.get('host');
+        const requestContext = {
+            protocol: req.protocol,
+            get: () => requestHost
+        };
+        void finalizeDownloadUploadChunkSession(session, {
+            userId: Number(req.user.id),
+            emailVerified: req.user.emailVerified,
+            requestContext
+        });
+        return res.status(202).json({ success: true, processing: true });
+    }
+);
+
+router.get(
+    '/upload-file/:uploadId/status',
+    protect,
+    downloadUploadChunkRateLimiter,
+    requireDownloadUploadChunkSession,
+    (req, res) => {
+        const session = req.downloadUploadChunkSession;
+        if (session.completedFile) {
+            return res.json({ success: true, processing: false, file: session.completedFile });
+        }
+        if (session.finalizationError) {
+            return res.status(500).json({
+                success: false,
+                processing: false,
+                message: session.finalizationError
+            });
+        }
+        if (session.finalizing) {
+            return res.status(202).json({
+                success: true,
+                processing: true,
+                progressBytes: session.finalizationProgressBytes,
+                totalBytes: session.size
+            });
+        }
+        return res.status(409).json({
+            success: false,
+            processing: false,
+            message: 'O upload ainda não foi finalizado.'
+        });
+    }
+);
+
+router.delete('/upload-file/:uploadId', protect, async (req, res) => {
+    const uploadId = String(req.params.uploadId || '').trim();
+    if (!isValidDownloadUploadId(uploadId)) {
+        return res.status(400).json({ success: false, message: 'Identificador de upload inválido.' });
+    }
+
+    const session = downloadUploadChunkSessions.get(uploadId);
+    if (!session) {
+        return res.json({ success: true, alreadyRemoved: true });
+    }
+    if (Number(session.userId) !== Number(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'Esta sessão de upload não pertence à sua conta.' });
+    }
+    if (session.finalizing || session.inFlightChunks.size > 0) {
+        return res.status(409).json({ success: false, message: 'O upload ainda está em andamento.' });
+    }
+
+    try {
+        if (session.completedFile) {
+            const reference = await findDownloadReferencingLocalFile(session.completedFile.path);
+            if (reference) {
+                return res.json({ success: true, attached: true });
+            }
+            await removeDownloadFileByPath(session.completedFile.path);
+        }
+        await removeDownloadUploadChunkSession(session);
+        return res.json({ success: true, attached: false });
+    } catch (error) {
+        console.error('Erro ao cancelar upload local de download:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Não foi possível remover o arquivo enviado.'
+        });
+    }
+});
+
+// POST - Upload local dos arquivos de download para o armazenamento da Discloud
+router.post('/upload-file', protect, downloadUploadRateLimiter, downloadFileUploadOnly, async (req, res) => {
     const payload = buildDownloadFilePayload(req.file, req);
     try {
         if (!payload) {
@@ -1904,12 +2250,19 @@ router.post('/upload-file', protect, localDownloadUploadOnly, async (req, res) =
                 message: getDownloadUploadPermissionMessage(req)
             });
         }
-        const canUpload = await getDownloadUploadSettingEnabled();
-        if (!canUpload) {
+        const uploadSettings = await getDownloadUploadSettings(req.user.id);
+        if (!uploadSettings.enabled) {
             await removeDownloadFileByPath(payload.path);
             return res.status(403).json({
                 success: false,
-                message: 'Essa opção está indisponivel no momento'
+                message: 'Indisponível'
+            });
+        }
+        if (payload.size > uploadSettings.maxFileSizeBytes) {
+            await removeDownloadFileByPath(payload.path);
+            return res.status(400).json({
+                success: false,
+                message: `Arquivo muito grande. Limite de ${uploadSettings.maxFileSizeMb} MB para uploads de download.`
             });
         }
 
@@ -1988,16 +2341,14 @@ router.get('/user-profile/:userId', async (req, res) => {
         if (!user) {
             return res.status(404).json({ success: false, message: 'Usuário não encontrado' });
         }
+        const trophies = await Trophy.getUserTrophies(user.id, { visibleOnly: true });
 
         // Obter conjunto completo de conquistas do perfil
         const rankComplete = await Rank.getUserRankComplete(userId);
         
         // Ordem de exibição do perfil (mesma do /profile, incluindo fixos)
         const displayRanks = await getProfileDisplayRanks(userId, rankComplete);
-        const autoDisplayRank = rankComplete?.automatic
-            || rankComplete?.automaticCompleted
-            || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null)
-            || null;
+        const autoDisplayRank = await getCurrentProgressionRank(userId, rankComplete);
         
         // Obter estatísticas de downloads
         const stats = await Download.getUserStats(userId);
@@ -2014,6 +2365,7 @@ router.get('/user-profile/:userId', async (req, res) => {
                 lastName: user.lastName,
                 nickname: user.nickname,
                 avatar: user.avatar,
+                trophies,
                 avatarScale: user.avatarScale,
                 avatarOffsetX: user.avatarOffsetX,
                 avatarOffsetY: user.avatarOffsetY,
@@ -2038,12 +2390,22 @@ router.get('/user-profile/:userId', async (req, res) => {
                     level: autoDisplayRank.level,
                     description: autoDisplayRank.description || ''
                 } : null,
+                completedAutoRank: rankComplete?.automaticCompleted ? {
+                    name: rankComplete.automaticCompleted.name,
+                    icon: rankComplete.automaticCompleted.icon,
+                    color: rankComplete.automaticCompleted.color,
+                    level: rankComplete.automaticCompleted.level,
+                    minDays: rankComplete.automaticCompleted.minDays,
+                    maxDays: rankComplete.automaticCompleted.maxDays,
+                    description: rankComplete.automaticCompleted.description || ''
+                } : null,
                 currentRank: rankComplete?.current ? {
                     name: rankComplete.current.name,
                     icon: rankComplete.current.icon,
                     color: rankComplete.current.color,
                     level: rankComplete.current.level,
-                    description: rankComplete.current.description
+                    description: rankComplete.current.description,
+                    isCustom: rankComplete.current.isCustom === true
                 } : null,
                 selectedRanks: displayRanks,
                 displayRanks,
@@ -2102,6 +2464,20 @@ router.get('/list/with-ranks', async (req, res) => {
                 .filter((userId) => Number.isInteger(userId) && userId > 0)
         )];
         const userDisplayCache = new Map();
+        const trophyRows = await Trophy.getTrophiesForUsers(userIds);
+        const trophiesByUserId = new Map();
+        trophyRows.forEach((trophy) => {
+            const userId = Number(trophy.userId);
+            if (!trophiesByUserId.has(userId)) trophiesByUserId.set(userId, []);
+            trophiesByUserId.get(userId).push({
+                id: Number(trophy.id),
+                name: trophy.name,
+                description: trophy.description,
+                imageUrl: trophy.imageUrl,
+                allowUserLink: Number(trophy.allowUserLink) === 1,
+                linkUrl: trophy.linkUrl || ''
+            });
+        });
 
         for (const userId of userIds) {
             await syncUserPostAchievementRanks(userId);
@@ -2134,7 +2510,9 @@ router.get('/list/with-ranks', async (req, res) => {
                     authorDisplayRanks.push(rankComplete.current);
                 }
             }
-            const authorAutoRank = rankComplete?.automatic || rankComplete?.automaticCompleted || null;
+            const authorAutoRank = hasAnySelectedRanks
+                ? null
+                : await getCurrentProgressionRank(userId, rankComplete);
             if (!hasAnySelectedRanks &&
                 authorAutoRank &&
                 String(authorAutoRank.name || '').trim() &&
@@ -2163,7 +2541,8 @@ router.get('/list/with-ranks', async (req, res) => {
                 authorAnimatedProfileGiphyId: animatedProfilePerms.animatedProfileGiphyId,
                 authorIsBanned: !!authorBan,
                 authorBanType: authorBan?.banType || null,
-                authorBanReason: authorBan?.reason || null
+                authorBanReason: authorBan?.reason || null,
+                authorTrophies: trophiesByUserId.get(userId) || []
             });
         }
         
