@@ -4019,7 +4019,6 @@ function updateProfileTrophyManagerUi() {
     const list = document.getElementById('profileTrophiesList');
     const actionButton = document.getElementById('organizeProfileTrophiesBtn');
     const help = document.getElementById('profileTrophiesHelp');
-    const emptyView = document.getElementById('profileTrophiesEmptyView');
     const status = document.getElementById('profileTrophiesStatus');
     if (!list || !actionButton) return;
 
@@ -4036,9 +4035,6 @@ function updateProfileTrophyManagerUi() {
     if (status) {
         status.hidden = !isProfileTrophyOrganizing;
         if (isProfileTrophyOrganizing) status.textContent = `${selectedCount}/5 troféus selecionados.`;
-    }
-    if (emptyView) {
-        emptyView.hidden = isProfileTrophyOrganizing || selectedCount > 0 || cards.length === 0;
     }
 }
 
