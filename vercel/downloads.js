@@ -2904,6 +2904,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const originalLabel = button.textContent;
             button.disabled = true;
             button.textContent = 'Examinando...';
+            button.closest('.download-card')?.classList.add('has-virus-scan-result');
             status.hidden = false;
             status.dataset.state = 'pending';
             status.textContent = 'Consultando o VirusTotal...';
