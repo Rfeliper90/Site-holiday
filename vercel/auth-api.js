@@ -1943,15 +1943,13 @@ class AuthAPI {
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
     static async uploadDownloadFile(file) {
         let token = '';
-        let pendingUploadId = '';
+        let uploadId = '';
         try {
             token = localStorage.getItem('token') || '';
             if (!token) {
                 return { success: false, message: 'Faça login para enviar arquivos.' };
             }
 
-            const hostname = String(window.location.hostname || '').toLowerCase();
-            const isLocal = hostname === 'localhost' || hostname === '127.0.0.1';
             const parseApiResponse = async (response, operation) => {
                 const text = await response.text();
                 let result;
@@ -1972,18 +1970,7 @@ class AuthAPI {
                 return result;
             };
 
-            if (isLocal) {
-                const form = new FormData();
-                form.append('file', file);
-                const response = await fetch(`${API_URL}/downloads/upload-file`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                    body: form
-                });
-                return await parseApiResponse(response, 'Upload do arquivo');
-            }
-
-            const ticketResponse = await fetch(`${API_URL}/downloads/upload-ticket`, {
+            const startResponse = await fetch(`${API_URL}/downloads/upload-file/start`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -1995,47 +1982,72 @@ class AuthAPI {
                     size: file.size
                 })
             });
-            const ticketResult = await parseApiResponse(ticketResponse, 'Preparação do upload');
-            const upload = ticketResult.upload;
-            pendingUploadId = String(upload?.uploadId || '');
-            if (!upload?.uploadId || !upload?.uploadUrl || !upload?.headers) {
+            const startResult = await parseApiResponse(startResponse, 'Preparação do upload');
+            const upload = startResult.upload;
+            uploadId = String(upload?.uploadId || '');
+            const chunkSize = Number(upload?.chunkSize);
+            const chunkCount = Number(upload?.chunkCount);
+            if (
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId)
+                || !Number.isSafeInteger(chunkSize)
+                || chunkSize <= 0
+                || !Number.isSafeInteger(chunkCount)
+                || chunkCount <= 0
+            ) {
                 throw new Error('O servidor não retornou os dados necessários para enviar o arquivo.');
             }
 
-            const storageResponse = await fetch(upload.uploadUrl, {
-                method: 'PUT',
-                headers: upload.headers,
-                body: file
-            });
-            if (!storageResponse.ok) {
-                const detail = (await storageResponse.text()).replace(/\s+/g, ' ').trim().slice(0, 180);
-                throw new Error(
-                    detail
-                        ? `O armazenamento recusou o arquivo (HTTP ${storageResponse.status}): ${detail}`
-                        : `O armazenamento recusou o arquivo (HTTP ${storageResponse.status}).`
+            for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
+                const start = chunkIndex * chunkSize;
+                const end = Math.min(file.size, start + chunkSize);
+                const form = new FormData();
+                form.append('chunk', file.slice(start, end), `chunk-${chunkIndex}.part`);
+                const chunkResponse = await fetch(
+                    `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/chunks/${chunkIndex}`,
+                    {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` },
+                        body: form
+                    }
                 );
+                await parseApiResponse(chunkResponse, `Envio do bloco ${chunkIndex + 1}`);
             }
 
-            const completeResponse = await fetch(`${API_URL}/downloads/upload-complete`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ uploadId: upload.uploadId })
-            });
-            const completeResult = await parseApiResponse(completeResponse, 'Confirmação do upload');
-            pendingUploadId = '';
-            return completeResult;
-        } catch (error) {
-            if (pendingUploadId && token) {
-                try {
-                    await fetch(`${API_URL}/downloads/upload/${encodeURIComponent(pendingUploadId)}`, {
-                        method: 'DELETE',
+            const completeResponse = await fetch(
+                `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/complete`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                }
+            );
+            const completeResult = await parseApiResponse(completeResponse, 'Finalização do upload');
+            if (completeResult.file) return completeResult;
+
+            for (let attempt = 0; attempt < 120; attempt += 1) {
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                const statusResponse = await fetch(
+                    `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/status`,
+                    {
+                        method: 'GET',
                         headers: { Authorization: `Bearer ${token}` }
-                    });
-                } catch (cleanupError) {
-                    console.error('Erro ao limpar upload incompleto do R2:', cleanupError);
+                    }
+                );
+                const statusResult = await parseApiResponse(statusResponse, 'Verificação do upload');
+                if (statusResult.file) return statusResult;
+                if (!statusResult.processing) {
+                    throw new Error('O servidor não conseguiu finalizar o arquivo enviado.');
+                }
+            }
+            throw new Error('O servidor demorou para finalizar o arquivo. Tente novamente.');
+        } catch (error) {
+            if (uploadId && token) {
+                const cleanupResult = await this.abortDownloadFile(`local-${uploadId}`);
+                if (!cleanupResult?.success) {
+                    console.error('Não foi possível limpar o upload local incompleto:', cleanupResult?.message);
                 }
             }
             console.error('Erro ao enviar arquivo do download:', error);
@@ -2048,7 +2060,12 @@ class AuthAPI {
         if (!safeUploadId) return { success: true };
 
         try {
-            const response = await fetch(`${API_URL}/downloads/upload/${encodeURIComponent(safeUploadId)}`, {
+            const isLocalUpload = safeUploadId.startsWith('local-');
+            const requestUploadId = isLocalUpload ? safeUploadId.slice('local-'.length) : safeUploadId;
+            const uploadPath = isLocalUpload
+                ? `/downloads/upload-file/${encodeURIComponent(requestUploadId)}`
+                : `/downloads/upload/${encodeURIComponent(requestUploadId)}`;
+            const response = await fetch(`${API_URL}${uploadPath}`, {
                 method: 'DELETE',
                 headers: this.getHeaders(true)
             });
