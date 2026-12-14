@@ -248,23 +248,20 @@
                 <div id="postLinksLimitHint" class="post-links-limit-hint" role="status" aria-live="polite" hidden>
                     M&aacute;ximo de 3 links por postagem.
                 </div>
+                <div id="downloadUploadProgressPanel" role="status" aria-live="polite" style="display: none; margin-top: 8px; padding: 14px; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 10px; background: rgba(22, 33, 62, 0.92); color: white;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;">
+                        <strong id="downloadUploadProgressTitle">Enviando arquivo</strong>
+                        <strong id="downloadUploadProgressPercent" style="color: #F9A8D4;">0%</strong>
+                    </div>
+                    <p id="downloadUploadProgressStatus" style="margin: 0 0 10px; color: #E9D5FF;">Preparando o envio...</p>
+                    <div id="downloadUploadProgressTrack" role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
+                        <div id="downloadUploadProgressFill" style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
+                    </div>
+                    <div id="downloadUploadProgressDetails" style="margin-top: 7px; color: rgba(255,255,255,0.72); font-size: 12px;">Preparando arquivo...</div>
+                </div>
                 <button type="submit" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600; margin-top: 10px;">Postar Download</button>
                 <div id="postErrorMessage" style="color: #EF4444; display: none; text-align: center;"></div>
             </form>
-        </div>
-    </div>
-
-    <div id="downloadUploadProgressModal" role="dialog" aria-modal="true" aria-labelledby="downloadUploadProgressTitle" style="display: none; position: fixed; inset: 0; z-index: 11000; background: rgba(0, 0, 0, 0.82); align-items: center; justify-content: center; padding: 20px;">
-        <div style="width: 100%; max-width: 440px; padding: 24px; border: 2px solid #EC4899; border-radius: 12px; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); color: white;">
-            <h3 id="downloadUploadProgressTitle" style="margin: 0 0 10px; color: white;">Enviando arquivo</h3>
-            <p id="downloadUploadProgressStatus" aria-live="polite" style="margin: 0 0 16px; color: #E9D5FF;">Preparando o envio...</p>
-            <div id="downloadUploadProgressTrack" role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 14px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
-                <div id="downloadUploadProgressFill" style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
-            </div>
-            <div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; font-size: 13px;">
-                <span id="downloadUploadProgressDetails" style="color: rgba(255,255,255,0.72);">0 de 0 arquivos</span>
-                <strong id="downloadUploadProgressPercent" style="color: #F9A8D4;">0%</strong>
-            </div>
         </div>
     </div>
 
@@ -345,7 +342,7 @@
     <script src="auth-api.js?v=20261214-upload-progress-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261214-upload-progress-1"></script>
+    <script src="downloads.js?v=20261214-upload-progress-2"></script>
 </body>
 </html>
 
