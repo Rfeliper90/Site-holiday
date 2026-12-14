@@ -1244,11 +1244,13 @@ function isDownloadFileUrl(rawUrl) {
         const parsed = new URL(raw, window.location.origin);
         const pathname = String(parsed.pathname || '').toLowerCase();
         return pathname.startsWith('/uploads/download-files/')
-            || pathname.startsWith('/api/downloads/file/');
+            || pathname.startsWith('/api/downloads/file/')
+            || pathname.startsWith('/api/downloads/local-file/');
     } catch {
         const normalized = raw.toLowerCase();
         return normalized.startsWith('/uploads/download-files/')
-            || normalized.startsWith('/api/downloads/file/');
+            || normalized.startsWith('/api/downloads/file/')
+            || normalized.startsWith('/api/downloads/local-file/');
     }
 }
 
