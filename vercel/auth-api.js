@@ -1691,17 +1691,35 @@ class AuthAPI {
         }
     }
 
-    static async updateDownloadUploadSettings(enabled) {
+    static async updateDownloadUploadSettings(enabled, maxFileSizeMb) {
         try {
+            const body = { enabled: Boolean(enabled) };
+            if (maxFileSizeMb !== undefined && maxFileSizeMb !== null) {
+                body.maxFileSizeMb = Number(maxFileSizeMb);
+            }
             const response = await fetch(`${API_URL}/admin/download-upload-settings`, {
                 method: 'PUT',
                 headers: this.getHeaders(true),
-                body: JSON.stringify({ enabled: Boolean(enabled) })
+                body: JSON.stringify(body)
             });
             return await response.json();
         } catch (error) {
             console.error('Erro ao salvar configuração de envio de arquivos:', error);
             return { success: false, message: 'Erro de conexao' };
+        }
+    }
+
+    static async getCurrentDownloadUploadSettings() {
+        try {
+            const response = await fetch(`${API_URL}/downloads/upload-settings`, {
+                method: 'GET',
+                headers: this.getHeaders(true),
+                cache: 'no-store'
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao carregar limite de envio do usuário:', error);
+            return { success: false, enabled: false };
         }
     }
 
