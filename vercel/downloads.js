@@ -1830,6 +1830,43 @@ function closePostDownloadModal() {
     document.body.style.overflow = '';
 }
 
+function showConfirmModal(message, opts = {}) {
+    return new Promise(resolve => {
+        const modal = document.getElementById('confirmModal');
+        if (!modal) return resolve(false);
+        const titleEl = document.getElementById('confirmModalTitle');
+        const msgEl = document.getElementById('confirmModalMessage');
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        const closeBtn = document.getElementById('confirmModalClose');
+
+        titleEl.textContent = opts.title || 'Confirmar ação';
+        msgEl.textContent = message || '';
+        okBtn.textContent = opts.confirmText || 'Confirmar';
+        cancelBtn.textContent = opts.cancelText || 'Cancelar';
+
+        function cleanup(result) {
+            modal.style.display = 'none';
+            okBtn.removeEventListener('click', onOk);
+            cancelBtn.removeEventListener('click', onCancel);
+            closeBtn.removeEventListener('click', onCancel);
+            modal.removeEventListener('click', onOutside);
+            resolve(result);
+        }
+
+        function onOk(event) { event.preventDefault(); cleanup(true); }
+        function onCancel(event) { event?.preventDefault(); cleanup(false); }
+        function onOutside(event) { if (event.target === modal) cleanup(false); }
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        closeBtn.addEventListener('click', onCancel);
+        modal.addEventListener('click', onOutside);
+        modal.style.display = 'flex';
+        okBtn.focus();
+    });
+}
+
 function setupFormatHelpTooltip() {
     const wrapper = document.getElementById('formatHelpWrapper');
     const toggle = document.getElementById('formatHelpToggle');
@@ -3314,46 +3351,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     });
 
     // Adicionar event listeners para reabrir postagem
-    // Função para mostrar modal de confirmação temático
-    function showConfirmModal(message, opts = {}) {
-        return new Promise(resolve => {
-            const modal = document.getElementById('confirmModal');
-            if (!modal) return resolve(false);
-            const titleEl = document.getElementById('confirmModalTitle');
-            const msgEl = document.getElementById('confirmModalMessage');
-            const okBtn = document.getElementById('confirmOkBtn');
-            const cancelBtn = document.getElementById('confirmCancelBtn');
-            const closeBtn = document.getElementById('confirmModalClose');
-
-            titleEl.textContent = opts.title || 'Confirmar ação';
-            msgEl.textContent = message || '';
-            okBtn.textContent = opts.confirmText || 'Confirmar';
-            cancelBtn.textContent = opts.cancelText || 'Cancelar';
-
-            function cleanup(result) {
-                modal.style.display = 'none';
-                okBtn.removeEventListener('click', onOk);
-                cancelBtn.removeEventListener('click', onCancel);
-                closeBtn.removeEventListener('click', onCancel);
-                modal.removeEventListener('click', onOutside);
-                resolve(result);
-            }
-
-            function onOk(e) { e.preventDefault(); cleanup(true); }
-            function onCancel(e) { e && e.preventDefault(); cleanup(false); }
-            function onOutside(e) { if (e.target === modal) cleanup(false); }
-
-            okBtn.addEventListener('click', onOk);
-            cancelBtn.addEventListener('click', onCancel);
-            closeBtn.addEventListener('click', onCancel);
-            modal.addEventListener('click', onOutside);
-
-            // show
-            modal.style.display = 'flex';
-            // focus OK for keyboard users
-            okBtn.focus();
-        });
-    }
     document.querySelectorAll('.btn-reopen-download').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -5204,13 +5201,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         openPostDownloadModal();
     });
 
-    closePostFormButton?.addEventListener('click', () => {
+    closePostFormButton?.addEventListener('click', async () => {
         if (activeDownloadUploadController && !activeDownloadUploadController.signal.aborted) {
             if (!activeDownloadUploadCanCancel) {
                 cancelActiveDownloadUpload();
                 return;
             }
-            if (!window.confirm('O envio ainda está em andamento. Deseja cancelar o upload e fechar a janela?')) {
+            const confirmed = await showConfirmModal(
+                'O envio ainda está em andamento. Deseja cancelar o upload e fechar a janela?',
+                {
+                    title: 'Cancelar envio?',
+                    confirmText: 'Cancelar envio',
+                    cancelText: 'Continuar enviando'
+                }
+            );
+            if (!confirmed) {
                 return;
             }
             cancelActiveDownloadUpload({ closeModal: true });
