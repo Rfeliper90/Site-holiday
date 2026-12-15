@@ -4119,7 +4119,7 @@ async function renderProfileData(result) {
                 && selectedRankIds.has(normalizeRankOrderKey(betaRank.id));
             const currentRank = betaIsSelected
                 ? betaRank
-                : result.rankComplete.automatic || result.rankComplete.automaticCompleted;
+                : result.rankComplete.automaticCompleted || result.rankComplete.automatic;
             
             // Se houver um rank customizado com o mesmo nome, usar suas cores/metadata para o badge automático.
             const autoRankName = String(autoRank?.name || '').trim().toLowerCase();
@@ -4162,11 +4162,12 @@ async function renderProfileData(result) {
             }
         }
 
-        // Usar o elo automático atual; a conquista concluída fica no histórico.
-        if (result.rankComplete?.automatic?.name) {
-            window.currentUserEloName = String(result.rankComplete.automatic.name || '').trim().toLowerCase();
-        } else if (result.rankComplete?.automaticCompleted?.name) {
+        // Usar a última conquista automática realmente concluída para a exibição do elo.
+        // Isso evita mostrar a próxima progressão (futura) ao lado do perfil.
+        if (result.rankComplete?.automaticCompleted?.name) {
             window.currentUserEloName = String(result.rankComplete.automaticCompleted.name || '').trim().toLowerCase();
+        } else if (result.rankComplete?.automatic?.name) {
+            window.currentUserEloName = String(result.rankComplete.automatic.name || '').trim().toLowerCase();
         }
 
         // Admin button
@@ -4300,8 +4301,8 @@ function refreshPrimaryRankBadge() {
     }
 
     if (!rankParaExibir || !rankParaExibir.name) {
-        const autoRank = result.rankComplete?.automatic
-            || result.rankComplete?.automaticCompleted
+        const autoRank = result.rankComplete?.automaticCompleted
+            || result.rankComplete?.automatic
             || (result.rank?.isCustom !== true && !isFounderAchievementRank(result.rank) ? result.rank : null);
         if (autoRank && autoRank.name) {
             rankParaExibir = autoRank;
@@ -4670,14 +4671,16 @@ function renderRankHistory(history, rankProgress = {}) {
         'membro lendário', 'membro mítico', 'membro transcendente', 'membro eterno', 'membro imortal'
     ]);
 
-    // CONQUISTAS: usar o elo automático atual, não o último elo concluído.
+    // CONQUISTAS: usar o rank já resolvido pelo backend/loader como referência principal.
+    // Evitar trocar essa referência para a próxima progressão automática (ex.: Membro Novato)
+    // quando a conta já está em Membro Inicial ou outro rank concluído.
     const autoEloName = String(window.currentUserEloName || '').trim().toLowerCase();
-    const preferredCurrentRank = currentRankComplete?.automatic
-        || currentRankComplete?.automaticCompleted
+    const preferredCompletedRank = currentRankComplete?.automaticCompleted
+        || currentRankComplete?.automatic
         || null;
-    const eloAtual = preferredCurrentRank
-        ? (findAutoProgressionRankByName(String(preferredCurrentRank.name || '').trim().toLowerCase())
-            || preferredCurrentRank)
+    const eloAtual = preferredCompletedRank
+        ? (findAutoProgressionRankByName(String(preferredCompletedRank.name || '').trim().toLowerCase())
+            || preferredCompletedRank)
         : (autoEloName
             ? (conquistasAutomaticas.find(rank => normalizeAchievementNameKey(rank.name || '') === autoEloName)
                 || findAutoProgressionRankByName(autoEloName)
@@ -5294,8 +5297,6 @@ function renderRankHistory(history, rankProgress = {}) {
             console.warn('[renderMilestoneCard] Invalid rank, skipping:', rank);
             return '';
         }
-        const rankNameLower = String(rank?.name || '').trim().toLowerCase();
-
         const rankName = normalizeBrokenUtf8Text(rank?.name || '');
         const rankDescription = normalizeBrokenUtf8Text(rank?.description || rank?.customText || '');
         const safeRankColor = normalizeHexColorForUi(rank?.color, '#EC4899');
@@ -5310,9 +5311,8 @@ function renderRankHistory(history, rankProgress = {}) {
         const canSelect = showSelectionCheckbox && Boolean(rankOrderKey) && isSelectableVisibleRank;
         const isSelectedForDisplay = canSelect && isRankSelectedForDisplay(rank);
         const checkboxColor = safeRankColor;
-        const shouldAutoCheckMilestone = isSelectedForDisplay && ['membro beta', 'membro inicial', 'membro novato', 'membro ativo', 'membro iniciado'].includes(rankNameLower);
         const checkboxHtml = canSelect
-            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${shouldAutoCheckMilestone ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
+            ? `<input type="checkbox" class="rank-checkbox" data-rank-id="${rankIdNumber}" data-rank-name="${String(rank?.name || '').trim()}" data-rank-group="${rankGroup}" data-rank-color="${checkboxColor}" ${isSelectedForDisplay ? 'checked' : ''} style="--rank-checkbox-color: ${checkboxColor}; position: absolute; top: 8px; right: 8px; z-index: 3; width: 20px; height: 20px; cursor: pointer; background: rgba(3,7,18,0.92); border: 1px solid ${checkboxColor}; border-radius: 4px; box-shadow: 0 0 0 1px ${checkboxColor}66, 0 0 8px ${checkboxColor}55;">`
             : '';
         const status = achieved ? 'completed' : 'available';
         const badgeColor = achieved ? '#FFFFFF' : safeRankColor;
@@ -5921,7 +5921,6 @@ function setupSelectedRanksDragAndDrop(display) {
 
     const canMoveBadge = (badge) => {
         if (!badge) return false;
-        if (badge.dataset.progressionPinned === '1') return false;
         const isFixed = badge.dataset.fixed === '1';
         return canOrderFixedRanks || !isFixed;
     };
@@ -6143,42 +6142,12 @@ async function loadSelectedRanksDisplay() {
         );
         const profileResult = window.currentProfileRenderResult || {};
         const currentProgressionRank = !hasBetaProgressionOverrideSelected
-            ? profileResult?.rankComplete?.automatic
-                || profileResult?.rankComplete?.automaticCompleted
+            ? profileResult?.rankComplete?.automaticCompleted
+                || profileResult?.rankComplete?.automatic
                 || (profileResult?.rank?.isCustom !== true ? profileResult?.rank : null)
             : null;
         const currentProgressionName = String(currentProgressionRank?.name || '').trim();
         const currentProgressionNameKey = normalizeAchievementNameKey(currentProgressionName);
-        const automaticProgressionBadgeNames = new Set([
-            'membro inicial', 'membro novato', 'membro iniciado', 'membro aprendiz',
-            'membro experiente', 'membro adepto', 'membro especialista', 'membro mestre',
-            'grande mestre', 'membro lendário', 'membro mítico', 'membro transcendente',
-            'membro eterno', 'membro imortal'
-        ].map(normalizeAchievementNameKey));
-        orderedSelectedRanks = orderedSelectedRanks.filter((rank) => {
-            const rankNameKey = normalizeAchievementNameKey(rank?.name || '');
-            const isAutomaticProgressionBadge = automaticProgressionBadgeNames.has(rankNameKey)
-                || String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY;
-            if (hasBetaProgressionOverrideSelected) {
-                return rankNameKey === normalizeAchievementNameKey('Membro Beta')
-                    || !isAutomaticProgressionBadge;
-            }
-            return !isAutomaticProgressionBadge || rankNameKey === currentProgressionNameKey;
-        });
-        const progressionNameToPin = hasBetaProgressionOverrideSelected
-            ? normalizeAchievementNameKey('Membro Beta')
-            : currentProgressionNameKey;
-        if (progressionNameToPin) {
-            const progressionIndex = orderedSelectedRanks.findIndex((rank) =>
-                normalizeAchievementNameKey(rank?.name || '') === progressionNameToPin
-                    || (!hasBetaProgressionOverrideSelected
-                        && String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY)
-            );
-            if (progressionIndex >= 0) {
-                const [progressionRank] = orderedSelectedRanks.splice(progressionIndex, 1);
-                orderedSelectedRanks.push(progressionRank);
-            }
-        }
         const progressionAlreadySelected = Boolean(currentProgressionNameKey)
             && orderedSelectedRanks.some((rank) =>
                 normalizeAchievementNameKey(rank?.name || '') === currentProgressionNameKey
@@ -6188,17 +6157,16 @@ async function loadSelectedRanksDisplay() {
             && !progressionAlreadySelected
             ? currentProgressionRank
             : null;
+        const progressionRankCanBeOrdered = Boolean(
+            canOrderFixedRanks
+            && progressionRankForStrip
+            && orderedSelectedRanks.length > 0
+        );
         const displayedRanksCount = orderedSelectedRanks.length + Number(Boolean(progressionRankForStrip));
-        const movableRanksCount = orderedSelectedRanks.filter((rank) => {
-            const rankNameKey = normalizeAchievementNameKey(rank?.name || '');
-            const isPinnedProgressionBadge = rankNameKey === normalizeAchievementNameKey('Membro Beta')
-                || rankNameKey === currentProgressionNameKey
-                || String(rank?.id || '').trim() === FIXED_AUTO_RANK_KEY;
-            return !isPinnedProgressionBadge && (canOrderFixedRanks || !isFixedRankEntry(rank));
-        }).length;
+        const movableRanksCount = orderedSelectedRanks.filter((rank) => canOrderFixedRanks || !isFixedRankEntry(rank)).length;
         // CORREÇÃO: Verificar permissão + ter pelo menos 2 conquistas
         const shouldShowOrderButton = canOrderFixedRanks
-            && movableRanksCount >= 2;
+            && movableRanksCount + Number(progressionRankCanBeOrdered) >= 2;
 
         if (!shouldShowOrderButton && isRankOrderMode) {
             isRankOrderMode = false;
@@ -6274,21 +6242,13 @@ async function loadSelectedRanksDisplay() {
                 if (!rankId || !rank?.name) return '';  // Evitar badges vazios
                 const rankName = String(rank.name || '').trim();
                 if (!rankName) return '';  // Evitar badge sem nome
-                const rankNameKey = normalizeAchievementNameKey(rankName);
-                const isCurrentProgressionBadge = currentProgressionNameKey
-                    && rankNameKey === currentProgressionNameKey;
-                const isPinnedProgressionBadge = isCurrentProgressionBadge
-                    || rankNameKey === normalizeAchievementNameKey('Membro Beta')
-                    || rankId.trim() === FIXED_AUTO_RANK_KEY;
-                const isFixed = fixedIds.has(rankKey) || isPinnedProgressionBadge;
-                const canMove = !isPinnedProgressionBadge && (canOrderFixedRanks || !isFixed);
+                const isFixed = fixedIds.has(rankKey);
+                const canMove = canOrderFixedRanks || !isFixed;
                 const showDragHandle = isRankOrderMode && shouldShowOrderButton && canMove;
-                const lockTitle = isRankOrderMode && !canMove
-                    ? isPinnedProgressionBadge
-                        ? 'Conquista de progressão fica sempre por último'
-                        : 'Conquista fixa não pode ser movida'
-                    : '';
+                const lockTitle = isRankOrderMode && !canMove ? 'Conquista fixa não pode ser movida' : '';
                 const tooltipText = lockTitle || resolveRankBadgeTooltip(rank);
+                const isCurrentProgressionBadge = currentProgressionNameKey
+                    && normalizeAchievementNameKey(rankName) === currentProgressionNameKey;
                 const safeColor = String(
                     (isCurrentProgressionBadge
                         ? currentProgressionNameKey === normalizeAchievementNameKey('Membro Inicial')
@@ -6314,7 +6274,7 @@ async function loadSelectedRanksDisplay() {
                     : '';
 
                 return `
-                <div class="selected-conquista-badge${tooltipClass}" data-rank-id="${rankId}" data-fixed="${isFixed ? '1' : '0'}" data-progression-pinned="${isPinnedProgressionBadge ? '1' : '0'}"${tooltipAttr} style="
+                <div class="selected-conquista-badge${tooltipClass}" data-rank-id="${rankId}" data-fixed="${isFixed ? '1' : '0'}"${tooltipAttr} style="
                     border-color: ${safeColor};
                     color: ${safeColor};
                     background-color: ${safeColor}33;
@@ -6346,8 +6306,13 @@ async function loadSelectedRanksDisplay() {
                 const progressionTooltipAttr = progressionTooltip
                     ? ` data-tooltip="${escapeHtmlAttributeValue(progressionTooltip)}"`
                     : '';
+                const progressionRankId = progressionRankCanBeOrdered ? FIXED_AUTO_RANK_KEY : '';
+                const progressionIsFixed = progressionRankCanBeOrdered ? '1' : '0';
+                const progressionDragHandle = isRankOrderMode && shouldShowOrderButton && progressionRankCanBeOrdered
+                    ? '<span class="rank-drag-handle" aria-hidden="true">::</span>'
+                    : '';
                 progressionBadgeHtml = `
-                    <div class="selected-conquista-badge${progressionTooltip ? ' tooltip-theme' : ''}" data-profile-progression="display-only" data-rank-id="" data-fixed="1" data-progression-pinned="1"${progressionTooltipAttr} style="
+                    <div class="selected-conquista-badge${progressionTooltip ? ' tooltip-theme' : ''}" data-profile-progression="${progressionRankCanBeOrdered ? 'orderable' : 'display-only'}" data-rank-id="${progressionRankId}" data-fixed="${progressionIsFixed}"${progressionTooltipAttr} style="
                         border-color: ${progressionColor};
                         color: ${progressionColor};
                         background-color: ${progressionColor}33;
@@ -6356,11 +6321,12 @@ async function loadSelectedRanksDisplay() {
                         gap: 8px;
                     ">
                         <span>${escapeHtml(currentProgressionName)}</span>
+                        ${progressionDragHandle}
                     </div>
                 `;
             }
 
-            display.innerHTML = html + progressionBadgeHtml;
+            display.innerHTML = progressionBadgeHtml + html;
             if (!html.trim() && !progressionBadgeHtml.trim()) {
                 display.innerHTML = '';
                 section.style.display = 'none';
@@ -6387,7 +6353,7 @@ async function loadSelectedRanksDisplay() {
             }
 
             const hasFixedInUnifiedStrip = canOrderFixedRanks
-                && (orderedSelectedRanks.some((rank) => isFixedRankEntry(rank)) || Boolean(progressionRankForStrip));
+                && (orderedSelectedRanks.some((rank) => isFixedRankEntry(rank)) || progressionRankCanBeOrdered);
             syncUnifiedRankStripMode(Boolean(hasFixedInUnifiedStrip || progressionBadgeHtml || betaIsSelectedInStrip));
             setupSelectedRanksDragAndDrop(display);
             
