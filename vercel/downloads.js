@@ -7,6 +7,8 @@ let globalDownloadUploadsEnabled = false;
 let showingFavoritesOnly = false;
 let filteredDownloadsCache = [];
 let currentDownloadsPage = 1;
+let activeDownloadUploadController = null;
+let activeDownloadUploadCanCancel = false;
 const DOWNLOADS_PER_PAGE = 15;
 const ANIMATED_PROFILE_CARD_THEMES = [
     'theme-aurora',
@@ -4658,6 +4660,33 @@ function hideDownloadUploadProgress() {
     if (panel) panel.style.display = 'none';
 }
 
+function setDownloadUploadCancelable(canCancel) {
+    activeDownloadUploadCanCancel = Boolean(canCancel && activeDownloadUploadController);
+    const cancelButton = document.getElementById('cancelDownloadUpload');
+    if (cancelButton) {
+        cancelButton.hidden = !activeDownloadUploadCanCancel;
+        cancelButton.disabled = !activeDownloadUploadCanCancel;
+    }
+}
+
+function cancelActiveDownloadUpload({ closeModal = false } = {}) {
+    if (!activeDownloadUploadController || activeDownloadUploadController.signal.aborted) return false;
+    if (!activeDownloadUploadCanCancel) {
+        showNotification('O envio ou a publicação está na etapa final. Aguarde a conclusão antes de fechar.', 'warning');
+        return false;
+    }
+
+    setDownloadUploadCancelable(false);
+    updateDownloadUploadProgress(
+        'Cancelando envio...',
+        'Limpando as partes já enviadas.',
+        0
+    );
+    activeDownloadUploadController.abort();
+    if (closeModal) closePostDownloadModal();
+    return true;
+}
+
 async function submitDownload() {
     const name = document.getElementById('downloadName').value.trim();
     const description = document.getElementById('downloadDesc').value;
@@ -4685,6 +4714,9 @@ async function submitDownload() {
     const totalFileBytes = fileEntries.reduce((total, entry) => total + (Number(entry.file?.size) || 0), 0);
     const submitButton = document.querySelector('#postDownloadForm button[type="submit"]');
     const originalButtonText = submitButton?.textContent || '';
+    const uploadController = fileEntries.length > 0 ? new AbortController() : null;
+    activeDownloadUploadController = uploadController;
+    setDownloadUploadCancelable(Boolean(uploadController));
     if (submitButton) {
         submitButton.disabled = true;
         if (fileEntries.length > 0) submitButton.textContent = 'Enviando arquivo...';
@@ -4715,19 +4747,22 @@ async function submitDownload() {
                 `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`,
                 totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0
             );
+            setDownloadUploadCancelable(true);
             const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
                 const fileBytes = Number(file.size) || 0;
                 const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
                 const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
                 let fileFraction = fileProgress * 0.9;
-                let status = 'Enviando arquivo em partes...';
+                let status = 'Enviando partes simultaneamente...';
                 let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
 
                 if (progress.phase === 'assembling') {
+                    setDownloadUploadCancelable(false);
                     fileFraction = 0.9 + (fileProgress * 0.09);
                     status = 'Montando arquivo no servidor...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
                 } else if (progress.phase === 'complete') {
+                    setDownloadUploadCancelable(false);
                     fileFraction = 0.99;
                     status = 'Arquivo pronto. Continuando...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} concluído`;
@@ -4739,7 +4774,17 @@ async function submitDownload() {
                     ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
                     : 0;
                 updateDownloadUploadProgress(status, details, Math.min(99, overallPercent));
-            });
+            }, { signal: uploadController.signal });
+            if (uploadResponse?.canceled) {
+                hideDownloadUploadProgress();
+                await cleanupUnattachedR2Uploads(uploadedFileIds);
+                uploadedFileIds.length = 0;
+                const postModal = document.getElementById('postDownloadModal');
+                if (postModal?.style.display !== 'none') {
+                    showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
+                }
+                return;
+            }
             if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                 throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
             }
@@ -4755,6 +4800,7 @@ async function submitDownload() {
         }
 
         if (fileEntries.length > 0) {
+            setDownloadUploadCancelable(false);
             updateDownloadUploadProgress('Publicando download no site...', 'Finalizando a postagem...', 99);
         }
         const response = await AuthAPI.createDownload(name, description, { links, isAdult, membersOnly });
@@ -4792,6 +4838,10 @@ async function submitDownload() {
         errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
         errorDiv.style.display = 'block';
     } finally {
+        if (activeDownloadUploadController === uploadController) {
+            activeDownloadUploadController = null;
+            setDownloadUploadCancelable(false);
+        }
         if (submitButton) {
             submitButton.disabled = false;
             submitButton.textContent = originalButtonText;
@@ -5140,6 +5190,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const postButton = document.getElementById('btnPostDownload');
     const closePostFormButton = document.getElementById('closeBtnPostForm');
+    const cancelDownloadUploadButton = document.getElementById('cancelDownloadUpload');
     const postModal = document.getElementById('postDownloadModal');
 
     postButton?.addEventListener('click', () => {
@@ -5154,7 +5205,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     closePostFormButton?.addEventListener('click', () => {
+        if (activeDownloadUploadController && !activeDownloadUploadController.signal.aborted) {
+            if (!activeDownloadUploadCanCancel) {
+                cancelActiveDownloadUpload();
+                return;
+            }
+            if (!window.confirm('O envio ainda está em andamento. Deseja cancelar o upload e fechar a janela?')) {
+                return;
+            }
+            cancelActiveDownloadUpload({ closeModal: true });
+            return;
+        }
         closePostDownloadModal();
+    });
+    cancelDownloadUploadButton?.addEventListener('click', () => {
+        cancelActiveDownloadUpload();
     });
 
     // Não fechar ao clicar fora do conteúdo (fechar apenas no X).
