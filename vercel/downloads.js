@@ -29,7 +29,8 @@ const ANIMATED_PROFILE_CARD_THEMES = [
 const ENABLE_ANIMATED_DOWNLOAD_CARDS = true;
 
 const MAX_DOWNLOAD_LINKS = 3;
-const MAX_DOWNLOAD_FILE_BYTES = 500 * 1024 * 1024;
+const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 2048;
+let maxDownloadUploadFileBytes = MAX_DOWNLOAD_UPLOAD_SIZE_MB * 1024 * 1024;
 const PROFILE_TAGLINE_MAX_LENGTH = 100;
 const DOWNLOAD_FILE_ACCEPT = [
     '.apk', '.exe', '.msi', '.zip', '.rar', '.7z', '.war',
@@ -1336,14 +1337,14 @@ function buildPostLinkRowHtml(withRemoveButton = true) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo at&eacute; 500MB</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Limite de envio configurado pelo servidor</small>
             </div>
 
             <div class="download-file-picker" hidden>
                 <input type="file" class="downloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
-                <small class="download-file-hint">Máx.: 500MB</small>
+                <small class="download-file-hint">Limite configurado pelo servidor</small>
             </div>
         </div>
     `;
@@ -1510,8 +1511,8 @@ function bindPostLinkRow(row) {
 
     fileInput?.addEventListener('change', () => {
         const file = fileInput?.files?.[0] || null;
-        if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-            showNotification('Arquivo muito grande (máximo 500MB).', 'error');
+        if (file && Number(file.size || 0) > maxDownloadUploadFileBytes) {
+            showNotification(`Arquivo muito grande (máximo ${getDownloadUploadLimitLabel()}).`, 'error');
             fileInput.value = '';
         } else if (file && useFileToggle) {
             useFileToggle.checked = true;
@@ -1607,11 +1608,22 @@ function syncDownloadUploadPermissionUi() {
             hint.textContent = '';
             hint.style.cssText = '';
         } else {
-            hint.textContent = 'Arquivo até 500MB';
+            hint.textContent = `Arquivo até ${getDownloadUploadLimitLabel()}`;
             hint.hidden = false;
             hint.style.cssText = 'color:rgba(255,255,255,.65);font-weight:600;';
         }
     });
+
+    document.querySelectorAll('.download-file-hint, .edit-download-file-picker .download-file-hint').forEach((hint) => {
+        if (!hint.textContent.includes('Arquivo atual salvo')) {
+            hint.textContent = `Máx.: ${getDownloadUploadLimitLabel()}`;
+        }
+    });
+}
+
+function getDownloadUploadLimitLabel() {
+    const maxMb = Math.floor(maxDownloadUploadFileBytes / (1024 * 1024));
+    return maxMb >= 1024 ? `${(maxMb / 1024).toFixed(maxMb % 1024 === 0 ? 0 : 1)}GB` : `${maxMb}MB`;
 }
 
 function ensureDownloadUploadUnavailableTooltip() {
@@ -1845,8 +1857,13 @@ function setupFormatHelpTooltip() {
 // Carregar usuário autenticado ao abrir página
 async function loadGlobalDownloadUploadsSetting() {
     try {
-        const response = await AuthAPI.getDownloadUploadSettings();
+        const response = await AuthAPI.getCurrentDownloadUploadSettings();
         globalDownloadUploadsEnabled = response?.success === true && response.enabled === true;
+        const maxFileSizeMb = Number(response?.maxFileSizeMb);
+        if (response?.success === true && Number.isInteger(maxFileSizeMb)
+            && maxFileSizeMb >= 1 && maxFileSizeMb <= MAX_DOWNLOAD_UPLOAD_SIZE_MB) {
+            maxDownloadUploadFileBytes = maxFileSizeMb * 1024 * 1024;
+        }
         syncDownloadUploadPermissionUi();
     } catch {
         globalDownloadUploadsEnabled = false;
@@ -4093,13 +4110,13 @@ function showEditDownloadForm(download) {
                         Enviar arquivo
                     </label>
                 </div>
-                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Arquivo até 500MB</small>
+                <small style="color: rgba(255,255,255,0.65); font-weight: 600;">Limite de envio configurado pelo servidor</small>
             </div>
             <div class="download-file-picker edit-download-file-picker" ${useFile ? '' : 'hidden'}>
                 <input type="file" class="editDownloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn edit-download-file-btn">Escolher arquivo</button>
                 <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(normalizedUrl.split('/').pop() || 'Arquivo atual mantido') : 'Nenhum arquivo escolhido'}</span>
-                <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'Máx.: 500MB'}</small>
+                <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'Limite configurado pelo servidor'}</small>
             </div>
         `;
         row.querySelector('.editDownloadLinkInput').value = useLink ? normalizedUrl : '';
@@ -4205,8 +4222,8 @@ function showEditDownloadForm(download) {
 
         fileInput?.addEventListener('change', () => {
             const file = fileInput?.files?.[0] || null;
-            if (file && Number(file.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                showNotification('Arquivo muito grande (máximo 500MB).', 'error');
+            if (file && Number(file.size || 0) > maxDownloadUploadFileBytes) {
+                showNotification(`Arquivo muito grande (máximo ${getDownloadUploadLimitLabel()}).`, 'error');
                 fileInput.value = '';
             }
             ensureAtLeastOneMode('file');
@@ -4357,8 +4374,8 @@ function showEditDownloadForm(download) {
                     if (!Boolean(globalDownloadUploadsEnabled)) {
                         throw new Error('Essa opção está indisponivel no momento');
                     }
-                    if (Number(file?.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                        throw new Error('Arquivo muito grande. Limite de 500MB para uploads de download.');
+                    if (Number(file?.size || 0) > maxDownloadUploadFileBytes) {
+                        throw new Error(`Arquivo muito grande. Limite de ${getDownloadUploadLimitLabel()} para uploads de download.`);
                     }
 
                     const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
@@ -4684,8 +4701,8 @@ async function submitDownload() {
             }
 
             const file = entry.file;
-            if (Number(file?.size || 0) > MAX_DOWNLOAD_FILE_BYTES) {
-                throw new Error('Arquivo muito grande. Limite de 500MB para uploads de download.');
+            if (Number(file?.size || 0) > maxDownloadUploadFileBytes) {
+                throw new Error(`Arquivo muito grande. Limite de ${getDownloadUploadLimitLabel()} para uploads de download.`);
             }
             const inferredFormat = inferCompactFormatFromFilename(file?.name || '');
             if (inferredFormat === 'outro') {
