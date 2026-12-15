@@ -1,9 +1,9 @@
-<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel Admin - HOLIDAY Guild</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261204-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2128,6 +2128,166 @@
             outline: none;
             box-shadow: 0 0 0 2px color-mix(in srgb, var(--option-accent, #EC4899) 48%, transparent);
         }
+
+        #trophies-tab input:not([type="checkbox"]):not([type="file"]),
+        #trophies-tab textarea {
+            min-height: 40px;
+            padding: 10px 12px;
+            border: 1px solid rgba(167, 139, 250, 0.52);
+            border-radius: 9px;
+            background: linear-gradient(135deg, rgba(10, 8, 30, 0.88), rgba(24, 15, 52, 0.86));
+            color: #F8FAFC;
+            font: 500 13px 'Outfit', sans-serif;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.16);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        #trophies-tab select {
+            min-height: 40px;
+            padding: 10px 38px 10px 12px;
+            border: 1px solid rgba(167, 139, 250, 0.52);
+            border-radius: 9px;
+            background-color: rgba(10, 8, 30, 0.88);
+            color: #F8FAFC;
+            font: 500 13px 'Outfit', sans-serif;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.16);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+
+        #trophies-tab input:not([type="checkbox"]):not([type="file"]):focus-visible,
+        #trophies-tab textarea:focus-visible,
+        #trophies-tab select:focus-visible {
+            outline: none;
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18), 0 0 18px rgba(124, 58, 237, 0.2);
+        }
+
+        #trophies-tab input::placeholder,
+        #trophies-tab textarea::placeholder {
+            color: rgba(226, 232, 240, 0.48);
+        }
+
+        #trophies-tab textarea {
+            min-height: 92px;
+            resize: vertical;
+        }
+
+        #trophies-tab input[type="file"] {
+            width: 100%;
+            min-height: 42px;
+            padding: 6px;
+            border: 1px dashed rgba(236, 72, 153, 0.5);
+            border-radius: 9px;
+            background: rgba(10, 8, 30, 0.72);
+            color: rgba(248, 250, 252, 0.78);
+            font: 500 12px 'Outfit', sans-serif;
+        }
+
+        #trophies-tab input[type="file"]::file-selector-button,
+        #trophies-tab input[type="file"]::-webkit-file-upload-button {
+            margin-right: 10px;
+            padding: 8px 12px;
+            border: 1px solid rgba(244, 114, 182, 0.55);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #7C3AED, #DB2777);
+            color: #fff;
+            font: 600 12px 'Outfit', sans-serif;
+            cursor: pointer;
+        }
+
+        #trophies-tab .trophy-user-link-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 9px;
+            background: rgba(236, 72, 153, 0.07);
+            color: #FBCFE8;
+            font-size: 13px;
+            line-height: 1.45;
+            cursor: pointer;
+        }
+
+        #trophies-tab .trophy-user-link-option input[type="checkbox"] {
+            margin-top: 1px;
+        }
+
+        #trophies-tab .trophy-user-link-help {
+            margin: -6px 0 0;
+            color: rgba(226, 232, 240, 0.62);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        #trophies-tab button {
+            min-height: 38px;
+            padding: 9px 14px;
+            border: 1px solid rgba(244, 114, 182, 0.5);
+            border-radius: 9px;
+            background: linear-gradient(135deg, #DB2777, #6D28D9);
+            color: #fff;
+            font: 600 12px 'Outfit', sans-serif;
+            box-shadow: 0 7px 18px rgba(107, 40, 217, 0.24);
+            cursor: pointer;
+            transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        #trophies-tab button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.1);
+            box-shadow: 0 9px 22px rgba(219, 39, 119, 0.25);
+        }
+
+        #trophies-tab button:focus-visible {
+            outline: 2px solid #F9A8D4;
+            outline-offset: 2px;
+        }
+
+        #trophies-tab button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        #trophies-tab #cancelTrophyEditBtn {
+            border-color: rgba(203, 213, 225, 0.3);
+            background: rgba(71, 85, 105, 0.58);
+            box-shadow: none;
+        }
+
+        #trophies-tab [data-delete-trophy] {
+            border-color: rgba(248, 113, 113, 0.6);
+            background: linear-gradient(135deg, #B91C1C, #7F1D1D);
+            box-shadow: 0 7px 18px rgba(127, 29, 29, 0.22);
+        }
+
+        #trophies-tab .trophy-visibility-search {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+        }
+
+        #trophies-tab .admin-section p[role="status"] {
+            color: rgba(226, 232, 240, 0.78);
+            font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+            #trophies-tab .admin-section {
+                padding: 14px;
+            }
+
+            #trophies-tab .trophy-visibility-search {
+                grid-template-columns: 1fr;
+            }
+
+            #trophies-tab #whatsappTrophyGlobalVisibility {
+                width: 100%;
+                min-width: 0 !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -2156,10 +2316,12 @@
             <button class="tab-btn" data-tab="events" data-admin-tab-access="events" hidden>Eventos<small>Gerenciamento manual</small></button>
             <button class="tab-btn" data-tab="achievement-editor" data-admin-tab-access="appearance" hidden>Aparencia<small>Visual e animacao</small></button>
             <button class="tab-btn" data-tab="users" data-admin-tab-access="users" hidden>Usuarios<small>Conquistas e acoes da conta</small></button>
+            <button class="tab-btn" data-tab="trophies" data-owner-only="1" hidden>Troféus<small>Criar e conceder</small></button>
             <button class="tab-btn" data-tab="account" data-admin-tab-access="account" hidden>Conta do usuário<small>Opções de login</small></button>
             <button class="tab-btn" data-tab="sendmail" data-admin-tab-access="sendmail" hidden>Sendmail<small>Email manual e verificacoes</small></button>
             <button class="tab-btn" data-tab="staff-hierarchy" data-admin-tab-access="staffHierarchy" data-hierarchy-view="1" hidden>Hierarquia<small>Staff e niveis</small></button>
             <button class="tab-btn" data-tab="post-permissions" data-admin-tab-access="postPermissions" hidden>Permissoes<small>Downloads e acessos</small></button>
+            <button class="tab-btn" data-tab="download-upload-limit" data-admin-tab-access="postPermissions" hidden>Limite upload<small>Tamanho e disponibilidade</small></button>
             <button class="tab-btn" data-tab="navbar" data-admin-tab-access="navbar" hidden>Navbar<small>Links e descrições</small></button>
             <button class="tab-btn" data-tab="bans" data-admin-tab-access="bans" hidden>Moderacao<small>Banimentos e suspensoes</small></button>
             <button class="tab-btn" data-tab="suspended-posts" data-admin-tab-access="suspendedPosts" hidden>Postagens Suspensas<small>Revisar e gerenciar</small></button>
@@ -2472,6 +2634,154 @@
             </div>
         </div>
 
+        <div id="trophies-tab" class="tab-content" data-owner-only="1" hidden>
+            <div class="admin-tab-intro">
+                <h2>Troféus</h2>
+                <p>Crie troféus com imagem, conceda-os manualmente ou configure a concessão automática por e-mail verificado e participação no WhatsApp confirmada por você.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Concessão manual</span>
+                    <span class="admin-tab-tag">E-mail verificado</span>
+                    <span class="admin-tab-tag">WhatsApp confirmado pelo admin</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Eventos de entrada</h2>
+                <p style="color:rgba(255,255,255,.72);font-size:13px;line-height:1.6;">Escolha um troféu existente e o período do evento. Contas criadas nessas datas recebem o troféu; quem já se cadastrou no período também será contemplado.</p>
+                <form id="trophyEntryEventForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Nome do evento
+                        <input id="trophyEntryEventName" type="text" maxlength="100" required placeholder="Ex.: Evento de boas-vindas">
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Troféu da recompensa
+                        <select id="trophyEntryEventAward" required>
+                            <option value="">Selecione um troféu existente</option>
+                        </select>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Data de início
+                        <input id="trophyEntryEventStart" type="date" required>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Data de término
+                        <input id="trophyEntryEventEnd" type="date" required>
+                    </label>
+                    <button id="createTrophyEntryEventBtn" type="submit" style="grid-column:1/-1;">Criar evento de entrada</button>
+                </form>
+                <p id="trophyEntryEventMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div style="margin-top:16px;border-top:1px solid rgba(236,72,153,.22);padding-top:14px;">
+                    <h3 style="margin:0 0 8px;color:#FBCFE8;font-size:15px;">Eventos criados</h3>
+                    <div id="trophyEntryEventsList" style="display:grid;gap:10px;">Carregando eventos...</div>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Exibição do vínculo do WhatsApp</h2>
+                <p style="color:rgba(255,255,255,.72);font-size:13px;line-height:1.6;">O padrão global vale para todos os usuários. Você pode criar exceções individuais para mostrar ou ocultar o campo em cada perfil.</p>
+                <form id="whatsappTrophyVisibilityForm" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                    <label for="whatsappTrophyGlobalVisibility" style="color:#FBCFE8;font-size:13px;">Padrão global</label>
+                    <select id="whatsappTrophyGlobalVisibility" style="min-width:220px;">
+                        <option value="show">Mostrar para todos</option>
+                        <option value="hide">Ocultar para todos</option>
+                    </select>
+                    <button id="saveWhatsappTrophyVisibilityBtn" type="submit">Salvar padrão</button>
+                </form>
+                <p id="whatsappTrophyVisibilityMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div class="trophy-visibility-search">
+                    <label for="whatsappTrophyVisibilitySearch" style="grid-column:1/-1;color:#FBCFE8;font-size:13px;">Exceção individual</label>
+                    <input id="whatsappTrophyVisibilitySearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="min-width:0;box-sizing:border-box;">
+                    <button id="searchWhatsappTrophyVisibilityBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="whatsappTrophyVisibilitySearchMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="whatsappTrophyVisibilityResults"></div>
+            </div>
+            <div class="admin-section">
+                <h2 id="trophyFormTitle">Criar troféu</h2>
+                <form id="trophyForm" style="display:grid;gap:12px;">
+                    <input id="trophyName" type="text" maxlength="60" required placeholder="Nome do troféu" style="width:100%;box-sizing:border-box;">
+                    <textarea id="trophyDescription" maxlength="240" placeholder="Descrição (opcional)" style="width:100%;box-sizing:border-box;min-height:70px;"></textarea>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Imagem do troféu
+                        <input id="trophyImageUrl" type="text" maxlength="1000" placeholder="URL HTTPS ou caminho da imagem existente" style="width:100%;box-sizing:border-box;">
+                        <input id="trophyImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        <small style="color:rgba(255,255,255,.62);">PNG, JPG, WEBP ou GIF; máximo de 5 MB.</small>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Concessão automática
+                        <select id="trophyAutoRule" style="width:100%;box-sizing:border-box;">
+                            <option value="manual_only">Somente concessão manual</option>
+                            <option value="email_verified">E-mail verificado</option>
+                            <option value="whatsapp_confirmed">WhatsApp confirmado por mim</option>
+                            <option value="site_and_whatsapp">E-mail verificado + WhatsApp confirmado por mim</option>
+                        </select>
+                    </label>
+                    <label class="trophy-user-link-option">
+                        <input id="trophyAllowUserLink" type="checkbox">
+                        Permitir que o titular adicione um link a este troféu
+                    </label>
+                    <div id="trophyUserLinkSettings" hidden style="display:grid;gap:10px;padding:12px;border:1px solid rgba(236,72,153,.28);border-radius:10px;background:rgba(15,8,35,.48);">
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Título da janela <small style="color:rgba(255,255,255,.62);">Use {name} para inserir o nome do troféu.</small>
+                            <input id="trophyLinkDialogTitle" type="text" maxlength="120" value="Link do troféu: {name}" placeholder="Troféu: {name}" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Texto abaixo do título
+                            <textarea id="trophyLinkDialogHelp" maxlength="240" placeholder="Orientação para o usuário..." style="width:100%;box-sizing:border-box;min-height:54px;"></textarea>
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Rótulo do campo de link
+                            <input id="trophyLinkInputLabel" type="text" maxlength="80" value="Seu link HTTPS" placeholder="Ex.: Coloque seu link do Char Page aqui" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label class="trophy-user-link-option">
+                            <input id="trophyLinkValidationEnabled" type="checkbox">
+                            Restringir o link a um domínio e página específicos
+                        </label>
+                        <div id="trophyPageValidationFields" hidden style="display:grid;gap:10px;padding:10px;border-radius:8px;background:rgba(4,4,18,.4);">
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Domínio permitido
+                                <input id="trophyLinkAllowedHost" type="text" maxlength="253" placeholder="account.aq.com" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Caminho permitido
+                                <input id="trophyLinkAllowedPath" type="text" maxlength="200" placeholder="/CharPage" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Parâmetro obrigatório (opcional)
+                                <input id="trophyLinkRequiredQueryParam" type="text" maxlength="64" placeholder="id" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Texto de validação exibido no perfil
+                                <input id="trophyLinkValidationHint" type="text" maxlength="160" placeholder="Ex.: Válido somente para links do Adventure Quest Worlds" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <small style="color:rgba(255,255,255,.62);">O link também precisa usar HTTPS. O domínio e o caminho devem corresponder exatamente.</small>
+                        </div>
+                        <small class="trophy-user-link-help">O titular poderá informar um link no perfil; a imagem do troféu ficará clicável.</small>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button id="saveTrophyBtn" type="submit">Criar troféu</button>
+                        <button id="cancelTrophyEditBtn" type="button" hidden>Cancelar edição</button>
+                    </div>
+                </form>
+                <p id="trophyAdminMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+            </div>
+            <div class="admin-section">
+                <h2>Troféus criados</h2>
+                <div id="trophiesList" class="loading">Carregando troféus...</div>
+            </div>
+            <div class="admin-section">
+                <h2>Conceder e confirmar usuários</h2>
+                <label for="manageTrophySelect" style="display:block;margin-bottom:6px;color:#FBCFE8;">Troféu</label>
+                <select id="manageTrophySelect" style="width:100%;max-width:520px;box-sizing:border-box;margin-bottom:12px;">
+                    <option value="">Crie ou selecione um troféu</option>
+                </select>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="trophyUserSearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="flex:1;min-width:220px;box-sizing:border-box;">
+                    <button id="searchTrophyUsersBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="trophyUsersMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="trophyUsersResults"></div>
+            </div>
+        </div>
+
         <div id="account-tab" class="tab-content" data-admin-tab-access="account" hidden>
             <div class="admin-tab-intro">
                 <h2>Conta do usuário</h2>
@@ -2618,22 +2928,6 @@
             </div>
             <div class="admin-section">
                 <h2>Conceder Permissoes Individuais</h2>
-                <div style="width: 100%; margin-bottom: 18px; padding: 14px; border: 1px solid rgba(167,139,250,.45); border-radius: 8px; background: rgba(167,139,250,.08);">
-                    <label style="display: flex; align-items: center; gap: 9px; color: #C4B5FD; font-weight: 700;">
-                        <input type="checkbox" id="globalDownloadUploadsEnabled" style="width: 18px; height: 18px;">
-                        <span>Ativar Enviar arquivo para todos os usuarios</span>
-                    </label>
-                    <small style="display: block; margin-top: 8px; color: rgba(255,255,255,.58);">Ative esta opcao para liberar ou desativar o envio de arquivos no site inteiro.</small>
-                    <label for="downloadUploadMaxFileSizeSlider" id="downloadUploadMaxFileSizeLabel" style="display:block;margin-top:16px;color:#F9A8D4;font-weight:700;">Limite padrão por arquivo: carregando...</label>
-                    <input id="downloadUploadMaxFileSizeSlider" type="range" min="1" max="2048" step="1" value="100" style="display:block;width:min(100%,540px);margin:8px 0;">
-                    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-                        <label for="downloadUploadMaxFileSizeMb" style="font-size:12px;color:rgba(255,255,255,.72);">Valor exato em MB:</label>
-                        <input id="downloadUploadMaxFileSizeMb" type="number" min="1" max="2048" step="1" value="100" style="width:100px;padding:8px;border:1px solid #EC4899;border-radius:5px;background:rgba(0,0,0,.3);color:white;">
-                        <small style="color:rgba(255,255,255,.58);">Máximo: 2048 MB (2 GB)</small>
-                    </div>
-                    <button type="button" id="saveGlobalDownloadUploadsEnabled" style="margin-top: 12px; padding: 9px 14px; background: #7C3AED; border: none; border-radius: 6px; color: white; font-weight: 700; cursor: pointer;">Salvar opcao global</button>
-                    <p id="downloadUploadSettingsStatus" role="status" aria-live="polite" style="margin:8px 0 0;color:rgba(255,255,255,.72);"></p>
-                </div>
                 <form class="form-group" id="grantPermissionForm" style="flex-direction: column; align-items: flex-start;">
                     <div style="width: 100%;">
                         <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Nickname/E-mail do Usuário *</label>
@@ -2673,6 +2967,51 @@
             <div class="admin-section">
                 <h2>Conquistas de Postagens (Progressão)</h2>
                 <div id="postageRanksContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;"></div>
+            </div>
+        </div>
+
+        <div id="download-upload-limit-tab" class="tab-content" data-admin-tab-access="postPermissions" hidden>
+            <div class="admin-tab-intro">
+                <h2>Limite upload</h2>
+                <p>Defina o tamanho máximo dos arquivos enviados nas postagens de Downloads e se esse recurso fica disponível no site.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Máximo de 2 GB</span>
+                    <span class="admin-tab-tag">Padrão global + limites individuais</span>
+                    <span class="admin-tab-tag">Indisponível quando desativado</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Configuração de envio de arquivos</h2>
+                <label style="display:flex;align-items:center;gap:9px;color:#C4B5FD;font-weight:700;">
+                    <input type="checkbox" id="globalDownloadUploadsEnabled" style="width:18px;height:18px;" disabled>
+                    <span>Ativar “Enviar arquivo” para todos os usuários</span>
+                </label>
+                <label for="downloadUploadLimitMb" style="display:block;margin-top:18px;color:#F9A8D4;font-weight:700;">
+                    Limite padrão por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb downloadUploadLimitMbInput" aria-live="polite">100 MB</output>
+                </label>
+                <input id="downloadUploadLimitMb" type="range" min="10" max="2048" step="10" value="100" disabled aria-label="Ajuste aproximado do limite padrão" style="width:100%;max-width:760px;accent-color:#EC4899;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                    <label for="downloadUploadLimitMbInput" style="color:rgba(255,255,255,.75);font-size:13px;">Valor exato em MB:</label>
+                    <input id="downloadUploadLimitMbInput" type="number" min="1" max="2048" step="1" value="100" disabled aria-label="Limite padrão exato em megabytes" style="width:120px;padding:7px 9px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:760px;color:rgba(255,255,255,.58);font-size:12px;">
+                    <span>10 MB</span>
+                    <span>2 GB</span>
+                </div>
+                <button type="button" id="saveGlobalDownloadUploadsEnabled" disabled style="margin-top:16px;padding:9px 14px;background:#7C3AED;border:none;border-radius:6px;color:white;font-weight:700;cursor:pointer;">Salvar configuração</button>
+                <p id="downloadUploadSettingsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
+            </div>
+            <div class="admin-section">
+                <h2>Limites individuais por usuário</h2>
+                <p style="color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;">
+                    Sem um limite individual, a pessoa usa o padrão global. Um limite individual substitui o padrão e pode ser definido entre 1 MB e 2 GB. A opção global de envio continua valendo para todos.
+                </p>
+                <label for="downloadUploadUserSearch" style="display:block;margin-bottom:8px;color:#F9A8D4;font-weight:700;">Buscar usuário</label>
+                <input id="downloadUploadUserSearch" type="search" placeholder="Nome ou ID do usuário" style="width:100%;max-width:420px;padding:9px 10px;margin-bottom:12px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                <div id="downloadUploadUserLimitsList" role="list" aria-live="polite" style="display:grid;gap:10px;">
+                    <p style="color:rgba(255,255,255,.68);">Carregando usuários...</p>
+                </div>
+                <p id="downloadUploadUserLimitsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
             </div>
         </div>
 
@@ -2802,8 +3141,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261215-upload-limit-2"></script>
+    <script src="auth-api.js?v=20261215-upload-limit-3"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261215-upload-limit-2"></script>
+    <script src="admin.js?v=20261215-upload-limit-3"></script>
 </body>
 </html>
