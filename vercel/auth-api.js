@@ -1959,13 +1959,30 @@ class AuthAPI {
     }
 
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
-    static async uploadDownloadFile(file, onProgress) {
+    static async uploadDownloadFile(file, onProgress, options = {}) {
         let token = '';
         let uploadId = '';
+        const externalSignal = options?.signal;
+        const uploadController = new AbortController();
+        let cancelledByUser = externalSignal?.aborted === true;
+        let firstUploadError = null;
+        const abortUploadFromExternalSignal = () => {
+            cancelledByUser = true;
+            uploadController.abort();
+        };
+        if (externalSignal?.aborted) {
+            uploadController.abort();
+        } else {
+            externalSignal?.addEventListener('abort', abortUploadFromExternalSignal, { once: true });
+        }
+
         try {
             token = localStorage.getItem('token') || '';
             if (!token) {
                 return { success: false, message: 'Faça login para enviar arquivos.' };
+            }
+            if (uploadController.signal.aborted) {
+                return { success: false, canceled: true, message: 'Envio cancelado.' };
             }
 
             const parseApiResponse = async (response, operation) => {
@@ -1994,6 +2011,7 @@ class AuthAPI {
                     Authorization: `Bearer ${token}`,
                     'Content-Type': 'application/json'
                 },
+                signal: uploadController.signal,
                 body: JSON.stringify({
                     filename: file.name,
                     contentType: file.type,
@@ -2026,21 +2044,33 @@ class AuthAPI {
                 });
             }
 
-            const uploadChunk = (chunk, chunkIndex, completedChunkBytes) => new Promise((resolve, reject) => {
+            const chunkLoadedBytes = new Array(chunkCount).fill(0);
+            const getLoadedBytes = () => chunkLoadedBytes.reduce((total, loaded) => total + loaded, 0);
+            const uploadChunk = (chunk, chunkIndex) => new Promise((resolve, reject) => {
                 const form = new FormData();
                 form.append('chunk', chunk, `chunk-${chunkIndex}.part`);
                 const xhr = new XMLHttpRequest();
+                const abortChunk = () => xhr.abort();
+                const removeAbortListener = () => {
+                    uploadController.signal.removeEventListener('abort', abortChunk);
+                };
+                if (uploadController.signal.aborted) {
+                    reject(new DOMException('Envio cancelado.', 'AbortError'));
+                    return;
+                }
                 xhr.open(
                     'POST',
                     `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/chunks/${chunkIndex}`,
                     true
                 );
                 xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+                uploadController.signal.addEventListener('abort', abortChunk, { once: true });
                 xhr.upload.onprogress = (event) => {
                     if (!event.lengthComputable || typeof onProgress !== 'function') return;
+                    chunkLoadedBytes[chunkIndex] = Math.min(chunk.size, event.loaded);
                     onProgress({
                         phase: 'uploading',
-                        loaded: completedChunkBytes + Math.min(chunk.size, event.loaded),
+                        loaded: getLoadedBytes(),
                         total: file.size,
                         chunkIndex,
                         chunkCount,
@@ -2048,6 +2078,7 @@ class AuthAPI {
                     });
                 };
                 xhr.onload = () => {
+                    removeAbortListener();
                     const response = {
                         ok: xhr.status >= 200 && xhr.status < 300,
                         status: xhr.status,
@@ -2057,28 +2088,52 @@ class AuthAPI {
                         .then(resolve)
                         .catch(reject);
                 };
-                xhr.onerror = () => reject(new Error(`Falha de rede ao enviar o bloco ${chunkIndex + 1}.`));
-                xhr.onabort = () => reject(new Error(`O envio do bloco ${chunkIndex + 1} foi cancelado.`));
+                xhr.onerror = () => {
+                    removeAbortListener();
+                    reject(new Error(`Falha de rede ao enviar o bloco ${chunkIndex + 1}.`));
+                };
+                xhr.onabort = () => {
+                    removeAbortListener();
+                    reject(new DOMException('Envio cancelado.', 'AbortError'));
+                };
                 xhr.send(form);
             });
 
-            let completedChunkBytes = 0;
-            for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
-                const start = chunkIndex * chunkSize;
-                const end = Math.min(file.size, start + chunkSize);
-                const chunk = file.slice(start, end);
-                await uploadChunk(chunk, chunkIndex, completedChunkBytes);
-                completedChunkBytes += chunk.size;
-                if (typeof onProgress === 'function') {
-                    onProgress({
-                        phase: 'uploading',
-                        loaded: completedChunkBytes,
-                        total: file.size,
-                        chunkIndex,
-                        chunkCount,
-                        fileName: file.name
-                    });
+            let nextChunkIndex = 0;
+            const uploadNextChunks = async () => {
+                while (nextChunkIndex < chunkCount && !uploadController.signal.aborted) {
+                    const chunkIndex = nextChunkIndex;
+                    nextChunkIndex += 1;
+                    const start = chunkIndex * chunkSize;
+                    const end = Math.min(file.size, start + chunkSize);
+                    const chunk = file.slice(start, end);
+                    await uploadChunk(chunk, chunkIndex);
+                    chunkLoadedBytes[chunkIndex] = chunk.size;
+                    if (typeof onProgress === 'function') {
+                        onProgress({
+                            phase: 'uploading',
+                            loaded: getLoadedBytes(),
+                            total: file.size,
+                            chunkIndex,
+                            chunkCount,
+                            fileName: file.name
+                        });
+                    }
                 }
+            };
+            const workers = Array.from(
+                { length: Math.min(3, chunkCount) },
+                () => uploadNextChunks().catch((error) => {
+                    if (!firstUploadError) firstUploadError = error;
+                    if (!uploadController.signal.aborted) uploadController.abort(error);
+                    throw error;
+                })
+            );
+            const workerResults = await Promise.allSettled(workers);
+            const failedWorker = workerResults.find((result) => result.status === 'rejected');
+            if (failedWorker) throw firstUploadError || failedWorker.reason;
+            if (uploadController.signal.aborted) {
+                throw new DOMException('Envio cancelado.', 'AbortError');
             }
 
             if (typeof onProgress === 'function') {
@@ -2092,6 +2147,7 @@ class AuthAPI {
                         Authorization: `Bearer ${token}`,
                         'Content-Type': 'application/json'
                     },
+                    signal: uploadController.signal,
                     body: JSON.stringify({})
                 }
             );
@@ -2109,7 +2165,8 @@ class AuthAPI {
                     `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/status`,
                     {
                         method: 'GET',
-                        headers: { Authorization: `Bearer ${token}` }
+                        headers: { Authorization: `Bearer ${token}` },
+                        signal: uploadController.signal
                     }
                 );
                 const statusResult = await parseApiResponse(statusResponse, 'Verificação do upload');
@@ -2134,13 +2191,23 @@ class AuthAPI {
             throw new Error('O servidor demorou para finalizar o arquivo. Tente novamente.');
         } catch (error) {
             if (uploadId && token) {
-                const cleanupResult = await this.abortDownloadFile(`local-${uploadId}`);
+                let cleanupResult;
+                for (let attempt = 0; attempt < 5; attempt += 1) {
+                    cleanupResult = await this.abortDownloadFile(`local-${uploadId}`);
+                    if (cleanupResult?.success || cleanupResult?.status !== 409) break;
+                    await new Promise((resolve) => setTimeout(resolve, 250));
+                }
                 if (!cleanupResult?.success) {
                     console.error('Não foi possível limpar o upload local incompleto:', cleanupResult?.message);
                 }
             }
+            if (cancelledByUser) {
+                return { success: false, canceled: true, message: 'Envio cancelado.' };
+            }
             console.error('Erro ao enviar arquivo do download:', error);
             return { success: false, message: error?.message || 'Erro de conexão durante o upload.' };
+        } finally {
+            externalSignal?.removeEventListener('abort', abortUploadFromExternalSignal);
         }
     }
 
@@ -2171,12 +2238,18 @@ class AuthAPI {
                 );
             }
             if (!response.ok || result?.success === false) {
-                throw new Error(result?.message || `Não foi possível limpar o arquivo (HTTP ${response.status}).`);
+                const error = new Error(result?.message || `Não foi possível limpar o arquivo (HTTP ${response.status}).`);
+                error.status = response.status;
+                throw error;
             }
             return result;
         } catch (error) {
             console.error('Erro ao limpar arquivo temporário de download:', error);
-            return { success: false, message: error?.message || 'Erro de conexão ao limpar o arquivo.' };
+            return {
+                success: false,
+                status: Number(error?.status) || undefined,
+                message: error?.message || 'Erro de conexão ao limpar o arquivo.'
+            };
         }
     }
 
