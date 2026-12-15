@@ -203,10 +203,10 @@
                                     <option value="rar">RAR (.rar)</option>
                                     <option value="7z">7Z (.7z)</option>
                                     <option value="pdf">PDF (.pdf)</option>
-                                    <option value="doc">DOC/DOCX (.doc, .docx)</option>
-                                    <option value="xls">XLS/XLSX (.xls, .xlsx)</option>
-                                    <option value="ppt">PPT/PPTX (.ppt, .pptx)</option>
-                                    <option value="txt">TXT (.txt)</option>
+                                    <option value="doc">Documentos (DOC, ODT, RTF)</option>
+                                    <option value="xls">Planilhas (XLS, ODS)</option>
+                                    <option value="ppt">Apresenta&ccedil;&otilde;es (PPT, ODP)</option>
+                                    <option value="txt">Texto (TXT, MD)</option>
                                     <option value="jpg">JPG/JPEG (.jpg, .jpeg)</option>
                                     <option value="png">PNG (.png)</option>
                                     <option value="gif">GIF (.gif)</option>
@@ -215,6 +215,14 @@
                                     <option value="mp3">MP3 (.mp3)</option>
                                     <option value="mp4">MP4 (.mp4)</option>
                                     <option value="iso">ISO (.iso)</option>
+                                    <option value="data">Dados/configura&ccedil;&atilde;o (XML, DT, JSON, CSV...)</option>
+                                    <option value="image">Outras imagens (BMP, TIFF, HEIC, AVIF...)</option>
+                                    <option value="audio">Outros &aacute;udios (WAV, FLAC, OGG, M4A...)</option>
+                                    <option value="video">Outros v&iacute;deos (WEBM, MOV, AVI, MKV...)</option>
+                                    <option value="archive">Outros compactados (TAR, GZ, BZ2, XZ...)</option>
+                                    <option value="ebook">E-books (EPUB, MOBI, AZW...)</option>
+                                    <option value="font">Fontes (TTF, OTF, WOFF...)</option>
+                                    <option value="model">Modelos 3D (OBJ, STL, FBX, GLTF...)</option>
                                     <option value="software">Software</option>
                                     <option value="site">Site/Link</option>
                                     <option value="outro">Outro</option>
@@ -238,7 +246,7 @@
                         </div>
 
                         <div class="download-file-picker" hidden>
-                            <input type="file" class="downloadFile" accept=".apk,.exe,.msi,.zip,.rar,.7z,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.gif,.webp,.svg,.mp3,.mp4,.iso,application/vnd.android.package-archive,application/x-msdownload,application/x-msdos-program,application/x-dosexec,application/x-msi,application/octet-stream,application/zip,application/x-zip-compressed,application/vnd.rar,application/x-rar-compressed,application/x-7z-compressed,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/gif,image/webp,image/svg+xml,audio/mpeg,video/mp4,application/x-iso9660-image" style="display:none;">
+                            <input type="file" class="downloadFile" accept=".apk,.exe,.msi,.zip,.rar,.7z,.war,.pdf,.doc,.docx,.odt,.rtf,.xls,.xlsx,.ods,.ppt,.pptx,.odp,.txt,.md,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.tif,.tiff,.heic,.heif,.avif,.ico,.mp3,.wav,.flac,.ogg,.opus,.m4a,.aac,.mp4,.webm,.mov,.avi,.mkv,.wmv,.flv,.m4v,.iso,.tar,.gz,.tgz,.bz2,.xz,.zst,.cab,.xml,.dt,.json,.jsonl,.csv,.tsv,.yaml,.yml,.toml,.ini,.cfg,.conf,.log,.dat,.sql,.db,.sqlite,.sqlite3,.epub,.mobi,.azw,.azw3,.ttf,.otf,.woff,.woff2,.eot,.obj,.stl,.fbx,.blend,.gltf,.glb,application/vnd.android.package-archive,application/x-msdownload,application/x-msdos-program,application/x-dosexec,application/x-msi,application/octet-stream,application/zip,application/x-zip-compressed,application/vnd.rar,application/x-rar-compressed,application/x-7z-compressed,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/gif,image/webp,image/svg+xml,audio/mpeg,video/mp4,application/x-iso9660-image" style="display:none;">
                             <button type="button" class="download-file-btn">Escolher arquivo</button>
                             <span class="download-file-name downloadFileName">Nenhum arquivo escolhido</span>
                             <small class="download-file-hint">M&aacute;x.: 500MB</small>
@@ -345,7 +353,7 @@
     <script src="auth-api.js?v=20261215-upload-cancel-cleanup-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261215-upload-cancel-cleanup-1"></script>
+    <script src="downloads.js?v=20261215-download-formats-1"></script>
 </body>
 </html>
 
