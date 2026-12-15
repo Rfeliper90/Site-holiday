@@ -2122,7 +2122,7 @@ class AuthAPI {
                 }
             };
             const workers = Array.from(
-                { length: Math.min(3, chunkCount) },
+                { length: Math.min(2, chunkCount) },
                 () => uploadNextChunks().catch((error) => {
                     if (!firstUploadError) firstUploadError = error;
                     if (!uploadController.signal.aborted) uploadController.abort(error);
