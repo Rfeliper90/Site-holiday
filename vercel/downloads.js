@@ -4713,7 +4713,7 @@ async function submitDownload() {
     const originalButtonText = submitButton?.textContent || '';
     const uploadController = fileEntries.length > 0 ? new AbortController() : null;
     activeDownloadUploadController = uploadController;
-    setDownloadUploadCancelable(Boolean(uploadController));
+    setDownloadUploadCancelable(false);
     if (submitButton) {
         submitButton.disabled = true;
         if (fileEntries.length > 0) submitButton.textContent = 'Enviando arquivo...';
@@ -4744,7 +4744,6 @@ async function submitDownload() {
                 `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`,
                 totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0
             );
-            setDownloadUploadCancelable(true);
             const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
                 const fileBytes = Number(file.size) || 0;
                 const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
@@ -4753,13 +4752,12 @@ async function submitDownload() {
                 let status = 'Enviando partes simultaneamente...';
                 let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
 
+                setDownloadUploadCancelable(progress.phase === 'uploading');
                 if (progress.phase === 'assembling') {
-                    setDownloadUploadCancelable(false);
                     fileFraction = 0.9 + (fileProgress * 0.09);
                     status = 'Montando arquivo no servidor...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
                 } else if (progress.phase === 'complete') {
-                    setDownloadUploadCancelable(false);
                     fileFraction = 0.99;
                     status = 'Arquivo pronto. Continuando...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} concluído`;
