@@ -2191,12 +2191,7 @@ class AuthAPI {
             throw new Error('O servidor demorou para finalizar o arquivo. Tente novamente.');
         } catch (error) {
             if (uploadId && token) {
-                let cleanupResult;
-                for (let attempt = 0; attempt < 5; attempt += 1) {
-                    cleanupResult = await this.abortDownloadFile(`local-${uploadId}`);
-                    if (cleanupResult?.success || cleanupResult?.status !== 409) break;
-                    await new Promise((resolve) => setTimeout(resolve, 250));
-                }
+                const cleanupResult = await this.abortDownloadFile(`local-${uploadId}`);
                 if (!cleanupResult?.success) {
                     console.error('Não foi possível limpar o upload local incompleto:', cleanupResult?.message);
                 }
@@ -2238,18 +2233,12 @@ class AuthAPI {
                 );
             }
             if (!response.ok || result?.success === false) {
-                const error = new Error(result?.message || `Não foi possível limpar o arquivo (HTTP ${response.status}).`);
-                error.status = response.status;
-                throw error;
+                throw new Error(result?.message || `Não foi possível limpar o arquivo (HTTP ${response.status}).`);
             }
             return result;
         } catch (error) {
             console.error('Erro ao limpar arquivo temporário de download:', error);
-            return {
-                success: false,
-                status: Number(error?.status) || undefined,
-                message: error?.message || 'Erro de conexão ao limpar o arquivo.'
-            };
+            return { success: false, message: error?.message || 'Erro de conexão ao limpar o arquivo.' };
         }
     }
 
