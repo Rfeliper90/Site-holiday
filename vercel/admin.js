@@ -706,7 +706,7 @@ async function loadGoogleDriveStorageTab() {
         }
         button.setAttribute('aria-pressed', String(visible));
         button.setAttribute('aria-label', visible ? hideLabel : showLabel);
-        button.title = visible ? hideLabel : showLabel;
+        button.dataset.tooltip = visible ? hideLabel : showLabel;
         button.querySelector('[data-eye-open]').hidden = visible;
         button.querySelector('[data-eye-closed]').hidden = !visible;
     }
