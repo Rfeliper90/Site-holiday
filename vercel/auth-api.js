@@ -92,6 +92,20 @@ class AuthAPI {
         }
     }
 
+    static async updateGoogleDriveUploadDestination(destination) {
+        try {
+            const response = await fetch(`${API_URL}/admin/google-drive/upload-destination`, {
+                method: 'PUT',
+                headers: this.getHeaders(true),
+                body: JSON.stringify({ destination })
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao salvar destino dos uploads:', error);
+            return { success: false, message: 'Não foi possível salvar o destino dos uploads.' };
+        }
+    }
+
     static async startGoogleDriveConnection() {
         try {
             const response = await fetch(`${API_URL}/admin/google-drive/connect`, {
@@ -2204,7 +2218,7 @@ class AuthAPI {
                 return completeResult;
             }
 
-            for (let attempt = 0; attempt < 120; attempt += 1) {
+            for (let attempt = 0; attempt < 1800; attempt += 1) {
                 await new Promise((resolve) => setTimeout(resolve, 1000));
                 const statusResponse = await fetch(
                     `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/status`,
