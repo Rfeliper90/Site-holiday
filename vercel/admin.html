@@ -1,14 +1,2294 @@
-<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu Perfil - HOLIDAY Guild</title>
+    <title>Painel Admin - HOLIDAY Guild</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261204-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles-premium.css?v=20260415-3">
-    <link rel="stylesheet" href="profile.css?v=20261115-achievement-notification-theme-1">
+    <link rel="stylesheet" href="styles-premium.css?v=20260315-5">
+    <style>
+        body {
+            min-height: 100vh;
+            color: #E2E8F0;
+            background: #0a0015;
+        }
+
+        .admin-container {
+            width: clamp(320px, calc(100vw - 28px), 1760px);
+            max-width: 1760px;
+            margin: 0 auto;
+            padding: 20px 10px 28px;
+            box-sizing: border-box;
+        }
+
+        .admin-header {
+            background: linear-gradient(135deg, #6B46C1 0%, #EC4899 100%);
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            color: white;
+            text-align: center;
+        }
+
+        .admin-header h1 {
+            margin: 0;
+            font-size: 2.5em;
+        }
+
+        .admin-header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+        }
+
+        .admin-section {
+            background: rgba(107, 70, 193, 0.1);
+            border: 1px solid #6B46C1;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            overflow: visible !important;
+        }
+
+        .admin-section h2 {
+            color: #EC4899;
+            margin-top: 0;
+            border-bottom: 2px solid #6B46C1;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .form-group input, .form-group select {
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #EC4899;
+            border-radius: 5px;
+            color: white;
+            font-size: 14px;
+        }
+
+        /* Select com tema do site (inclui dropdown escuro quando suportado) */
+        .admin-container select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            color-scheme: dark;
+            background:
+                linear-gradient(135deg, rgba(26, 26, 46, 0.92), rgba(22, 33, 62, 0.85));
+            border: 1px solid rgba(236, 72, 153, 0.75);
+            color: rgba(255, 255, 255, 0.92);
+            box-shadow: 0 0 0 1px rgba(107, 70, 193, 0.25) inset, 0 10px 24px rgba(0, 0, 0, 0.25);
+            padding-right: 38px;
+            background-image:
+                linear-gradient(135deg, rgba(26, 26, 46, 0.92), rgba(22, 33, 62, 0.85)),
+                radial-gradient(circle at 80% 50%, rgba(236, 72, 153, 0.22), transparent 52%),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24'%3E%3Cpath fill='%23FBCFE8' d='M7 10l5 5l5-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: 0 0, 0 0, right 12px center;
+            background-size: cover, cover, 18px 18px;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+
+        .admin-container select:hover {
+            filter: brightness(1.04);
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 18px rgba(236, 72, 153, 0.22), 0 0 0 1px rgba(107, 70, 193, 0.3) inset;
+        }
+
+        .admin-container select:focus,
+        .admin-container select:focus-visible {
+            outline: none;
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.45), 0 0 0 4px rgba(236, 72, 153, 0.28);
+        }
+
+        .admin-container select option,
+        .admin-container select optgroup {
+            background-color: #1A123D;
+            color: #F8FAFC;
+        }
+
+        .admin-container input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 6px;
+            border: 1px solid rgba(236, 72, 153, 0.62);
+            background-color: rgba(23, 20, 54, 0.96);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(8, 15, 30, 0.18);
+            cursor: pointer;
+            display: inline-grid;
+            place-items: center;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, background 0.18s ease;
+            flex-shrink: 0;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 10px 10px;
+            background-image: none;
+        }
+
+        .admin-container input[type="checkbox"]:hover {
+            border-color: rgba(244, 114, 182, 0.92);
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.1), 0 8px 18px rgba(8, 15, 30, 0.22);
+        }
+
+        .admin-container input[type="checkbox"]:checked {
+            border-color: rgba(244, 114, 182, 0.98);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='white' d='M6.4 11.2L2.9 7.7l1.4-1.4l2.1 2.1l5.3-5.3l1.4 1.4z'/%3E%3C/svg%3E"), linear-gradient(135deg, rgba(124, 58, 237, 0.98), rgba(236, 72, 153, 0.98));
+            background-size: 10px 10px, cover;
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.14), 0 8px 18px rgba(124, 58, 237, 0.22);
+        }
+
+        .admin-container input[type="checkbox"]:focus,
+        .admin-container input[type="checkbox"]:focus-visible {
+            outline: none;
+            border-color: rgba(244, 114, 182, 0.98);
+            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18), 0 8px 18px rgba(8, 15, 30, 0.22);
+        }
+
+        .admin-container input[type="checkbox"]:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            filter: grayscale(0.12);
+        }
+
+        /* Remover ::after do CSS geral para checkboxes com containers específicos */
+        #adminPanelCheckboxContainer input[type="checkbox"]::after,
+        #visibilityCheckboxContainer input[type="checkbox"]::after,
+        #downloadManagementCheckboxContainer input[type="checkbox"]::after,
+        #orderAllRanksCheckboxContainer input[type="checkbox"]::after,
+        #animatedProfileCheckboxContainer input[type="checkbox"]::after,
+        #rankCanChangeOwnColorContainer input[type="checkbox"]::after {
+            display: none;
+        }
+
+        .form-group input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .form-group button {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #EC4899 0%, #6B46C1 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+
+        .form-group button:hover {
+            transform: scale(1.05);
+        }
+
+        .account-search-button {
+            padding: 10px 18px;
+            border: 0;
+            border-radius: 7px;
+            background: linear-gradient(135deg, #EC4899 0%, #6B46C1 100%);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28);
+        }
+
+        .account-search-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(236, 72, 153, 0.32);
+        }
+
+        .account-search-button:focus-visible {
+            outline: 2px solid #F9A8D4;
+            outline-offset: 3px;
+        }
+
+        .color-input {
+            width: 60px;
+            height: 40px;
+            padding: 2px;
+            cursor: pointer;
+        }
+
+        .ranks-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .rank-card {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .rank-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .rank-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .rank-info h3 {
+            margin: 0 0 5px 0;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .rank-info p {
+            margin: 0;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .rank-description {
+            margin: 3px 0 0 0 !important;
+            font-size: 12px !important;
+            color: rgba(255, 255, 255, 0.7) !important;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rank-custom-text {
+            margin: 2px 0 0 0 !important;
+            font-size: 11px !important;
+            color: rgba(236, 72, 153, 0.8) !important;
+            font-style: italic;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rank-actions {
+            display: flex;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .rank-actions button {
+            padding: 5px 10px;
+            font-size: 11px;
+            background: #EC4899;
+            border: none;
+            border-radius: 3px;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .rank-actions button:hover {
+            background: #6B46C1;
+        }
+
+        .rank-actions button.delete {
+            background: #FF0000;
+        }
+
+        .rank-actions button.delete:hover {
+            background: #CC0000;
+        }
+
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .users-table thead {
+            background: linear-gradient(135deg, #6B46C1 0%, #EC4899 100%);
+        }
+
+        .users-table th {
+            padding: 15px;
+            text-align: left;
+            color: white;
+            font-weight: 600;
+        }
+
+        .users-table td {
+            padding: 15px;
+            color: #E0E7FF;
+            border-bottom: 1px solid rgba(236, 72, 153, 0.2);
+        }
+
+        .users-table tr:hover {
+            background: rgba(236, 72, 153, 0.1);
+        }
+
+        .user-ranks {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .user-rank-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: 600;
+            color: white;
+            background: rgba(236, 72, 153, 0.3);
+            border: 1px solid rgba(236, 72, 153, 0.5);
+        }
+
+        .users-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 8px;
+            overflow-y: visible;
+        }
+
+        #users-tab .users-table th:last-child,
+        #users-tab .users-table td:last-child {
+            min-width: 290px;
+            vertical-align: top;
+        }
+
+        #users-tab .users-table th:nth-child(1),
+        #users-tab .users-table td:nth-child(1) {
+            width: 12%;
+        }
+
+        #users-tab .users-table th:nth-child(2),
+        #users-tab .users-table td:nth-child(2) {
+            width: 11%;
+        }
+
+        #users-tab .users-table td:nth-child(3) {
+            width: 24%;
+            min-width: 320px;
+            overflow: visible !important;
+        }
+
+        #users-tab .users-table td {
+            overflow: visible !important;
+        }
+
+        #users-tab .users-table {
+            overflow: visible !important;
+        }
+
+        #users-tab .users-table th:nth-child(4),
+        #users-tab .users-table td:nth-child(4) {
+            width: 20%;
+        }
+
+        #users-tab .users-table th:nth-child(5),
+        #users-tab .users-table td:nth-child(5) {
+            width: 10%;
+        }
+
+        .email-reveal-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .email-reveal-wrap span {
+            display: block;
+            max-width: 100%;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: 0.02em;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .user-actions-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            min-width: 265px;
+        }
+
+        .users-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .users-toolbar-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .users-toolbar-copy strong {
+            color: #F8FAFC;
+            font-size: 14px;
+            font-weight: 800;
+        }
+
+        .users-toolbar-copy span {
+            color: rgba(226, 232, 240, 0.72);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .users-search-field {
+            flex: 1 1 340px;
+            max-width: 420px;
+        }
+
+        .users-search-field input {
+            width: 100%;
+            min-height: 40px;
+            border-radius: 12px;
+            border: 1px solid rgba(236, 72, 153, 0.45);
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(49, 16, 95, 0.78));
+            color: #F8FAFC;
+            padding: 0 14px;
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.2);
+        }
+
+        .users-search-field input::placeholder {
+            color: rgba(226, 232, 240, 0.55);
+        }
+
+        .users-search-field input:focus-visible {
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.2), 0 12px 30px rgba(15, 23, 42, 0.25);
+        }
+
+        .users-search-empty {
+            margin: 16px 0 0;
+            color: rgba(226, 232, 240, 0.82);
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .ban-days-input {
+            appearance: textfield;
+            -moz-appearance: textfield;
+            width: 100%;
+        }
+
+        .ban-days-input::-webkit-outer-spin-button,
+        .ban-days-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            appearance: none;
+            margin: 0;
+        }
+
+        .user-inline-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .user-inline-actions .remove-avatar-btn,
+        .user-inline-actions .remove-animated-background-btn,
+        .user-inline-actions .send-ticket-btn,
+        .user-inline-actions .delete-account-btn {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        .rank-select {
+            display: grid;
+            grid-template-columns: minmax(145px, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            overflow: visible !important;
+        }
+
+        .rank-select-themed {
+            position: relative;
+            min-width: 0;
+            overflow: visible !important;
+        }
+
+        .rank-select-themed::after {
+            content: '▾';
+            position: absolute;
+            right: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(248, 250, 252, 0.9);
+            font-size: 11px;
+            pointer-events: none;
+        }
+
+        .rank-select-themed.is-open::after {
+            content: '▴';
+        }
+
+        .rank-select-themed-trigger {
+            width: 100%;
+            padding: 8px 10px;
+            min-height: 36px;
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(39, 13, 82, 0.78));
+            border: 1px solid rgba(236, 72, 153, 0.55);
+            border-radius: 8px;
+            color: #F8FAFC;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: left;
+            outline: none;
+            cursor: pointer;
+            padding-right: 30px;
+        }
+
+        .rank-select-themed-trigger:focus-visible {
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.28);
+        }
+
+        .rank-select-themed-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: auto;
+            z-index: 10000 !important;
+            border: 1px solid rgba(236, 72, 153, 0.48);
+            border-radius: 10px;
+            background: linear-gradient(180deg, rgba(17, 24, 39, 0.97), rgba(30, 27, 75, 0.97));
+            box-shadow: 0 18px 36px rgba(2, 6, 23, 0.58);
+            padding: 6px;
+            overflow: hidden;
+            min-width: 250px;
+        }
+
+        .rank-select-themed-list {
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 2px;
+            overflow-x: hidden;
+        }
+
+        .rank-select-themed-list::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .rank-select-themed-list::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, rgba(236, 72, 153, 0.85), rgba(147, 51, 234, 0.85));
+            border-radius: 999px;
+        }
+
+        .rank-select-themed-search-wrap {
+            padding: 2px 2px 8px 2px;
+        }
+
+        .rank-select-themed-search {
+            width: 100%;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid rgba(236, 72, 153, 0.48);
+            background: rgba(15, 23, 42, 0.84);
+            color: #F8FAFC;
+            padding: 0 10px;
+            font-size: 12px;
+            font-weight: 600;
+            outline: none;
+        }
+
+        .rank-select-themed-search::placeholder {
+            color: rgba(226, 232, 240, 0.62);
+        }
+
+        .rank-select-themed-search:focus-visible {
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.24);
+        }
+
+        .rank-select-themed-option {
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #F1F5F9;
+            padding: 8px 10px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .rank-select-themed-option:hover {
+            background: rgba(236, 72, 153, 0.2);
+        }
+
+        .rank-select-themed-option.is-selected {
+            background: linear-gradient(135deg, rgba(236, 72, 153, 0.36), rgba(124, 58, 237, 0.42));
+            color: #fff;
+        }
+
+        .rank-select-themed-option-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .rank-select-themed-option-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rank-select-themed-option-group {
+            padding: 2px 7px;
+            border-radius: 999px;
+            border: 1px solid rgba(196, 181, 253, 0.55);
+            background: rgba(30, 27, 75, 0.65);
+            color: #DDD6FE;
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .rank-select-themed-option-desc {
+            color: rgba(226, 232, 240, 0.74);
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.25;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .rank-select-themed-empty {
+            padding: 8px 10px;
+            font-size: 12px;
+            color: rgba(226, 232, 240, 0.75);
+        }
+
+        .rank-select-native {
+            display: none;
+        }
+
+        .toggle-email-btn,
+        .add-rank-btn,
+        .delete-account-btn,
+        .remove-avatar-btn,
+        .remove-animated-background-btn,
+        .send-ticket-btn,
+        .admin-broadcast-ticket-btn {
+            min-height: 34px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            cursor: pointer;
+            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+            white-space: nowrap;
+        }
+
+        .toggle-email-btn {
+            width: 92px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-color: rgba(236, 72, 153, 0.6);
+            background: linear-gradient(135deg, rgba(12, 18, 41, 0.95), rgba(56, 27, 114, 0.92));
+            box-shadow: 0 6px 16px rgba(16, 24, 40, 0.35);
+        }
+
+        #post-permissions-tab .users-table th:nth-child(2),
+        #post-permissions-tab .users-table td:nth-child(2) {
+            min-width: 320px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .add-rank-btn {
+            border-color: rgba(236, 72, 153, 0.75);
+            background: linear-gradient(135deg, #EC4899, #A855F7);
+            box-shadow: 0 8px 18px rgba(168, 85, 247, 0.3);
+        }
+
+        .delete-account-btn {
+            align-self: flex-start;
+            border-color: rgba(248, 113, 113, 0.72);
+            background: linear-gradient(135deg, #EF4444, #B91C1C);
+            box-shadow: 0 8px 18px rgba(239, 68, 68, 0.25);
+        }
+
+        .remove-avatar-btn {
+            align-self: flex-start;
+            border-color: rgba(245, 158, 11, 0.72);
+            background: linear-gradient(135deg, #F59E0B, #D97706);
+            box-shadow: 0 8px 18px rgba(245, 158, 11, 0.22);
+        }
+
+        .remove-animated-background-btn {
+            align-self: flex-start;
+            border-color: rgba(251, 146, 60, 0.72);
+            background: linear-gradient(135deg, #F97316, #EA580C);
+            box-shadow: 0 8px 18px rgba(249, 115, 22, 0.24);
+        }
+
+        .send-ticket-btn {
+            align-self: flex-start;
+            border-color: rgba(56, 189, 248, 0.72);
+            background: linear-gradient(135deg, #0EA5E9, #2563EB);
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+        }
+
+        .admin-broadcast-ticket-btn {
+            margin-top: 14px;
+            border-color: rgba(167, 139, 250, 0.72);
+            background: linear-gradient(135deg, #7C3AED, #EC4899);
+            box-shadow: 0 10px 22px rgba(124, 58, 237, 0.28);
+        }
+
+        .toggle-email-btn:hover,
+        .add-rank-btn:hover,
+        .delete-account-btn:hover,
+        .remove-avatar-btn:hover,
+        .remove-animated-background-btn:hover,
+        .send-ticket-btn:hover,
+        .admin-broadcast-ticket-btn:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+        }
+
+        .toggle-email-btn:active,
+        .add-rank-btn:active,
+        .delete-account-btn:active,
+        .remove-avatar-btn:active,
+        .remove-animated-background-btn:active,
+        .send-ticket-btn:active,
+        .admin-broadcast-ticket-btn:active {
+            transform: translateY(0);
+        }
+
+        .toggle-email-btn:focus-visible,
+        .add-rank-btn:focus-visible,
+        .delete-account-btn:focus-visible,
+        .remove-avatar-btn:focus-visible,
+        .remove-animated-background-btn:focus-visible,
+        .send-ticket-btn:focus-visible,
+        .admin-broadcast-ticket-btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.35);
+        }
+
+        .toggle-email-btn[disabled],
+        .add-rank-btn[disabled],
+        .delete-account-btn[disabled],
+        .remove-avatar-btn[disabled],
+        .remove-animated-background-btn[disabled],
+        .send-ticket-btn[disabled],
+        .admin-broadcast-ticket-btn[disabled] {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            filter: none;
+        }
+
+        .user-rank-groups {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .user-rank-group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .user-rank-group-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #E2E8F0;
+        }
+
+        .user-rank-group-count {
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            color: #C4B5FD;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .user-rank-badge {
+            max-width: 100%;
+            gap: 4px;
+            padding: 3px 8px;
+            font-size: 10px;
+            border-radius: 999px;
+        }
+
+        .user-rank-label {
+            max-width: 105px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .remove-rank-btn {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            min-height: 18px;
+            padding: 0;
+            margin-left: 2px;
+            border-radius: 999px;
+            border: 1px solid currentColor;
+            background: rgba(15, 23, 42, 0.5);
+            display: inline-grid;
+            place-items: center;
+            font-size: 13px;
+            line-height: 1;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+            flex-shrink: 0;
+        }
+
+        .remove-rank-btn:hover {
+            transform: translateY(-1px);
+            background: rgba(239, 68, 68, 0.22);
+            box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.45);
+        }
+
+        .remove-rank-btn:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.4);
+        }
+
+        .toggle-user-ranks-btn {
+            appearance: none;
+            -webkit-appearance: none;
+            border: 1px solid rgba(129, 140, 248, 0.5);
+            background: rgba(15, 23, 42, 0.45);
+            color: #C4B5FD;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        .toggle-user-ranks-btn:hover {
+            background: rgba(76, 29, 149, 0.45);
+            border-color: rgba(216, 180, 254, 0.7);
+        }
+
+        .logout-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: #FF0000;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .logout-btn:hover {
+            background: #CC0000;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .message.success {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22C55E;
+            border: 1px solid rgba(34, 197, 94, 0.4);
+        }
+
+        .message.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: #EF4444;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            color: #EC4899;
+            font-weight: 600;
+            padding: 20px;
+        }
+
+        .admin-overview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .admin-overview-card {
+            width: 100%;
+            padding: 16px 18px;
+            border-radius: 16px;
+            border: 1px solid rgba(236, 72, 153, 0.18);
+            background:
+                linear-gradient(135deg, rgba(107, 70, 193, 0.2), rgba(236, 72, 153, 0.12)),
+                rgba(8, 11, 28, 0.78);
+            text-align: left;
+            color: #E2E8F0;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .admin-overview-card:hover,
+        .admin-overview-card.active {
+            transform: translateY(-2px);
+            border-color: rgba(244, 114, 182, 0.55);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.22);
+        }
+
+        .admin-overview-card strong {
+            display: block;
+            margin-bottom: 6px;
+            color: #FDF2F8;
+            font-size: 15px;
+        }
+
+        .admin-overview-card span {
+            display: block;
+            color: rgba(226, 232, 240, 0.72);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 1px solid rgba(236, 72, 153, 0.14);
+            border-radius: 16px;
+            background: rgba(8, 11, 28, 0.45);
+            pointer-events: auto;
+            overflow: visible;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        .tab-btn {
+            min-height: 70px;
+            padding: 12px 14px;
+            background: rgba(255, 255, 255, 0.02);
+            color: rgba(255, 255, 255, 0.62);
+            border: 1px solid transparent;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 4px;
+            pointer-events: auto;
+        }
+
+        .tab-btn small {
+            font-size: 11px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.45);
+        }
+
+        .tab-btn.active {
+            color: #FDF2F8;
+            border-color: rgba(236, 72, 153, 0.42);
+            background: linear-gradient(135deg, rgba(107, 70, 193, 0.28), rgba(236, 72, 153, 0.18));
+            box-shadow: inset 0 0 0 1px rgba(244, 114, 182, 0.2), 0 14px 30px rgba(0, 0, 0, 0.18);
+        }
+
+        .tab-btn.active small {
+            color: rgba(251, 207, 232, 0.82);
+        }
+
+        .tab-btn:hover {
+            color: #F9A8D4;
+            border-color: rgba(236, 72, 153, 0.25);
+        }
+
+        .admin-tab-intro {
+            margin-bottom: 18px;
+            padding: 18px 20px;
+            border-radius: 16px;
+            border: 1px solid rgba(167, 139, 250, 0.22);
+            background:
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 30%),
+                linear-gradient(135deg, rgba(20, 15, 48, 0.9), rgba(45, 16, 89, 0.72));
+        }
+
+        .admin-tab-intro h2 {
+            margin: 0 0 8px;
+            color: #FDF2F8;
+            font-size: 24px;
+        }
+
+        .admin-tab-intro p {
+            margin: 0;
+            color: rgba(226, 232, 240, 0.75);
+            line-height: 1.55;
+        }
+
+        .admin-tab-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .admin-tab-tag {
+            padding: 6px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(236, 72, 153, 0.24);
+            background: rgba(236, 72, 153, 0.08);
+            color: #FBCFE8;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .ban-card {
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid rgba(255, 0, 0, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .ban-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ban-info h3 {
+            margin: 0 0 5px 0;
+            color: #FF0000;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .ban-details {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            margin: 3px 0;
+        }
+
+        .ban-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .ban-actions button {
+            padding: 6px 12px;
+            font-size: 11px;
+            background: #EC4899;
+            border: none;
+            border-radius: 3px;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Estilos para postagens suspensas */
+        .suspension-card {
+            background: rgba(236, 72, 153, 0.1);
+            border: 1px solid rgba(236, 72, 153, 0.5);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .suspension-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .suspension-info h3 {
+            margin: 0 0 5px 0;
+            color: #EC4899;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .suspension-details {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            margin: 3px 0;
+        }
+
+        .suspension-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .suspension-actions .btn-unsuspend,
+        .suspension-actions .btn-delete {
+            padding: 6px 12px;
+            font-size: 11px;
+            border: none;
+            border-radius: 3px;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .suspension-actions .btn-unsuspend {
+            background: #6B46C1;
+        }
+
+        .suspension-actions .btn-unsuspend:hover {
+            background: #7C3AED;
+        }
+
+        .suspension-actions .btn-delete {
+            background: #DC2626;
+        }
+
+        .suspension-actions .btn-delete:hover {
+            background: #EF4444;
+        }
+
+        .ban-actions button {
+            padding: 6px 12px;
+            font-size: 11px;
+            background: #EC4899;
+            border: none;
+            border-radius: 3px;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: 600;
+        }
+
+        .ban-actions button:hover {
+            background: #6B46C1;
+        }
+
+        .ban-actions button.unban {
+            background: #22C55E;
+        }
+
+        .ban-actions button.unban:hover {
+            background: #16A34A;
+        }
+
+        .staff-hierarchy-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+            gap: 14px;
+        }
+
+        .staff-hierarchy-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin: 0 0 16px;
+            flex-wrap: wrap;
+        }
+
+        .staff-hierarchy-toolbar-copy {
+            display: grid;
+            gap: 4px;
+        }
+
+        .staff-hierarchy-toolbar-copy strong {
+            color: #F8FAFC;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .staff-hierarchy-toolbar-copy span {
+            color: rgba(226, 232, 240, 0.72);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .staff-hierarchy-search-wrap {
+            width: min(100%, 420px);
+        }
+
+        .staff-hierarchy-search-input {
+            width: 100%;
+            min-height: 44px;
+            padding: 0 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(236, 72, 153, 0.42);
+            background: rgba(36, 20, 74, 0.92);
+            color: #F8FAFC;
+            font-size: 14px;
+            font-weight: 600;
+            outline: none;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .staff-hierarchy-search-input::placeholder {
+            color: rgba(226, 232, 240, 0.42);
+        }
+
+        .staff-hierarchy-search-input:focus {
+            border-color: rgba(244, 114, 182, 0.72);
+            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.12);
+        }
+
+        .staff-hierarchy-card {
+            border-radius: 16px;
+            border: 1px solid rgba(236, 72, 153, 0.28);
+            background:
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 30%),
+                linear-gradient(180deg, rgba(21, 18, 53, 0.96), rgba(33, 16, 74, 0.92));
+            padding: 16px;
+            box-shadow: 0 18px 36px rgba(2, 6, 23, 0.18);
+        }
+
+        .staff-hierarchy-card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .staff-hierarchy-card-title {
+            margin: 0;
+            color: #FDF2F8;
+            font-size: 18px;
+            font-weight: 800;
+        }
+
+        .staff-hierarchy-card-desc {
+            margin: 4px 0 0;
+            color: rgba(226, 232, 240, 0.7);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .staff-hierarchy-level-badge {
+            min-width: 56px;
+            padding: 7px 10px;
+            border-radius: 999px;
+            border: 1px solid rgba(244, 114, 182, 0.36);
+            background: rgba(236, 72, 153, 0.12);
+            color: #FBCFE8;
+            font-size: 11px;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        .staff-hierarchy-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .staff-hierarchy-meta span {
+            padding: 4px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(167, 139, 250, 0.28);
+            background: rgba(76, 29, 149, 0.26);
+            color: #DDD6FE;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .staff-hierarchy-form {
+            display: grid;
+            gap: 12px;
+        }
+
+        .staff-hierarchy-tab-permissions {
+            display: grid;
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid rgba(236, 72, 153, 0.24);
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.38);
+        }
+
+        .admin-tab-access-details > summary {
+            color: #EC4899;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: 800;
+        }
+
+        .staff-hierarchy-tab-permissions > strong {
+            color: #F9A8D4;
+            font-size: 13px;
+        }
+
+        .staff-hierarchy-tab-readonly {
+            color: rgba(226, 232, 240, 0.7);
+            font-size: 11px;
+        }
+
+        .staff-hierarchy-tab-permissions > div {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+            gap: 6px 10px;
+        }
+
+        .staff-hierarchy-inline {
+            display: grid;
+            grid-template-columns: 1fr 110px;
+            gap: 10px;
+        }
+
+        .staff-hierarchy-field label {
+            display: block;
+            margin-bottom: 6px;
+            color: #F472B6;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .staff-hierarchy-field input[type="number"] {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .staff-hierarchy-check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #E2E8F0;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .staff-hierarchy-check input {
+            width: 18px;
+            height: 18px;
+        }
+
+        .staff-hierarchy-save-btn {
+            width: 100%;
+            min-height: 38px;
+            border-radius: 10px;
+            border: 1px solid rgba(236, 72, 153, 0.55);
+            background: linear-gradient(135deg, #7C3AED, #EC4899);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .staff-hierarchy-empty-state {
+            grid-column: 1 / -1;
+            border-radius: 16px;
+            border: 1px dashed rgba(244, 114, 182, 0.36);
+            background: rgba(30, 27, 75, 0.42);
+            color: rgba(226, 232, 240, 0.82);
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+            padding: 28px 16px;
+        }
+    
+
+        .achievement-editor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+        }
+
+        .achievement-editor-slot {
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            border-radius: 12px;
+            padding: 12px;
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.72), rgba(36, 19, 80, 0.5));
+            color: #E2E8F0;
+        }
+
+        .achievement-bg-preview {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 14px;
+            border-radius: 14px;
+            min-height: 236px;
+            margin: 10px 0;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            background:
+                radial-gradient(120% 85% at 18% 18%, rgba(125, 211, 252, 0.14), transparent 48%),
+                radial-gradient(120% 100% at 80% 90%, rgba(236, 72, 153, 0.14), transparent 52%),
+                linear-gradient(160deg, rgba(16, 20, 45, 0.93), rgba(9, 12, 32, 0.9));
+            backdrop-filter: blur(3px);
+            background-size: cover;
+            background-position: center;
+            overflow: hidden;
+            box-shadow:
+                0 14px 28px rgba(4, 8, 28, 0.42),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+            text-align: center;
+            transition: transform 220ms ease, box-shadow 260ms ease, border-color 220ms ease, filter 220ms ease;
+            isolation: isolate;
+        }
+
+        .achievement-bg-preview:not(.is-empty):hover {
+            transform: translateY(-6px) scale(1.01);
+            box-shadow:
+                0 24px 36px rgba(3, 7, 24, 0.56),
+                0 0 28px rgba(56, 189, 248, 0.18),
+                0 0 32px rgba(236, 72, 153, 0.18);
+        }
+
+        .achievement-bg-preview::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(120deg, rgba(255, 255, 255, 0.09), transparent 45%),
+                linear-gradient(315deg, rgba(56, 189, 248, 0.06), transparent 42%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .achievement-bg-preview::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.12) 46%, transparent 100%),
+                repeating-linear-gradient(135deg, rgba(125, 211, 252, 0.12) 0 7px, transparent 7px 15px),
+                repeating-linear-gradient(45deg, rgba(236, 72, 153, 0.08) 0 9px, transparent 9px 18px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.12;
+            mix-blend-mode: screen;
+        }
+
+        .achievement-bg-preview > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        .achievement-bg-preview[data-hover-gif="1"] {
+            --achievement-hover-gif-bg: none;
+        }
+
+        .achievement-bg-preview[data-hover-gif="1"]:hover {
+            background-image: var(--achievement-hover-gif-bg) !important;
+            background-size: cover !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+        }
+
+        .achievement-bg-preview.is-empty::before {
+            content: "Sem pré-visualização";
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(226, 232, 240, 0.55);
+            font-size: 12px;
+            letter-spacing: 0.04em;
+            z-index: 0;
+        }
+
+        .achievement-editor-controls {
+            display: grid;
+            gap: 8px;
+        }
+
+        .achievement-general-perms {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(129, 140, 248, 0.35);
+            display: grid;
+            gap: 8px;
+        }
+
+        .achievement-general-perms label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .achievement-general-perms .perm-help {
+            margin: 0;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .achievement-general-perms.is-disabled {
+            opacity: 0.55;
+            pointer-events: none;
+        }
+
+        .achievement-rank-selector,
+        .achievement-animation-selector {
+            display: grid;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .achievement-meta-editor {
+            display: grid;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 8px;
+            border: 1px solid rgba(236, 72, 153, 0.28);
+            border-radius: 8px;
+            background: rgba(2, 6, 23, 0.28);
+        }
+
+        .achievement-meta-editor label {
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .achievement-meta-editor .achievement-meta-input,
+        .achievement-meta-editor .achievement-meta-textarea {
+            width: 100%;
+            background: rgba(2, 6, 23, 0.72);
+            border: 1px solid rgba(236, 72, 153, 0.4);
+            border-radius: 7px;
+            color: #F8FAFC;
+            padding: 7px 9px;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .achievement-meta-editor .achievement-meta-textarea {
+            min-height: 52px;
+            resize: vertical;
+        }
+
+        .achievement-meta-editor .achievement-meta-input:focus,
+        .achievement-meta-editor .achievement-meta-textarea:focus {
+            border-color: #EC4899;
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.16);
+        }
+
+        .achievement-meta-editor .meta-help {
+            margin: 2px 0 0 0;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.58);
+        }
+
+        .achievement-meta-editor.is-disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .achievement-rank-selector label,
+        .achievement-animation-selector label {
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .achievement-rank-select,
+        .achievement-animation-select {
+            width: 100%;
+            height: 36px;
+            padding: 0 10px;
+            background: rgba(2, 6, 23, 0.72);
+            border: 1px solid rgba(236, 72, 153, 0.45);
+            border-radius: 8px;
+            color: #F8FAFC;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .achievement-rank-select:focus,
+        .achievement-animation-select:focus {
+            border-color: #EC4899;
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.18);
+        }
+
+        .achievement-editor-controls input[type="file"] {
+            width: 100%;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.75);
+        }
+
+        .achievement-editor-controls input[type="file"]::file-selector-button {
+            margin-right: 8px;
+            padding: 7px 10px;
+            border: 1px solid rgba(236, 72, 153, 0.6);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #7C3AED, #9333EA);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .achievement-preview-content {
+            display: grid;
+            gap: 8px;
+            justify-items: center;
+        }
+
+        .achievement-preview-name {
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.9), 0 0 5px rgba(0, 0, 0, 0.9);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 6px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            position: relative;
+            z-index: 2;
+        }
+
+        .achievement-preview-desc {
+            font-size: 13px;
+            line-height: 1.3;
+            color: #fff;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 6px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            min-height: 52px;
+            max-width: 28ch;
+            position: relative;
+            z-index: 2;
+        }
+
+        .achievement-preview-goal {
+            display: inline-flex;
+            width: fit-content;
+            padding: 5px 9px;
+            border-radius: 8px;
+            border: 1px solid color-mix(in srgb, var(--achievement-color, #C4B5FD) 45%, transparent);
+            background: rgba(0, 0, 0, 0.44);
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--achievement-color, #C4B5FD);
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+            position: relative;
+            z-index: 2;
+        }
+
+        .achievement-preview-badge {
+            align-self: center;
+            padding: 6px 10px;
+            border-radius: 4px;
+            border: 1px solid color-mix(in srgb, var(--achievement-color, #C4B5FD) 55%, white 45%);
+            background: color-mix(in srgb, var(--achievement-color, #C4B5FD) 40%, transparent);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 600;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+            position: relative;
+            z-index: 2;
+        }
+
+        .achievement-editor-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .achievement-editor-btn {
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(129, 140, 248, 0.55);
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .achievement-editor-btn.save {
+            background: linear-gradient(135deg, #4C1D95, #7C3AED);
+        }
+
+        .achievement-editor-btn.clear {
+            background: linear-gradient(135deg, #1E293B, #334155);
+        }
+
+        .achievement-custom-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 14px;
+        }
+
+        .custom-achievement-bg-card .achievement-preview-name,
+        .custom-achievement-bg-card .achievement-preview-desc {
+            font-size: inherit;
+        }
+
+        @media (max-width: 900px) {
+            .achievement-editor-grid,
+            .achievement-custom-grid,
+            .staff-hierarchy-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #users-tab .users-table th:last-child,
+            #users-tab .users-table td:last-child {
+                min-width: 245px;
+            }
+
+            #users-tab .users-table th:nth-child(3),
+            #users-tab .users-table td:nth-child(3) {
+                width: 32%;
+                min-width: 260px;
+            }
+
+            .user-actions-stack {
+                min-width: 230px;
+            }
+
+            .rank-select {
+                grid-template-columns: 1fr;
+            }
+
+            .user-inline-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .users-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .users-search-field {
+                max-width: none;
+            }
+
+            .add-rank-btn,
+            .delete-account-btn,
+            .remove-avatar-btn,
+            .remove-animated-background-btn,
+            .send-ticket-btn {
+                width: 100%;
+            }
+        }
+
+        .rank-themed-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            border: 1px solid rgba(236, 72, 153, 0.75);
+            background: linear-gradient(135deg, rgba(2, 6, 23, 0.92), rgba(30, 41, 59, 0.92));
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+        }
+
+        .rank-themed-checkbox::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            clip-path: polygon(14% 52%, 0 66%, 40% 100%, 100% 20%, 84% 6%, 40% 68%);
+            transform: scale(0);
+            transition: transform 0.14s ease;
+            background: linear-gradient(135deg, #FBCFE8, #FFFFFF);
+        }
+
+        .rank-themed-checkbox:checked::before {
+            transform: scale(1);
+        }
+
+        #adminPanelCheckboxContainer { --option-accent: #10B981; }
+        #visibilityCheckboxContainer { --option-accent: #3B82F6; }
+        #downloadManagementCheckboxContainer { --option-accent: #EC4899; }
+        #orderAllRanksCheckboxContainer { --option-accent: #F59E0B; }
+        #animatedProfileCheckboxContainer { --option-accent: #38BDF8; }
+        #rankCanChangeOwnColorContainer { --option-accent: #F472B6; }
+
+        #adminPanelCheckboxContainer input[type="checkbox"],
+        #visibilityCheckboxContainer input[type="checkbox"],
+        #downloadManagementCheckboxContainer input[type="checkbox"],
+        #orderAllRanksCheckboxContainer input[type="checkbox"],
+        #animatedProfileCheckboxContainer input[type="checkbox"],
+        #rankCanChangeOwnColorContainer input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 18px !important;
+            height: 18px !important;
+            border-radius: 5px;
+            border: 1px solid var(--option-accent, #EC4899);
+            background: linear-gradient(145deg, rgba(2, 6, 23, 0.92), rgba(30, 41, 59, 0.9));
+            display: inline-grid;
+            place-content: center;
+            cursor: pointer;
+            margin: 0;
+            transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        #adminPanelCheckboxContainer input[type="checkbox"]::before,
+        #visibilityCheckboxContainer input[type="checkbox"]::before,
+        #downloadManagementCheckboxContainer input[type="checkbox"]::before,
+        #orderAllRanksCheckboxContainer input[type="checkbox"]::before,
+        #animatedProfileCheckboxContainer input[type="checkbox"]::before,
+        #rankCanChangeOwnColorContainer input[type="checkbox"]::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            clip-path: polygon(14% 52%, 0 66%, 40% 100%, 100% 20%, 84% 6%, 40% 68%);
+            transform: scale(0);
+            transition: transform 0.14s ease;
+            background: var(--option-accent, #EC4899);
+        }
+
+        #adminPanelCheckboxContainer input[type="checkbox"]:checked,
+        #visibilityCheckboxContainer input[type="checkbox"]:checked,
+        #downloadManagementCheckboxContainer input[type="checkbox"]:checked,
+        #orderAllRanksCheckboxContainer input[type="checkbox"]:checked,
+        #animatedProfileCheckboxContainer input[type="checkbox"]:checked,
+        #rankCanChangeOwnColorContainer input[type="checkbox"]:checked {
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--option-accent, #EC4899) 35%, transparent);
+            background: color-mix(in srgb, var(--option-accent, #EC4899) 20%, rgba(2, 6, 23, 0.9));
+        }
+
+        #adminPanelCheckboxContainer input[type="checkbox"]:checked::before,
+        #visibilityCheckboxContainer input[type="checkbox"]:checked::before,
+        #downloadManagementCheckboxContainer input[type="checkbox"]:checked::before,
+        #orderAllRanksCheckboxContainer input[type="checkbox"]:checked::before,
+        #animatedProfileCheckboxContainer input[type="checkbox"]:checked::before,
+        #rankCanChangeOwnColorContainer input[type="checkbox"]:checked::before {
+            transform: scale(1);
+        }
+
+        #adminPanelCheckboxContainer input[type="checkbox"]:focus-visible,
+        #visibilityCheckboxContainer input[type="checkbox"]:focus-visible,
+        #downloadManagementCheckboxContainer input[type="checkbox"]:focus-visible,
+        #orderAllRanksCheckboxContainer input[type="checkbox"]:focus-visible,
+        #animatedProfileCheckboxContainer input[type="checkbox"]:focus-visible,
+        #rankCanChangeOwnColorContainer input[type="checkbox"]:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--option-accent, #EC4899) 48%, transparent);
+        }
+
+        #permCanPostDownloads { --perm-accent: #F9A8D4; }
+        #permCanManageDownloads { --perm-accent: #F472B6; }
+        #permCanOrderFixedRanks { --perm-accent: #FBBF24; }
+        #permCanAccessAdminPanel { --perm-accent: #34D399; }
+        #permCanUseAnimatedProfile { --perm-accent: #38BDF8; }
+        #permCanChangeRankColor { --perm-accent: #F472B6; }
+
+        #post-permissions-tab input[type="checkbox"][id^="permCan"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px !important;
+            height: 16px !important;
+            border-radius: 4px;
+            border: 1px solid var(--perm-accent, #EC4899);
+            background: linear-gradient(145deg, rgba(2, 6, 23, 0.9), rgba(30, 41, 59, 0.88));
+            display: inline-grid;
+            place-content: center;
+            margin: 0;
+            cursor: pointer;
+            transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        #post-permissions-tab input[type="checkbox"][id^="permCan"]::before {
+            content: "";
+            width: 9px;
+            height: 9px;
+            clip-path: polygon(14% 52%, 0 66%, 40% 100%, 100% 20%, 84% 6%, 40% 68%);
+            transform: scale(0);
+            transition: transform 0.14s ease;
+            background: var(--perm-accent, #EC4899);
+        }
+
+        #post-permissions-tab input[type="checkbox"][id^="permCan"]:checked {
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--perm-accent, #EC4899) 34%, transparent);
+            background: color-mix(in srgb, var(--perm-accent, #EC4899) 20%, rgba(2, 6, 23, 0.9));
+        }
+
+        #post-permissions-tab input[type="checkbox"][id^="permCan"]:checked::before {
+            transform: scale(1);
+        }
+
+        #post-permissions-tab input[type="checkbox"][id^="permCan"]:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--perm-accent, #EC4899) 48%, transparent);
+        }
+
+        #bans-tab #banType {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 100%;
+            min-height: 40px;
+            padding: 0 36px 0 12px;
+            border: 1px solid rgba(236, 72, 153, 0.55);
+            border-radius: 8px;
+            color: #F8FAFC;
+            font-weight: 600;
+            outline: none;
+            background-image:
+                linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(39, 13, 82, 0.78)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23F8FAFC' d='M5 6 0 0h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat, no-repeat;
+            background-size: 100% 100%, 10px 6px;
+            background-position: 0 0, right 12px center;
+        }
+
+        #bans-tab #banType:focus-visible {
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.24);
+        }
+
+        #bans-tab #banType option {
+            color: #F8FAFC;
+            background: #1E1B4B;
+        }
+
+        .admin-container input[type="file"] {
+            width: 100%;
+            max-width: 100%;
+            min-height: 36px;
+            padding: 4px 8px;
+            border: 1px solid rgba(236, 72, 153, 0.45);
+            border-radius: 8px;
+            background: linear-gradient(145deg, rgba(2, 6, 23, 0.78), rgba(30, 41, 59, 0.6));
+            color: rgba(241, 245, 249, 0.9);
+            font-size: 12px;
+        }
+
+        .admin-container input[type="file"]::file-selector-button {
+            margin-right: 10px;
+            padding: 7px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.7);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #EC4899, #7C3AED);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: filter 0.16s ease, transform 0.16s ease;
+        }
+
+        .admin-container input[type="file"]::-webkit-file-upload-button {
+            margin-right: 10px;
+            padding: 7px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.7);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #EC4899, #7C3AED);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: filter 0.16s ease, transform 0.16s ease;
+        }
+
+        .admin-container input[type="file"]::file-selector-button:hover,
+        .admin-container input[type="file"]::-webkit-file-upload-button:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        #editRankModal .rank-themed-file-input {
+            width: 100%;
+            max-width: 100%;
+            min-height: 36px;
+            padding: 4px 8px;
+            border: 1px solid rgba(236, 72, 153, 0.45);
+            border-radius: 8px;
+            background: linear-gradient(145deg, rgba(2, 6, 23, 0.8), rgba(30, 41, 59, 0.62));
+            color: rgba(241, 245, 249, 0.9);
+            font-size: 12px;
+        }
+
+        #editRankModal .rank-themed-file-input::file-selector-button {
+            margin-right: 10px;
+            padding: 7px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.7);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #EC4899, #7C3AED);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: filter 0.16s ease, transform 0.16s ease;
+        }
+
+        #editRankModal .rank-themed-file-input::-webkit-file-upload-button {
+            margin-right: 10px;
+            padding: 7px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.7);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #EC4899, #7C3AED);
+            color: #fff;
+            font-weight: 700;
+            cursor: pointer;
+            transition: filter 0.16s ease, transform 0.16s ease;
+        }
+
+        #editRankModal .rank-themed-file-input::file-selector-button:hover,
+        #editRankModal .rank-themed-file-input::-webkit-file-upload-button:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        #editRankModal .edit-rank-option-checkbox {
+            border-color: var(--option-accent, #EC4899);
+            background: linear-gradient(145deg, rgba(2, 6, 23, 0.92), rgba(30, 41, 59, 0.9));
+            transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        #editRankModal .edit-rank-option-checkbox::before {
+            background: var(--option-accent, #EC4899);
+        }
+
+        #editRankModal .edit-rank-option-checkbox:checked {
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--option-accent, #EC4899) 35%, transparent);
+            background: color-mix(in srgb, var(--option-accent, #EC4899) 20%, rgba(2, 6, 23, 0.9));
+        }
+
+        #editRankModal .edit-rank-option-checkbox:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--option-accent, #EC4899) 48%, transparent);
+        }
+
+        #trophies-tab input:not([type="checkbox"]):not([type="file"]),
+        #trophies-tab textarea {
+            min-height: 40px;
+            padding: 10px 12px;
+            border: 1px solid rgba(167, 139, 250, 0.52);
+            border-radius: 9px;
+            background: linear-gradient(135deg, rgba(10, 8, 30, 0.88), rgba(24, 15, 52, 0.86));
+            color: #F8FAFC;
+            font: 500 13px 'Outfit', sans-serif;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.16);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+
+        #trophies-tab select {
+            min-height: 40px;
+            padding: 10px 38px 10px 12px;
+            border: 1px solid rgba(167, 139, 250, 0.52);
+            border-radius: 9px;
+            background-color: rgba(10, 8, 30, 0.88);
+            color: #F8FAFC;
+            font: 500 13px 'Outfit', sans-serif;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.16);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+        }
+
+        #trophies-tab input:not([type="checkbox"]):not([type="file"]):focus-visible,
+        #trophies-tab textarea:focus-visible,
+        #trophies-tab select:focus-visible {
+            outline: none;
+            border-color: rgba(244, 114, 182, 0.95);
+            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.18), 0 0 18px rgba(124, 58, 237, 0.2);
+        }
+
+        #trophies-tab input::placeholder,
+        #trophies-tab textarea::placeholder {
+            color: rgba(226, 232, 240, 0.48);
+        }
+
+        #trophies-tab textarea {
+            min-height: 92px;
+            resize: vertical;
+        }
+
+        #trophies-tab input[type="file"] {
+            width: 100%;
+            min-height: 42px;
+            padding: 6px;
+            border: 1px dashed rgba(236, 72, 153, 0.5);
+            border-radius: 9px;
+            background: rgba(10, 8, 30, 0.72);
+            color: rgba(248, 250, 252, 0.78);
+            font: 500 12px 'Outfit', sans-serif;
+        }
+
+        #trophies-tab input[type="file"]::file-selector-button,
+        #trophies-tab input[type="file"]::-webkit-file-upload-button {
+            margin-right: 10px;
+            padding: 8px 12px;
+            border: 1px solid rgba(244, 114, 182, 0.55);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #7C3AED, #DB2777);
+            color: #fff;
+            font: 600 12px 'Outfit', sans-serif;
+            cursor: pointer;
+        }
+
+        #trophies-tab .trophy-user-link-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 11px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 9px;
+            background: rgba(236, 72, 153, 0.07);
+            color: #FBCFE8;
+            font-size: 13px;
+            line-height: 1.45;
+            cursor: pointer;
+        }
+
+        #trophies-tab .trophy-user-link-option input[type="checkbox"] {
+            margin-top: 1px;
+        }
+
+        #trophies-tab .trophy-user-link-help {
+            margin: -6px 0 0;
+            color: rgba(226, 232, 240, 0.62);
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        #trophies-tab button {
+            min-height: 38px;
+            padding: 9px 14px;
+            border: 1px solid rgba(244, 114, 182, 0.5);
+            border-radius: 9px;
+            background: linear-gradient(135deg, #DB2777, #6D28D9);
+            color: #fff;
+            font: 600 12px 'Outfit', sans-serif;
+            box-shadow: 0 7px 18px rgba(107, 40, 217, 0.24);
+            cursor: pointer;
+            transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        #trophies-tab button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.1);
+            box-shadow: 0 9px 22px rgba(219, 39, 119, 0.25);
+        }
+
+        #trophies-tab button:focus-visible {
+            outline: 2px solid #F9A8D4;
+            outline-offset: 2px;
+        }
+
+        #trophies-tab button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        #trophies-tab #cancelTrophyEditBtn {
+            border-color: rgba(203, 213, 225, 0.3);
+            background: rgba(71, 85, 105, 0.58);
+            box-shadow: none;
+        }
+
+        #trophies-tab [data-delete-trophy] {
+            border-color: rgba(248, 113, 113, 0.6);
+            background: linear-gradient(135deg, #B91C1C, #7F1D1D);
+            box-shadow: 0 7px 18px rgba(127, 29, 29, 0.22);
+        }
+
+        #trophies-tab .trophy-visibility-search {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+        }
+
+        #trophies-tab .admin-section p[role="status"] {
+            color: rgba(226, 232, 240, 0.78);
+            font-size: 12px;
+        }
+
+        @media (max-width: 600px) {
+            #trophies-tab .admin-section {
+                padding: 14px;
+            }
+
+            #trophies-tab .trophy-visibility-search {
+                grid-template-columns: 1fr;
+            }
+
+            #trophies-tab #whatsappTrophyGlobalVisibility {
+                width: 100%;
+                min-width: 0 !important;
+            }
+        }
+    </style>
 </head>
 <body>
     <div class="animated-background">
@@ -21,798 +2301,881 @@
         <div class="light-flicker light-1"></div>
         <div class="light-flicker light-2"></div>
         <div class="light-flicker light-3"></div>
-        
-        <div class="cloud cloud-bg-1"></div>
-        <div class="cloud cloud-bg-2"></div>
-        <div class="cloud cloud-bg-3"></div>
-        <div class="star star-bg-1"></div>
-        <div class="star star-bg-2"></div>
-        <div class="star star-bg-3"></div>
-        <div class="star star-bg-4"></div>
-        <div class="star star-bg-5"></div>
     </div>
 
-    <header>
-        <div class="container">
-            <div class="header-content">
-                <h1>GUILD HOLIDAY</h1>
-                <p>Seu Perfil</p>
-            </div>
-        </div>
-    </header>
+    <button class="logout-btn" id="backToProfileBtn">Voltar</button>
 
-    <nav class="navbar">
-        <div class="container navbar-container">
-            <div class="nav-links">
-                <a href="index.html" class="nav-link">In&iacute;cio</a>
-                <a href="dicas.html" class="nav-link">Comandos & Dicas</a>
-                <a href="lag.html" class="nav-link">Customiza&ccedil;&atilde;o</a>
-                <a href="downloads.html" class="nav-link">Downloads</a>
-                <a href="members.html" class="nav-link" style="display: none;">Membros</a>
-                <a href="profile.html" class="nav-link active">Perfil</a>
-            </div>
-            <div class="navbar-buttons">
-                <a href="https://chat.whatsapp.com/EDqaY8udJmFCTVCTex3b5p" class="btn-navbar btn-whatsapp icon-btn tooltip-theme" target="_blank" aria-label="WhatsApp" data-tooltip="WhatsApp">
-                    <img src="/imagens/wp.png" alt="WhatsApp" class="navbar-icon" width="16" height="16">
-                </a>
-                <a href="https://discord.gg/KEc4ZdR3" class="btn-navbar btn-discord icon-btn tooltip-theme" target="_blank" aria-label="Discord" data-tooltip="Discord">
-                    <img src="/imagens/Discord.png" alt="Discord" class="navbar-icon" width="16" height="16">
-                </a>
-                <button id="notificationBell" class="btn-navbar btn-notifications icon-btn tooltip-theme" style="position: relative; display: none;" aria-label="Notifica&ccedil;&otilde;es" data-tooltip="Notifica&ccedil;&otilde;es">
-                    <img src="/imagens/Sino.png" alt="Notifica&ccedil;&otilde;es" class="navbar-icon" width="16" height="16">
-                    <span id="notificationBadge" class="notification-badge" style="display: none;"></span>
-                </button>
-                <button id="profileCardBtn" class="btn-navbar icon-btn tooltip-theme" style="display: none; position: relative;" aria-label="Perfil" data-tooltip="Perfil">
-                    <img id="profileCardAvatar" src="/imagens/logo.png" alt="Perfil" class="navbar-icon" width="20" height="20" style="border-radius: 50%; border: 2px solid #EC4899;">
-                </button>
-                <a href="login.html" class="btn-navbar btn-login icon-btn tooltip-theme" aria-label="Login" data-tooltip="Login">
-                    <img src="/imagens/login.png" alt="Login" class="navbar-icon" width="16" height="16">
-                </a>
-                <button id="logoutBtn" class="btn-navbar btn-logout icon-btn tooltip-theme" style="display: none;" aria-label="Sair" data-tooltip="Sair">
-                    <img src="/imagens/Sair.png" alt="Sair" class="navbar-icon" width="16" height="16">
-                </button>
-            </div>
+    <div class="admin-container">
+        <div class="admin-header">
+            <h1>Painel Administrativo</h1>
+            <p>Gerenciar conquistas e usuários da guilda</p>
         </div>
-    </nav>
-
-    <main class="container">
-        <div id="loadingScreen" class="loading-screen">
-            <div class="spinner"></div>
-            <p>Carregando perfil...</p>
+            <div class="navbar-buttons" style="display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0;"></div>
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="ranks" data-admin-tab-access="ranks" hidden>Conquistas<small>Criar, revisar e listar</small></button>
+            <button class="tab-btn" data-tab="events" data-admin-tab-access="events" hidden>Eventos<small>Gerenciamento manual</small></button>
+            <button class="tab-btn" data-tab="achievement-editor" data-admin-tab-access="appearance" hidden>Aparencia<small>Visual e animacao</small></button>
+            <button class="tab-btn" data-tab="users" data-admin-tab-access="users" hidden>Usuarios<small>Conquistas e acoes da conta</small></button>
+            <button class="tab-btn" data-tab="trophies" data-owner-only="1" hidden>Troféus<small>Criar e conceder</small></button>
+            <button class="tab-btn" data-tab="account" data-admin-tab-access="account" hidden>Conta do usuário<small>Opções de login</small></button>
+            <button class="tab-btn" data-tab="sendmail" data-admin-tab-access="sendmail" hidden>Sendmail<small>Email manual e verificacoes</small></button>
+            <button class="tab-btn" data-tab="staff-hierarchy" data-admin-tab-access="staffHierarchy" data-hierarchy-view="1" hidden>Hierarquia<small>Staff e niveis</small></button>
+            <button class="tab-btn" data-tab="post-permissions" data-admin-tab-access="postPermissions" hidden>Permissoes<small>Downloads e acessos</small></button>
+            <button class="tab-btn" data-tab="download-upload-limit" data-admin-tab-access="postPermissions" hidden>Limite upload<small>Tamanho e disponibilidade</small></button>
+            <button class="tab-btn" data-tab="google-drive-storage" data-owner-only="1" hidden>Google Drive<small>Armazenamento piloto</small></button>
+            <button class="tab-btn" data-tab="navbar" data-admin-tab-access="navbar" hidden>Navbar<small>Links e descrições</small></button>
+            <button class="tab-btn" data-tab="bans" data-admin-tab-access="bans" hidden>Moderacao<small>Banimentos e suspensoes</small></button>
+            <button class="tab-btn" data-tab="suspended-posts" data-admin-tab-access="suspendedPosts" hidden>Postagens Suspensas<small>Revisar e gerenciar</small></button>
         </div>
 
-        <div id="profileContent" class="profile-content" style="display: none;">
-            <!-- Informa&ccedil;&otilde;es Principais -->
-            <div class="profile-main">
-                <div class="profile-avatar-section">
-                    <div class="profile-avatar-wrap no-avatar">
-                        <div class="profile-avatar" id="profileAvatar"></div>
-                        <div class="avatar-ring-actions">
-                            <button type="button" id="avatarUploadTriggerBtn" class="avatar-upload-label avatar-arc-btn avatar-arc-upload" aria-label="Alterar imagem"></button>
-                            <span class="avatar-action-tooltip avatar-upload-tooltip" role="tooltip" aria-hidden="true">Alterar imagem</span>
-                            <button type="button" id="removeAvatarBtn" class="avatar-remove-btn avatar-arc-btn avatar-arc-remove" aria-label="Remover avatar"></button>
-                            <span class="avatar-action-tooltip avatar-remove-tooltip" role="tooltip" aria-hidden="true">Remover avatar</span>
-                        </div>
-                    </div>
-                    <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif" style="display: none;">
-                </div>
-
-                <div class="profile-info">
-                    <h1 id="profileUsername">Username</h1>
-                    
-                    <!-- conquista Progressivo + conquistas Automáticos + Customizáveis + Minhas Conquistas -->
-                    <div class="rank-display">
-                        <!-- Label Minhas Conquistas -->
-                        <div class="rank-header">
-                            <div class="rank-title">
-                                <p id="achievementsLabel" class="conquistas-label" style="display: none;">Minhas Conquistas</p>
-                                <span id="rankOrderModeTag" class="rank-order-tag" style="display: none;">Modo organizar</span>
-                            </div>
-                            <div class="rank-actions">
-                                <button id="toggleRankOrderBtn" type="button" class="rank-order-btn tooltip-theme" style="display: none;">Minhas conquistas</button>
-                            </div>
-                        </div>
-                        <p id="rankOrderHint" class="rank-order-hint" style="display: none;">Arraste e solte para organizar. Clique em salvar ao terminar.</p>
-                        
-                        <!-- Linha dos conquistas -->
-                        <div class="ranks-container">
-                            <div class="rank-badge" id="rankBadge" style="display: none;">
-                                <span id="rankName"></span>
-                            </div>
-                            <div class="automatic-ranks-inline" id="automaticRanksInline"></div>
-                            <div class="custom-ranks-inline" id="customRanksInline"></div>
-                            <div id="selectedAchievementsSection" style="display: none; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(236, 72, 153, 0.5); background: rgba(236, 72, 153, 0.1); margin-top: 12px;">
-                                <div id="selectedAchievementsDisplay" class="selected-achievements-display"></div>
-                            </div>
-                        </div>
-                        <p id="rankDescription" class="rank-description" style="display: none;"></p>
-                    </div>
-
-                    <div class="email-verification-row">
-                        <div class="email-display">
-                            <p class="profile-email" id="profileEmail">email@example.com</p>
-                            <button type="button" id="toggleEmailBtn" class="toggle-visibility-btn tooltip-theme" aria-label="Mostrar e-mail" data-tooltip="Mostrar e-mail"></button>
-                        </div>
-                        <span id="emailVerificationStatus" class="verification-badge basic" style="display: none;">Status do e-mail</span>
-                    </div>
-                    <p class="profile-joined" id="profileJoined">Membro desde: --</p>
-                </div>
-
-                <div class="profile-side-controls">
-                    <div class="profile-top-tools">
-                        <button id="missionsBtn" type="button" class="btn-secondary">Missões</button>
-                        <button id="inboxBtn" class="btn-secondary" style="display: none;">Caixa de entrada</button>
-                    </div>
-                    <div class="profile-actions">
-                        <button id="editBtn" class="btn-primary">Editar Perfil</button>
-                        <button id="animatedProfileBtn" class="btn-secondary btn-animated-profile" style="display: none;">Perfil Animado</button>
-                        <button id="adminBtn" class="btn-admin" style="display: none;">Painel Admin</button>
-                    </div>
+        <!-- TAB: Gerenciar Conquistas Customizáveis -->
+        <div id="ranks-tab" class="tab-content active" data-admin-tab-access="ranks" hidden>
+            <div class="admin-tab-intro">
+                <h2>Conquistas da Guilda</h2>
+                <p>Esta area concentra a estrutura principal das conquistas: criacao de novas conquistas, revisao das conquistas padrao e manutencao das personalizadas.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Criar conquista</span>
+                    <span class="admin-tab-tag">Conquistas padrao</span>
+                    <span class="admin-tab-tag">Conquistas personalizadas</span>
                 </div>
             </div>
+            <div class="admin-section">
+                <h2>Criar Nova Conquista Customizável</h2>
+                <form class="form-group" id="createRankForm" style="flex-direction: column; align-items: flex-start;">
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Nome da Conquista *</label>
+                            <input type="text" placeholder="Ex: Fundador" required id="rankName" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Cor da Conquista *</label>
+                            <input type="color" required id="rankColor" class="color-input" title="Cor da Conquista" style="width: 100%; height: 40px;">
+                        </div>
+                    </div>
 
-            <!-- Minhas conquistas -->
-            <div class="profile-section">
-                <h2>Minhas conquistas</h2>
-                <div class="ranks-history" id="ranksHistory">
-                    <p>Carregando histórico...</p>
-                </div>
-                <div id="profileTaglineDisplayBottom" class="profile-tagline-display mini-profile-tagline"></div>
+                    <div style="width: 100%; margin-top: 10px;">
+                        <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Descrição *</label>
+                        <textarea placeholder="Ex: Fundador e proprietário da HOLIDAY Guild" required id="rankDescription" style="width: 100%; box-sizing: border-box; padding: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid #EC4899; border-radius: 5px; color: white; font-family: inherit; height: 70px; resize: vertical;"></textarea>
+                    </div>
+
+                    <div style="width: 100%; margin-top: 10px;">
+                        <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Texto Customizável (Conquistado, Membro, etc) *</label>
+                        <input type="text" placeholder="Ex: Conquistado em Jul/2025" required id="rankCustomText" style="width: 100%; box-sizing: border-box;">
+                    </div>
+
+                    <div style="width: 100%; margin-top: 10px;">
+                        <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Imagem de Fundo (Opcional - URL ou upload)</label>
+                        <input type="text" placeholder="Cole a URL da imagem ou deixe em branco" id="rankBackgroundImage" style="width: 100%; box-sizing: border-box;">
+                        <input type="file" accept="image/*" id="rankBackgroundImageFile" style="width: 100%; box-sizing: border-box; margin-top: 5px;">
+                        <small style="color: rgba(255, 255, 255, 0.5); display: block; margin-top: 5px;">Tamanho recomendado: 250x150px</small>
+                    </div>
+
+                    <div id="adminPanelCheckboxContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #10B981; font-weight: 600;">
+                            <input type="checkbox" id="rankEnableAdminPanel" class="rank-themed-checkbox" style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Habilitar Painel Admin para esta Conquista</span>
+                        </label>
+                        <small style="color: rgba(16, 185, 129, 0.8); display: block; margin-top: 8px;">Usuários com esta conquista poderão acessar o painel de administração com permissões limitadas</small>
+                    </div>
+
+                    <div id="visibilityCheckboxContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #3B82F6; font-weight: 600;">
+                            <input type="checkbox" id="rankIsVisible" checked style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Permitir Usuário Escolher (Exibir/Ocultar)</span>
+                        </label>
+                        <small style="color: rgba(59, 130, 246, 0.8); display: block; margin-top: 8px;">Marcado: usuário pode escolher exibir ou não a conquista. Desmarcado: conquista fica fixa nas conquistas (como progressão)</small>
+                    </div>
+
+                    <div id="downloadManagementCheckboxContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(236, 72, 153, 0.1); border: 1px solid rgba(236, 72, 153, 0.4); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #EC4899; font-weight: 600;">
+                            <input type="checkbox" id="rankCanManageDownloads" style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Dar Administração de Downloads</span>
+                        </label>
+                        <small style="color: rgba(236, 72, 153, 0.8); display: block; margin-top: 8px;">Usuários com esta conquista terão administração de downloads: poderão editar e excluir os próprios downloads e também os de outros usuários. Sem isso, o usuário comum só mexe nas próprias postagens.</small>
+                    </div>
+
+                    <div id="orderAllRanksCheckboxContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #F59E0B; font-weight: 600;">
+                            <input type="checkbox" id="rankCanOrderAllRanks" style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Permitir Usuário Ordenar Todas as conquistas (incluindo fixas)</span>
+                        </label>
+                        <small style="color: rgba(245, 158, 11, 0.85); display: block; margin-top: 8px;">Com esta conquista, o usuário pode reordenar também conquistas fixas na seção Minhas Conquistas.</small>
+                    </div>
+
+                    <div id="animatedProfileCheckboxContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #38BDF8; font-weight: 600;">
+                            <input type="checkbox" id="rankCanUseAnimatedProfile" style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Permitir usuário ter Card Animado</span>
+                        </label>
+                        <small style="color: rgba(56, 189, 248, 0.85); display: block; margin-top: 8px;">Com esta conquista, aparecerá o botão "Perfil Animado" no perfil do usuário.</small>
+                    </div>
+
+                    <div id="rankCanChangeOwnColorContainer" style="width: 100%; margin-top: 15px; padding: 15px; background: rgba(244, 114, 182, 0.1); border: 1px solid rgba(244, 114, 182, 0.45); border-radius: 5px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: #F472B6; font-weight: 600;">
+                            <input type="checkbox" id="rankCanChangeOwnColor" style="width: 18px; height: 18px; cursor: pointer;">
+                            <span>Permitir usuário mudar cor desta conquista</span>
+                        </label>
+                        <small style="color: rgba(244, 114, 182, 0.85); display: block; margin-top: 8px;">Ativa a edição de cor apenas para este card (quando o usuário também tiver permissão individual).</small>
+                    </div>
+
+                    <button type="submit" style="margin-top: 15px; width: 100%;">Criar conquista</button>
+                </form>
             </div>
 
+
+            <div class="admin-section">
+                <h2>Conquistas Padrão (Não Removíveis)</h2>
+                <div id="defaultRanksContainer" class="ranks-list loading">Carregando conquistas padrão...</div>
+            </div>
+
+            <div class="admin-section">
+                <h2>Conquistas Customizáveis</h2>
+                <div id="customRanksContainer" class="ranks-list loading">Carregando conquistas customizáveis...</div>
+            </div>
         </div>
-    </main>
 
-    <div id="missionsModal" class="modal" style="display: none;">
-        <div class="modal-content missions-modal-content">
-            <span class="close">&times;</span>
-            <div id="missionsSection" class="missions-section missions-section-modal">
-                <div class="missions-section-header">
-                    <div>
-                        <h2>Missões do Usuário</h2>
-                        <p class="missions-section-subtitle">Aceite missões, conclua objetivos e desbloqueie novas funções do seu perfil.</p>
-                    </div>
-                    <div id="missionsSummary" class="missions-summary-badge">Carregando...</div>
-                </div>
-                <div id="missionsList" class="missions-grid">
-                    <p class="missions-loading">Carregando missões...</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal de Edicao de Perfil -->
-    <div id="editModal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <span class="close">&times;</span>
-            <h2>Configura&ccedil;&otilde;es da Conta</h2>
-            
-            <!-- Abas -->
-            <div class="modal-tabs">
-                <button class="tab-btn active" data-tab="edit-tab">Perfil</button>
-                <button class="tab-btn" data-tab="conquistas-tab">Minhas Conquistas</button>
-                <button class="tab-btn" data-tab="postages-tab">Minhas Postagens</button>
-                <button class="tab-btn" data-tab="password-tab">Seguran&ccedil;a</button>
-                <button class="tab-btn" data-tab="advanced-tab">Op&ccedil;&otilde;es avan&ccedil;adas</button>
-            </div>
-
-            <form id="editProfileForm">
-                <!-- Aba 1: Editar Perfil -->
-                <div id="edit-tab" class="tab-content active">
-                    <div class="form-group">
-                        <label for="editFirstName">Nome</label>
-                        <input type="text" id="editFirstName" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editLastName">Sobrenome</label>
-                        <input type="text" id="editLastName" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editNickname">Nickname</label>
-                        <input type="text" id="editNickname" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editEmail">E-mail</label>
-                        <div class="email-field-wrapper">
-                            <input type="email" id="editEmail" readonly disabled>
-                                <button type="button" id="changeEmailBtn" class="btn-change-email">Alterar E-mail</button>
-                                <button type="button" id="sendVerifyCodeBtn" class="btn-send-code" style="display: none; margin-left: 8px;">Enviar Código</button>
-                                <!-- Botão removido daqui, agora só aparece no modal de alteração de e-mail -->
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="editBirthDate">Data de Nascimento</label>
-                        <input type="date" id="editBirthDate" readonly disabled>
-                        <small id="editBirthDateHint">A data de nascimento é bloqueada após o cadastro por segurança.</small>
-                    </div>
-
-                    <button type="submit" class="btn-submit">Salvar Altera&ccedil;&otilde;es</button>
-                    <span class="error-message" id="editError"></span>
-                </div>
-
-                <!-- Aba: Opções avançadas -->
-                <div id="advanced-tab" class="tab-content">
-                    <h3 style="margin-top: 0; color: #EC4899;">Op&ccedil;&otilde;es avan&ccedil;adas</h3>
-
-                    <div class="notif-settings-box" style="margin-top: 14px;">
-                        <h4 class="notif-settings-title">Privacidade</h4>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="showFullNameInMiniProfileToggle" checked>
-                            <span>Mostrar meu nome completo no mini perfil</span>
-                        </label>
-                        <div style="margin-top: 8px; color: rgba(255,255,255,0.65); font-size: 12px; line-height: 1.35;">
-                            Ex.: no card que aparece em <strong>Downloads</strong> ao clicar no seu @.
-                        </div>
-                    </div>
-
-                    <div class="notif-settings-box" style="margin-top: 14px;">
-                        <h4 class="notif-settings-title">Notifica&ccedil;&otilde;es</h4>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="disableCommentNotifications">
-                            <span>Desativar notifica&ccedil;&otilde;es de coment&aacute;rios</span>
-                        </label>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="disableLikeNotifications">
-                            <span>Desativar notifica&ccedil;&otilde;es de likes</span>
-                        </label>
-                        <label class="notif-setting-item">
-                            <input type="checkbox" id="disableAchievementNotifications">
-                            <span>Desativar notifica&ccedil;&atilde;o de ganho de conquista</span>
-                        </label>                        <label class="notif-setting-item">
-                            <input type="checkbox" id="disableTeamEmailNotifications">
-                            <span>Desativar mensagens recebidas (e-mail) da equipe</span>
-                        </label>                        <label class="notif-setting-item all">
-                            <input type="checkbox" id="disableAllNotifications">
-                            <span>Desativar todas as notifica&ccedil;&otilde;es</span>
-                        </label>
-                    </div>
-
-                    <div id="adultPostsPreferenceBox" style="margin: 14px 0 0 0; padding: 12px; border-radius: 8px; border: 1px solid rgba(236, 72, 153, 0.45); background: rgba(0, 0, 0, 0.2);">
-                        <label for="showAdultPostsToggle" style="display: inline-flex; align-items: center; gap: 8px; color: #FBCFE8; font-weight: 600; cursor: pointer;">
-                            <input type="checkbox" id="showAdultPostsToggle">
-                            Ver postagens +18 anos
-                        </label>
-                        <p id="showAdultPostsHint" style="margin: 8px 0 0 0; color: rgba(255,255,255,0.7); font-size: 12px;">Carregando configura&ccedil;&atilde;o +18...</p>
-                    </div>
-
-                    <div class="form-group" style="margin-top: 14px;">
-                        <div class="form-label-row form-label-row-tagline">
-                            <label for="editProfileTaglineRich">Frase do Perfil</label>
-                            <div class="tagline-actions">
-                                <button type="button" id="insertTaglineLinkBtn" class="btn-random-tagline btn-insert-link-tagline">Inserir Link</button>
-                                <button type="button" id="randomTaglineBtn" class="btn-random-tagline">Frase Aleat&oacute;ria</button>
-                                <button type="button" id="clearTaglineBtn" class="btn-random-tagline btn-clear-tagline">Limpar</button>
-                            </div>
-                        </div>
-                        <div
-                            id="editProfileTaglineRich"
-                            class="tagline-rich-editor"
-                            contenteditable="true"
-                            role="textbox"
-                            aria-multiline="true"
-                            data-placeholder="Digite sua frase (opcional) ou use Frase Aleat&oacute;ria"
-                        ></div>
-                        <textarea id="editProfileTagline" maxlength="100" rows="2" hidden></textarea>
-                        <small id="taglineCount">0/100</small>
-                    </div>
-
-                    <button type="submit" class="btn-submit">Salvar Altera&ccedil;&otilde;es</button>
-                </div>
-            </form>
-
-            <!-- Aba: Minhas Conquistas -->
-            <div id="conquistas-tab" class="tab-content">
-                <h3 style="margin-top: 0; color: #EC4899;">Configuração de Conquistas</h3>
-
-                <div class="conquista-expand-options">
-                    <button type="button" class="conquista-expand-btn active" data-target="conquista-conquistas-section">Minhas Conquistas</button>
-                    <button type="button" class="conquista-expand-btn" data-target="conquista-postagens-section">Conquistas de Postagens</button>
-                    <button type="button" class="conquista-expand-btn" data-target="conquista-likes-section">Conquistas de Likes</button>
-                </div>
-
-                <div id="conquista-conquistas-section" class="conquista-expand-section active">
-                    <p class="conquista-section-subtitle">Conquistas exibidas atualmente no seu perfil e card.</p>
-                    <div id="myConquestsList" class="conquista-cards-grid">
-                        <p style="margin: 0; color: rgba(255,255,255,0.55);">Carregando conquistas...</p>
-                    </div>
-                </div>
-
-                <div id="conquista-postagens-section" class="conquista-expand-section">
-                    <p class="conquista-section-subtitle">Conquistas de progressão por quantidade de postagens.</p>
-
-                    <div class="conquista-stats-grid">
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalPostages">0</span></div>
-                            <div class="conquista-stat-label">Postagens Feitas</div>
-                        </div>
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalLikesReceived">0</span></div>
-                            <div class="conquista-stat-label">Likes Recebidos</div>
-                        </div>
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalHeartsReceived">0</span></div>
-                            <div class="conquista-stat-label">Cora&ccedil;&otilde;es</div>
-                        </div>
-                    </div>
-
-                    <div class="conquista-current-card" id="currentPostageRank">
-                        <div class="conquista-current-icon" id="currentRankIcon">?</div>
-                        <div class="conquista-current-info">
-                            <h4 id="currentRankName">Sem conquista</h4>
-                            <p id="currentRankDesc">Faça sua primeira postagem</p>
-                            <p id="nextPostageRankHint">Faça sua primeira postagem para desbloquear a primeira conquista.</p>
-                        </div>
-                    </div>
-
-                    <div class="conquista-progress-box">
-                        <div class="conquista-progress-row">
-                            <span>Progresso:</span>
-                            <span><span id="progressCurrent">0</span>/<span id="progressNeeded">5</span></span>
-                        </div>
-                        <div class="conquista-progress-track">
-                            <div id="progressBar" class="conquista-progress-fill"></div>
-                        </div>
-                    </div>
-
-                    <h4 class="conquista-list-title">Conquistas de Postagens</h4>
-                    <div id="allPostageRanks" class="conquista-cards-grid"></div>
-                </div>
-
-                <div id="conquista-likes-section" class="conquista-expand-section">
-                    <p class="conquista-section-subtitle">Conquistas de progressão por likes acumulados no histórico.</p>
-
-                    <div class="conquista-stats-grid">
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalLikesHistory">0</span></div>
-                            <div class="conquista-stat-label">Likes Hist&oacute;ricos</div>
-                        </div>
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalLikesCurrent">0</span></div>
-                            <div class="conquista-stat-label">Likes Atuais</div>
-                        </div>
-                        <div class="conquista-stat-box">
-                            <div class="conquista-stat-value"><span id="totalHeartsLikesTab">0</span></div>
-                            <div class="conquista-stat-label">Cora&ccedil;&otilde;es</div>
-                        </div>
-                    </div>
-
-                    <div class="conquista-current-card">
-                        <div class="conquista-current-icon" id="currentLikeRankIcon">L0</div>
-                        <div class="conquista-current-info">
-                            <h4 id="currentLikeRankName">Sem conquista de Likes</h4>
-                            <p id="currentLikeRankDesc">Ganhe likes para desbloquear suas conquistas.</p>
-                            <p id="nextLikeRankHint">Faltam 3 likes para a primeira conquista.</p>
-                        </div>
-                    </div>
-
-                    <div class="conquista-progress-box">
-                        <div class="conquista-progress-row">
-                            <span>Progresso:</span>
-                            <span><span id="likeProgressCurrent">0</span>/<span id="likeProgressNeeded">3</span></span>
-                        </div>
-                        <div class="conquista-progress-track">
-                            <div id="likeProgressBar" class="conquista-progress-fill likes"></div>
-                        </div>
-                    </div>
-
-                    <h4 class="conquista-list-title likes">Conquistas de Likes</h4>
-                    <div id="allLikeRanks" class="conquista-cards-grid"></div>
+        <div id="events-tab" class="tab-content" data-admin-tab-access="events" hidden>
+            <div class="admin-tab-intro">
+                <h2>Eventos</h2>
+                <p>Crie aqui um evento manual como conquista personalizada, para depois atribuir aos usuários quando quiser.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Manual</span>
+                    <span class="admin-tab-tag">Conquista personalizada</span>
+                    <span class="admin-tab-tag">Atribuição manual</span>
                 </div>
             </div>
 
-            <!-- Aba: Minhas Postagens -->
-            <div id="postages-tab" class="tab-content">
-                <h3 style="margin-top: 0; color: #EC4899;">Minhas Postagens</h3>
-
-                <a href="downloads.html" style="display: inline-block; padding: 10px 20px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border-radius: 5px; text-decoration: none; font-weight: 600; margin-bottom: 20px;">Postar Nova Postagem</a>
-
-                <div id="myPostagesContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">
-                    <p style="text-align: center; color: #999; grid-column: 1/-1; padding: 30px;">Carregando suas postagens...</p>
-                </div>
-            </div>
-
-
-            <div id="password-tab" class="tab-content">
-                <form id="changePasswordForm">
-                    <div class="form-group">
-                        <label for="currentPassword">Senha Atual</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="currentPassword" required>
-                            <button type="button" id="toggleCurrentPassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
+            <div class="admin-section">
+                <h2>Criar evento manual</h2>
+                <p style="color: rgba(255,255,255,0.75); font-size: 13px; margin-top: -6px; margin-bottom: 10px;">Preencha os dados básicos da conquista manual e ela aparecerá no painel como evento/custom rank.</p>
+                <form id="createManualEventForm" class="form-group" style="flex-direction: column; align-items: flex-start; gap: 10px;">
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Nome da conquista *</label>
+                            <input id="manualEventName" type="text" placeholder="Ex: Festival da Guilda" required style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Cor *</label>
+                            <input id="manualEventColor" type="color" value="#F59E0B" required style="width: 100%; height: 40px; box-sizing: border-box;">
                         </div>
                     </div>
-
-                    <div class="form-group">
-                        <label for="newPassword">Nova Senha</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="newPassword" required placeholder="M&iacute;nimo 6 caracteres">
-                            <button type="button" id="toggleNewPassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
+                    <div style="width: 100%;">
+                        <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Descrição da conquista</label>
+                        <textarea id="manualEventDescription" placeholder="Descreva a conquista manual" style="width: 100%; box-sizing: border-box; padding: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid #F59E0B; border-radius: 5px; color: white; font-family: inherit; min-height: 70px; resize: vertical;"></textarea>
+                    </div>
+                    <div style="width: 100%;">
+                        <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Texto customizável (opcional)</label>
+                        <input id="manualEventCustomText" type="text" placeholder="Ex: Conquista dada por evento da guilda" style="width: 100%; box-sizing: border-box;">
+                        <small style="color: rgba(255,255,255,0.72); font-size: 12px; display: block; margin-top: 4px;">Esse é um texto extra opcional da conquista; a descrição principal fica no campo acima.</small>
+                    </div>
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Início</label>
+                            <input id="manualEventStartDate" type="date" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #F59E0B; font-size: 12px; display: block; margin-bottom: 5px;">Fim</label>
+                            <input id="manualEventEndDate" type="date" style="width: 100%; box-sizing: border-box;">
                         </div>
                     </div>
-
-                    <div class="form-group">
-                        <label for="confirmPassword">Confirmar Nova Senha</label>
-                        <div class="password-wrapper">
-                            <input type="password" id="confirmPassword" required>
-                            <button type="button" id="toggleConfirmPassword" class="password-toggle tooltip-theme" aria-label="Mostrar senha" data-tooltip="Mostrar senha"></button>
-                        </div>
-                    </div>
-                    
-                    <button type="submit" class="btn-submit">Alterar Senha</button>
-                    <span class="error-message" id="passwordError"></span>
+                    <label style="display: flex; align-items: center; gap: 10px; color: #FBBF24; font-weight: 600;">
+                        <input id="manualEventAutoAwardOnLogin" type="checkbox" style="width: 18px; height: 18px;">
+                        <span>Conceder ao usuário quando ele logar</span>
+                    </label>
+                    <button type="submit" style="margin-top: 6px; width: 100%;">Criar evento manual</button>
                 </form>
 
-                <div class="two-factor-box">
-                    <h3>Authenticator (2FA)</h3>
-                    <p class="two-factor-help">Opcional. Ao ativar, no login você pode validar por Authenticator ou por código enviado no e-mail.</p>
+                <div style="margin-top: 18px; width: 100%; border-top: 1px solid rgba(245, 158, 11, 0.18); padding-top: 14px;">
+                    <h3 style="margin: 0 0 8px 0; color: #FBBF24; font-size: 15px;">Eventos criados / em andamento</h3>
+                    <p style="margin: 0 0 10px 0; color: rgba(255,255,255,0.72); font-size: 12px;">Aqui aparecem os eventos manuais já criados. Você pode encerrar ou cancelar um evento antes da data final.</p>
+                    <div id="manualEventsList" class="ranks-list loading" style="display: flex; flex-direction: column; gap: 10px;">Carregando eventos...</div>
+                </div>
+            </div>
+        </div>
 
-                    <div class="two-factor-status-row">
-                        <span>Status:</span>
-                        <span id="twoFactorStatusBadge" class="two-factor-status off">Desativado</span>
-                    </div>
-
-                    <div id="twoFactorSettingsRow" class="two-factor-settings-row" style="display: none;">
-                        <label for="twoFactorRememberDays">Pedir 2FA novamente após:</label>
-                        <select id="twoFactorRememberDays">
-                            <option value="0">Desativado</option>
-                            <option value="3">3 dias</option>
-                            <option value="7">7 dias</option>
-                            <option value="30">30 dias</option>
-                            <option value="90">90 dias</option>
-                        </select>
-                        <button type="button" id="saveTwoFactorSettingsBtn" class="two-factor-copy-btn">Salvar prazo</button>
-                    </div>
-
-                    <button type="button" id="setupTwoFactorBtn" class="btn-submit two-factor-action-btn">Configurar Authenticator</button>
-
-                    <div id="twoFactorSetupPanel" class="two-factor-panel" style="display: none;">
-                        <p class="two-factor-step">1. Clique em "Gerar QR Code" e escaneie no app Authenticator.</p>
-                        <div class="two-factor-qr-actions">
-                            <button type="button" id="generateTwoFactorQrBtn" class="two-factor-copy-btn">Gerar QR Code</button>
+        <div id="achievement-editor-tab" class="tab-content" data-admin-tab-access="appearance" hidden>
+            <div class="admin-tab-intro">
+                <h2>Visual das Conquistas</h2>
+                <p>Aqui voce edita fundo, animacao, GIF e pre-visualizacao dos cards. Tudo que for aparencia das conquistas fica reunido nesta area.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Progressão</span>
+                    <span class="admin-tab-tag">Likes</span>
+                    <span class="admin-tab-tag">Postagens</span>
+                    <span class="admin-tab-tag">Personalizados</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Fundos por Conquista</h2>
+                <p style="margin: 0 0 12px 0; color: rgba(255,255,255,0.75); font-size: 13px;">
+                    Escolha a conquista pelo nome, visualize o card completo e aplique imagem/GIF (até 20MB).
+                </p>
+                <div class="achievement-editor-grid">
+                    <div class="achievement-editor-slot" data-group="like_achievement">
+                        <h3 style="color: #67E8F9;">Likes</h3>
+                        <div class="achievement-rank-selector"><label for="achievementRankSelect-like_achievement">Conquista</label><select id="achievementRankSelect-like_achievement" class="achievement-rank-select" data-group="like_achievement"></select></div>
+                        <div class="achievement-animation-selector"><label for="achievementAnimationMode-like_achievement">Modo de animação</label><select id="achievementAnimationMode-like_achievement" class="achievement-animation-select" data-group="like_achievement"><option value="hover">Animar só no hover</option><option value="always">Animar sempre</option></select></div>
+                        <div id="achievementMetaEditor-like_achievement" class="achievement-meta-editor">
+                            <label for="achievementNameInput-like_achievement">Nome</label>
+                            <input id="achievementNameInput-like_achievement" class="achievement-meta-input" data-group="like_achievement" type="text" maxlength="60">
+                            <label for="achievementDescriptionInput-like_achievement">Descrição</label>
+                            <textarea id="achievementDescriptionInput-like_achievement" class="achievement-meta-textarea" data-group="like_achievement" maxlength="220"></textarea>
+                            <label for="achievementCustomTextInput-like_achievement">Texto customizável</label>
+                            <input id="achievementCustomTextInput-like_achievement" class="achievement-meta-input" data-group="like_achievement" type="text" maxlength="80">
+                            <p id="achievementMetaHelp-like_achievement" class="meta-help">Nome, descrição e texto serão salvos junto com o botão Salvar.</p>
                         </div>
-                        <div id="twoFactorQrWrap" class="two-factor-qr-wrap" style="display: none;">
-                            <img id="twoFactorQrImage" class="two-factor-qr-image" src="" alt="QR Code do Authenticator">
-                        </div>
-                        <p class="two-factor-step">2. Digite abaixo o código gerado no app para ativar.</p>
-
-                        <div class="form-group">
-                            <label for="twoFactorEnableCode">Código de Ativação</label>
-                            <input type="text" id="twoFactorEnableCode" maxlength="6" inputmode="numeric" placeholder="000000">
-                        </div>
-                        <button type="button" id="enableTwoFactorBtn" class="btn-submit two-factor-action-btn">Ativar 2FA</button>
-                    </div>
-
-                    <div id="twoFactorDisablePanel" class="two-factor-panel" style="display: none;">
-                        <button type="button" id="showDisableTwoFactorFormBtn" class="btn-submit two-factor-danger-btn">Desativar 2FA</button>
-                        <div id="disableTwoFactorFormWrap" style="display: none; margin-top: 12px;">
-                            <p class="two-factor-step">Para desativar, digite um código atual do app Authenticator.</p>
-                            <div class="form-group">
-                                <label for="twoFactorDisableCode">Código para Desativar</label>
-                                <input type="text" id="twoFactorDisableCode" maxlength="6" inputmode="numeric" placeholder="000000">
+                        <div id="achievementBgPreview-like_achievement" class="achievement-bg-preview is-empty">
+                            <div class="achievement-preview-content">
+                                <div class="achievement-preview-name">Conquista</div>
+                                <div class="achievement-preview-desc">Descrição da conquista.</div>
+                                <div class="achievement-preview-goal">Conquistado</div>
                             </div>
-                            <button type="button" id="disableTwoFactorBtn" class="btn-submit two-factor-danger-btn">Confirmar desativação</button>
+                            <div class="achievement-preview-badge">Conquistado</div>
                         </div>
+                        <div class="achievement-editor-controls"><input type="file" id="achievementBgFile-like_achievement" accept=".gif,.png,.jpg,.jpeg,.webp,image/gif,image/png,image/jpeg,image/webp"><div class="achievement-editor-actions"><button type="button" class="achievement-editor-btn save save-achievement-rank-bg-btn" data-group="like_achievement">Salvar</button><button type="button" class="achievement-editor-btn clear clear-achievement-rank-bg-btn" data-group="like_achievement">Remover</button></div></div>
                     </div>
-
-                    <span class="error-message" id="twoFactorError"></span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal de Perfil Animado -->
-    <div id="animatedProfileModal" class="modal" style="display: none;">
-        <div class="modal-content animated-profile-modal-content">
-            <span class="close">&times;</span>
-            <h2>Perfil Animado</h2>
-            <p class="animated-profile-help">Escolha onde aplicar o card animado e selecione o tema visual.</p>
-
-            <div class="animated-profile-box">
-                <label class="animated-profile-toggle-row" for="animatedMiniProfileEnabledToggle">
-                    <input type="checkbox" id="animatedMiniProfileEnabledToggle">
-                    <span>Ativar card animado mini perfil</span>
-                </label>
-
-                <label class="animated-profile-toggle-row" for="animatedDownloadCardEnabledToggle">
-                    <input type="checkbox" id="animatedDownloadCardEnabledToggle">
-                    <span>Ativar card do download</span>
-                </label>
-
-                <div class="form-group">
-                    <label for="animatedProfileVisualModeSelect">Visual do card</label>
-                    <select id="animatedProfileVisualModeSelect">
-                        <option value="theme">Tema CSS</option>
-                        <option value="gif">GIF</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="animatedProfileThemeSelect">Tema do card</label>
-                    <select id="animatedProfileThemeSelect">
-                        <option value="auto">Automático</option>
-                        <option value="theme-aurora">Aurora</option>
-                        <option value="theme-prisma">Prisma</option>
-                        <option value="theme-pulse">Pulse</option>
-                        <option value="theme-comet">Cometa</option>
-                        <option value="theme-inferno">Fogo</option>
-                        <option value="theme-frost">Gelo</option>
-                        <option value="theme-voltage">Tempestade Elétrica</option>
-                        <option value="theme-emberstorm">Brasa Arcana</option>
-                        <option value="theme-blizzard">Blizzard</option>
-                        <option value="theme-neon-grid">Grid Neon</option>
-                        <option value="theme-liquid-metal">Metal Líquido</option>
-                        <option value="theme-void-rift">Fenda do Vazio</option>
-                        <option value="theme-solar-flare">Solar Flare</option>
-                        <option value="theme-toxic-mist">Névoa T&oacute;xica</option>
-                        <option value="theme-crystal-cave">Caverna Cristal</option>
-                        <option value="theme-glitchwave">Glitch Wave</option>
-                    </select>
-                </div>
-
-                <div id="animatedGifOptions" class="animated-gif-options" style="display: none;">
-                    <label for="animatedGifSearchInput">Buscar GIF</label>
-                    <div class="animated-gif-search-row">
-                        <input type="text" id="animatedGifSearchInput" placeholder="Ex: love, fire, ice...">
-                        <button type="button" id="animatedGifSearchBtn" class="btn-random-tagline">Buscar</button>
+                    <div class="achievement-editor-slot" data-group="post_achievement">
+                        <h3 style="color: #F9A8D4;">Postagens</h3>
+                        <div class="achievement-rank-selector"><label for="achievementRankSelect-post_achievement">Conquista</label><select id="achievementRankSelect-post_achievement" class="achievement-rank-select" data-group="post_achievement"></select></div>
+                        <div class="achievement-animation-selector"><label for="achievementAnimationMode-post_achievement">Modo de animação</label><select id="achievementAnimationMode-post_achievement" class="achievement-animation-select" data-group="post_achievement"><option value="hover">Animar só no hover</option><option value="always">Animar sempre</option></select></div>
+                        <div id="achievementMetaEditor-post_achievement" class="achievement-meta-editor">
+                            <label for="achievementNameInput-post_achievement">Nome</label>
+                            <input id="achievementNameInput-post_achievement" class="achievement-meta-input" data-group="post_achievement" type="text" maxlength="60">
+                            <label for="achievementDescriptionInput-post_achievement">Descrição</label>
+                            <textarea id="achievementDescriptionInput-post_achievement" class="achievement-meta-textarea" data-group="post_achievement" maxlength="220"></textarea>
+                            <label for="achievementCustomTextInput-post_achievement">Texto customizável</label>
+                            <input id="achievementCustomTextInput-post_achievement" class="achievement-meta-input" data-group="post_achievement" type="text" maxlength="80">
+                            <p id="achievementMetaHelp-post_achievement" class="meta-help">Nome, descrição e texto serão salvos junto com o botão Salvar.</p>
+                        </div>
+                        <div id="achievementBgPreview-post_achievement" class="achievement-bg-preview is-empty">
+                            <div class="achievement-preview-content">
+                                <div class="achievement-preview-name">Conquista</div>
+                                <div class="achievement-preview-desc">Descrição da conquista.</div>
+                                <div class="achievement-preview-goal">Conquistado</div>
+                            </div>
+                            <div class="achievement-preview-badge">Conquistado</div>
+                        </div>
+                        <div class="achievement-editor-controls"><input type="file" id="achievementBgFile-post_achievement" accept=".gif,.png,.jpg,.jpeg,.webp,image/gif,image/png,image/jpeg,image/webp"><div class="achievement-editor-actions"><button type="button" class="achievement-editor-btn save save-achievement-rank-bg-btn" data-group="post_achievement">Salvar</button><button type="button" class="achievement-editor-btn clear clear-achievement-rank-bg-btn" data-group="post_achievement">Remover</button></div></div>
                     </div>
-                    <div id="animatedGifResults" class="animated-gif-results"></div>
-                    <div class="animated-gif-results-footer">
-                        <button type="button" id="animatedGifSearchMoreBtn" class="btn-random-tagline" style="display: none;">Ver mais</button>
-                        <a class="animated-giphy-attribution" href="https://giphy.com/" target="_blank" rel="noopener noreferrer" aria-label="Powered by GIPHY">
-                            <img src="imagens/giphy/PoweredBy_200px-White_HorizLogo.png" alt="Powered by GIPHY">
-                        </a>
+                    <div class="achievement-editor-slot" data-group="progression">
+                        <h3 style="color: #C084FC;">Progressão</h3>
+                        <div class="achievement-rank-selector"><label for="achievementRankSelect-progression">Conquista</label><select id="achievementRankSelect-progression" class="achievement-rank-select" data-group="progression"></select></div>
+                        <div class="achievement-animation-selector"><label for="achievementAnimationMode-progression">Modo de animação</label><select id="achievementAnimationMode-progression" class="achievement-animation-select" data-group="progression"><option value="hover">Animar só no hover</option><option value="always">Animar sempre</option></select></div>
+                        <div id="achievementMetaEditor-progression" class="achievement-meta-editor">
+                            <label for="achievementNameInput-progression">Nome</label>
+                            <input id="achievementNameInput-progression" class="achievement-meta-input" data-group="progression" type="text" maxlength="60">
+                            <label for="achievementDescriptionInput-progression">Descrição</label>
+                            <textarea id="achievementDescriptionInput-progression" class="achievement-meta-textarea" data-group="progression" maxlength="220"></textarea>
+                            <label for="achievementCustomTextInput-progression">Texto customizável</label>
+                            <input id="achievementCustomTextInput-progression" class="achievement-meta-input" data-group="progression" type="text" maxlength="80">
+                            <p id="achievementMetaHelp-progression" class="meta-help">Nome, descrição e texto serão salvos junto com o botão Salvar.</p>
+                        </div>
+                        <div id="achievementBgPreview-progression" class="achievement-bg-preview is-empty">
+                            <div class="achievement-preview-content">
+                                <div class="achievement-preview-name">Conquista</div>
+                                <div class="achievement-preview-desc">Descrição da conquista.</div>
+                                <div class="achievement-preview-goal">Conquistado</div>
+                            </div>
+                            <div class="achievement-preview-badge">Conquistado</div>
+                        </div>
+                        <div class="achievement-editor-controls"><input type="file" id="achievementBgFile-progression" accept=".gif,.png,.jpg,.jpeg,.webp,image/gif,image/png,image/jpeg,image/webp"><div class="achievement-editor-actions"><button type="button" class="achievement-editor-btn save save-achievement-rank-bg-btn" data-group="progression">Salvar</button><button type="button" class="achievement-editor-btn clear clear-achievement-rank-bg-btn" data-group="progression">Remover</button></div></div>
                     </div>
-
-                    <label for="animatedCustomGifUrl" style="margin-top: 10px;">Ou use URL de GIF</label>
-                    <input type="url" id="animatedCustomGifUrl" placeholder="https://...gif">
-
-                    <label for="animatedCustomGifFile" style="margin-top: 10px;">Ou envie seu GIF</label>
-                    <div class="animated-gif-upload-row">
-                        <input type="file" id="animatedCustomGifFile" accept="image/gif">
-                        <button type="button" id="uploadAnimatedGifBtn" class="btn-random-tagline">Enviar GIF</button>
-                    </div>
-                    <small>Limite máximo: 15MB por GIF.</small>
-                </div>
-
-                <div class="animated-profile-preview-wrap">
-                    <p class="animated-profile-preview-title">Preview</p>
-                    <div id="animatedProfilePreviewCard" class="animated-profile-preview-card theme-aurora">
-                        <div class="animated-profile-preview-avatar"></div>
-                        <div class="animated-profile-preview-name">@SeuPerfil</div>
-                        <div class="animated-profile-preview-subtitle">Card animado ativo</div>
-                        <div class="animated-profile-preview-badges">
-                            <span>Fundador</span>
-                            <span>Initiate</span>
+                    <div class="achievement-editor-slot" data-group="general">
+                        <h3 style="color: #A7F3D0;">Personalizados</h3>
+                        <div class="achievement-rank-selector"><label for="achievementRankSelect-general">Conquista</label><select id="achievementRankSelect-general" class="achievement-rank-select" data-group="general"></select></div>
+                        <div class="achievement-animation-selector"><label for="achievementAnimationMode-general">Modo de animação</label><select id="achievementAnimationMode-general" class="achievement-animation-select" data-group="general"><option value="hover">Animar só no hover</option><option value="always">Animar sempre</option></select></div>
+                        <div id="achievementMetaEditor-general" class="achievement-meta-editor">
+                            <label for="achievementNameInput-general">Nome</label>
+                            <input id="achievementNameInput-general" class="achievement-meta-input" data-group="general" type="text" maxlength="60">
+                            <label for="achievementDescriptionInput-general">Descrição</label>
+                            <textarea id="achievementDescriptionInput-general" class="achievement-meta-textarea" data-group="general" maxlength="220"></textarea>
+                            <label for="achievementCustomTextInput-general">Texto customizável</label>
+                            <input id="achievementCustomTextInput-general" class="achievement-meta-input" data-group="general" type="text" maxlength="80">
+                            <label id="achievementColorControl-general" for="achievementColorInput-general" style="display: none;">Cor do Fundador</label>
+                            <input id="achievementColorInput-general" class="achievement-color-input" data-group="general" type="color" value="#ff0066" style="display: none;">
+                            <p id="achievementMetaHelp-general" class="meta-help">Nome, descrição e texto serão salvos junto com o botão Salvar.</p>
+                        </div>
+                        <div id="achievementBgPreview-general" class="achievement-bg-preview is-empty">
+                            <div class="achievement-preview-content">
+                                <div class="achievement-preview-name">Conquista</div>
+                                <div class="achievement-preview-desc">Descrição da conquista.</div>
+                                <div class="achievement-preview-goal">Conquistado</div>
+                            </div>
+                            <div class="achievement-preview-badge">Conquistado</div>
+                        </div>
+                        <div class="achievement-editor-controls"><input type="file" id="achievementBgFile-general" accept=".gif,.png,.jpg,.jpeg,.webp,image/gif,image/png,image/jpeg,image/webp"><div class="achievement-editor-actions"><button type="button" class="achievement-editor-btn save save-achievement-rank-bg-btn" data-group="general">Salvar</button><button type="button" class="achievement-editor-btn clear clear-achievement-rank-bg-btn" data-group="general">Remover</button></div></div>
+                        <div id="achievementGeneralPermissions" class="achievement-general-perms is-disabled" style="display: none;">
+                            <label style="color: #10B981;"><input type="checkbox" id="generalPermEnableAdminPanel" class="rank-themed-checkbox">Habilitar Painel Admin</label>
+                            <label style="color: #3B82F6;"><input type="checkbox" id="generalPermIsVisible" class="rank-themed-checkbox">Permitir Usuário Escolher (Exibir/Ocultar)</label>
+                            <label style="color: #EC4899;"><input type="checkbox" id="generalPermCanManageDownloads" class="rank-themed-checkbox">Dar Administração de Downloads</label>
+                            <label style="color: #F59E0B;"><input type="checkbox" id="generalPermCanOrderAllRanks" class="rank-themed-checkbox">Permitir Ordenar Todas as Conquistas</label>
+                            <label style="color: #38BDF8;"><input type="checkbox" id="generalPermCanUseAnimatedProfile" class="rank-themed-checkbox">Permitir Card Animado</label>
+                            <label style="color: #F472B6;"><input type="checkbox" id="generalPermCanChangeOwnColor" class="rank-themed-checkbox">Permitir usuário mudar cor desta conquista</label>
+                            <p id="achievementGeneralPermsHelp" class="perm-help">Essas opções só valem para conquistas personalizadas selecionadas.</p>
                         </div>
                     </div>
                 </div>
-
-                <button type="button" id="saveAnimatedProfileBtn" class="btn-submit">Salvar Perfil Animado</button>
-                <span class="error-message" id="animatedProfileError"></span>
             </div>
         </div>
-    </div>
 
-    <!-- Modal de Confirmação para Remover Avatar -->
-    <div id="avatarRemoveConfirmModal" class="modal" style="display: none;">
-        <div class="modal-content avatar-remove-confirm-content">
-            <span class="close" id="closeAvatarRemoveConfirmModal">&times;</span>
-            <h2>Remover avatar</h2>
-            <p class="avatar-remove-confirm-text">
-                Tem certeza que deseja remover seu avatar atual? Você pode enviar outro quando quiser.
-            </p>
-            <div class="avatar-remove-confirm-actions">
-                <button type="button" id="avatarRemoveCancelBtn" class="btn-secondary">Cancelar</button>
-                <button type="button" id="avatarRemoveConfirmBtn" class="btn-danger">Remover</button>
+        <!-- TAB: Gerenciar Usuários -->
+        <div id="users-tab" class="tab-content" data-admin-tab-access="users" hidden>
+            <div class="admin-tab-intro">
+                <h2>Usuarios e Conquistas</h2>
+                <p>Use esta area para administrar o que cada membro possui: conquistas atribuidas, ordem das conquistas e acoes da conta como chamados e moderacao de avatar.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Conquistas por usuario</span>
+                    <span class="admin-tab-tag">Acoes da conta</span>
+                    <span class="admin-tab-tag">Chamados</span>
+                </div>
+                <button type="button" id="sendTicketToAllBtn" class="admin-broadcast-ticket-btn">Enviar chamado para todos</button>
+            </div>
+            <div class="admin-section">
+                <h2>Conquistas dos Usuários</h2>
+                <div id="usersContainer" class="loading">Carregando usuários...</div>
             </div>
         </div>
-    </div>
 
-    <!-- Modal de Ajuste de Avatar -->
-    <div id="avatarAdjustModal" class="modal" style="display: none;">
-        <div class="modal-content avatar-adjust-modal-content">
-            <span class="close" id="closeAvatarAdjustModal">&times;</span>
-            <h2>Ajustar avatar</h2>
-
-            <div class="avatar-adjust-preview-wrap">
-                <div id="avatarAdjustPreview" class="avatar-adjust-preview">
-                    <img id="avatarAdjustPreviewImage" class="avatar-adjust-preview-image" alt="Prévia do avatar">
-                    <div class="avatar-adjust-preview-ring"></div>
+        <div id="trophies-tab" class="tab-content" data-owner-only="1" hidden>
+            <div class="admin-tab-intro">
+                <h2>Troféus</h2>
+                <p>Crie troféus com imagem, conceda-os manualmente ou configure a concessão automática por e-mail verificado e participação no WhatsApp confirmada por você.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Concessão manual</span>
+                    <span class="admin-tab-tag">E-mail verificado</span>
+                    <span class="admin-tab-tag">WhatsApp confirmado pelo admin</span>
                 </div>
             </div>
-
-            <div class="avatar-adjust-controls">
-                <div class="avatar-adjust-zoom-row">
-                    <label for="avatarAdjustZoom">Zoom</label>
-                    <input type="range" id="avatarAdjustZoom" min="1" max="3" step="0.01" value="1">
-                    <span id="avatarAdjustZoomValue">100%</span>
+            <div class="admin-section">
+                <h2>Eventos de entrada</h2>
+                <p style="color:rgba(255,255,255,.72);font-size:13px;line-height:1.6;">Escolha um troféu existente e o período do evento. Contas criadas nessas datas recebem o troféu; quem já se cadastrou no período também será contemplado.</p>
+                <form id="trophyEntryEventForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Nome do evento
+                        <input id="trophyEntryEventName" type="text" maxlength="100" required placeholder="Ex.: Evento de boas-vindas">
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Troféu da recompensa
+                        <select id="trophyEntryEventAward" required>
+                            <option value="">Selecione um troféu existente</option>
+                        </select>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Data de início
+                        <input id="trophyEntryEventStart" type="date" required>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Data de término
+                        <input id="trophyEntryEventEnd" type="date" required>
+                    </label>
+                    <button id="createTrophyEntryEventBtn" type="submit" style="grid-column:1/-1;">Criar evento de entrada</button>
+                </form>
+                <p id="trophyEntryEventMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div style="margin-top:16px;border-top:1px solid rgba(236,72,153,.22);padding-top:14px;">
+                    <h3 style="margin:0 0 8px;color:#FBCFE8;font-size:15px;">Eventos criados</h3>
+                    <div id="trophyEntryEventsList" style="display:grid;gap:10px;">Carregando eventos...</div>
                 </div>
-                <button type="button" id="avatarAdjustResetBtn" class="btn-random-tagline btn-clear-tagline">Redefinir</button>
             </div>
-
-            <small class="avatar-adjust-help">
-                Arraste a imagem na prévia para ajustar o enquadramento, ou solte um arquivo nela. GIF, PNG, JPG e WEBP são aceitos.
-            </small>
-            <span class="error-message" id="avatarAdjustError"></span>
-
-            <div class="avatar-adjust-actions">
-                <button type="button" id="avatarAdjustBrowseBtn" class="btn-secondary adjust-browse-btn">Buscar arquivo</button>
-                <button type="button" id="avatarAdjustCancelBtn" class="btn-secondary">Cancelar</button>
-                <button type="button" id="avatarAdjustApplyBtn" class="btn-primary">Aplicar</button>
+            <div class="admin-section">
+                <h2>Exibição do vínculo do WhatsApp</h2>
+                <p style="color:rgba(255,255,255,.72);font-size:13px;line-height:1.6;">O padrão global vale para todos os usuários. Você pode criar exceções individuais para mostrar ou ocultar o campo em cada perfil.</p>
+                <form id="whatsappTrophyVisibilityForm" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                    <label for="whatsappTrophyGlobalVisibility" style="color:#FBCFE8;font-size:13px;">Padrão global</label>
+                    <select id="whatsappTrophyGlobalVisibility" style="min-width:220px;">
+                        <option value="show">Mostrar para todos</option>
+                        <option value="hide">Ocultar para todos</option>
+                    </select>
+                    <button id="saveWhatsappTrophyVisibilityBtn" type="submit">Salvar padrão</button>
+                </form>
+                <p id="whatsappTrophyVisibilityMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div class="trophy-visibility-search">
+                    <label for="whatsappTrophyVisibilitySearch" style="grid-column:1/-1;color:#FBCFE8;font-size:13px;">Exceção individual</label>
+                    <input id="whatsappTrophyVisibilitySearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="min-width:0;box-sizing:border-box;">
+                    <button id="searchWhatsappTrophyVisibilityBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="whatsappTrophyVisibilitySearchMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="whatsappTrophyVisibilityResults"></div>
             </div>
-        </div>
-    </div>
-
-    <!-- Modal de Altera&ccedil;&atilde;o de E-mail -->
-    <div id="changeEmailModal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <span class="close" id="closeChangeEmailModal">&times;</span>
-            <h2>Alterar E-mail</h2>
-            
-            <form id="changeEmailForm">
-                <div class="form-group">
-                    <label>E-mail Atual</label>
-                    <input type="email" id="currentEmailDisplay" readonly disabled style="background: rgba(255,255,255,0.05); cursor: not-allowed;">
-                </div>
-
-                <div class="form-group">
-                    <label for="newEmailInput">Novo E-mail</label>
-                    <input type="email" id="newEmailInput" placeholder="Digite seu novo e-mail" required>
-                </div>
-
-                <div class="form-group">
-                    <label>Código de Confirmação</label>
-                    <div class="code-input-wrapper">
-                        <input type="text" id="emailVerificationCode" placeholder="Código enviado para seu e-mail atual" maxlength="6" required>
-                        <button type="button" id="sendEmailCodeBtn" class="btn-send-code">Enviar Código</button>
+            <div class="admin-section">
+                <h2 id="trophyFormTitle">Criar troféu</h2>
+                <form id="trophyForm" style="display:grid;gap:12px;">
+                    <input id="trophyName" type="text" maxlength="60" required placeholder="Nome do troféu" style="width:100%;box-sizing:border-box;">
+                    <textarea id="trophyDescription" maxlength="240" placeholder="Descrição (opcional)" style="width:100%;box-sizing:border-box;min-height:70px;"></textarea>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Imagem do troféu
+                        <input id="trophyImageUrl" type="text" maxlength="1000" placeholder="URL HTTPS ou caminho da imagem existente" style="width:100%;box-sizing:border-box;">
+                        <input id="trophyImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        <small style="color:rgba(255,255,255,.62);">PNG, JPG, WEBP ou GIF; máximo de 5 MB.</small>
+                    </label>
+                    <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                        Concessão automática
+                        <select id="trophyAutoRule" style="width:100%;box-sizing:border-box;">
+                            <option value="manual_only">Somente concessão manual</option>
+                            <option value="email_verified">E-mail verificado</option>
+                            <option value="whatsapp_confirmed">WhatsApp confirmado por mim</option>
+                            <option value="site_and_whatsapp">E-mail verificado + WhatsApp confirmado por mim</option>
+                        </select>
+                    </label>
+                    <label class="trophy-user-link-option">
+                        <input id="trophyAllowUserLink" type="checkbox">
+                        Permitir que o titular adicione um link a este troféu
+                    </label>
+                    <div id="trophyUserLinkSettings" hidden style="display:grid;gap:10px;padding:12px;border:1px solid rgba(236,72,153,.28);border-radius:10px;background:rgba(15,8,35,.48);">
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Título da janela <small style="color:rgba(255,255,255,.62);">Use {name} para inserir o nome do troféu.</small>
+                            <input id="trophyLinkDialogTitle" type="text" maxlength="120" value="Link do troféu: {name}" placeholder="Troféu: {name}" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Texto abaixo do título
+                            <textarea id="trophyLinkDialogHelp" maxlength="240" placeholder="Orientação para o usuário..." style="width:100%;box-sizing:border-box;min-height:54px;"></textarea>
+                        </label>
+                        <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                            Rótulo do campo de link
+                            <input id="trophyLinkInputLabel" type="text" maxlength="80" value="Seu link HTTPS" placeholder="Ex.: Coloque seu link do Char Page aqui" style="width:100%;box-sizing:border-box;">
+                        </label>
+                        <label class="trophy-user-link-option">
+                            <input id="trophyLinkValidationEnabled" type="checkbox">
+                            Restringir o link a um domínio e página específicos
+                        </label>
+                        <div id="trophyPageValidationFields" hidden style="display:grid;gap:10px;padding:10px;border-radius:8px;background:rgba(4,4,18,.4);">
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Domínio permitido
+                                <input id="trophyLinkAllowedHost" type="text" maxlength="253" placeholder="account.aq.com" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Caminho permitido
+                                <input id="trophyLinkAllowedPath" type="text" maxlength="200" placeholder="/CharPage" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Parâmetro obrigatório (opcional)
+                                <input id="trophyLinkRequiredQueryParam" type="text" maxlength="64" placeholder="id" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <label style="display:grid;gap:6px;color:#FBCFE8;font-size:13px;">
+                                Texto de validação exibido no perfil
+                                <input id="trophyLinkValidationHint" type="text" maxlength="160" placeholder="Ex.: Válido somente para links do Adventure Quest Worlds" style="width:100%;box-sizing:border-box;">
+                            </label>
+                            <small style="color:rgba(255,255,255,.62);">O link também precisa usar HTTPS. O domínio e o caminho devem corresponder exatamente.</small>
+                        </div>
+                        <small class="trophy-user-link-help">O titular poderá informar um link no perfil; a imagem do troféu ficará clicável.</small>
                     </div>
-                    <small style="color: rgba(255,255,255,0.5); margin-top: 5px; display: block;">Um código será enviado para seu e-mail atual</small>
-                </div>
-                   <div class="form-group" style="margin-top: 10px;">
-                       <div class="terms-check-row" style="display: flex; align-items: center; gap: 10px; user-select: none;">
-                           <input type="checkbox" id="noAccessToEmailCheckbox" style="accent-color: #EC4899; margin-right: 8px;">
-                           <span>Não tenho mais acesso ao e-mail</span>
-                       </div>
-                       <button type="button" id="requestEmailChangeBtnModal" class="btn-request-email-change" style="display:none; margin-top: 10px;">Pedir troca de e-mail</button>
-                       <small id="requestEmailChangeHint" style="display:none; color: #FBCFE8; margin-top: 6px;">Você poderá solicitar ao administrador a troca manual do e-mail.</small>
-                       <small id="emailChangeRequestStatus" style="display:none; color: #FDE68A; margin-top: 6px;">Seu pedido já está pendente. Aguarde a análise do administrador.</small>
-                   </div>
-                
-                <button type="submit" class="btn-submit">Confirmar Altera&ccedil;&atilde;o</button>
-                <span class="error-message" id="changeEmailError"></span>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal de Confirmação de E-mail -->
-    <div id="verifyEmailModal" class="modal" style="display: none;">
-        <div class="modal-content">
-            <span class="close" id="closeVerifyEmailModal">&times;</span>
-            <h2>Confirmar E-mail</h2>
-            <p style="color: rgba(255,255,255,0.75); margin-top: 6px; line-height: 1.4;">Enviamos um código para <strong id="verifyEmailDisplay">seu e-mail</strong>. Cole o código abaixo para confirmar sua conta.</p>
-
-            <form id="verifyEmailForm">
-                <div class="form-group">
-                    <label for="verifyEmailCodeInput">Código de Confirmação</label>
-                    <div class="code-input-wrapper">
-                        <input type="text" id="verifyEmailCodeInput" placeholder="Digite o código de 6 dígitos" maxlength="6" required>
-                        <button type="button" id="resendVerifyEmailBtn" class="btn-send-code">Reenviar Código</button>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button id="saveTrophyBtn" type="submit">Criar troféu</button>
+                        <button id="cancelTrophyEditBtn" type="button" hidden>Cancelar edição</button>
                     </div>
-                    <small style="color: rgba(255,255,255,0.5); margin-top: 5px; display: block;">O código é enviado para o e-mail atual da sua conta.</small>
-                </div>
-
-                <button type="submit" class="btn-submit">Confirmar E-mail</button>
-                <span class="error-message" id="verifyEmailError"></span>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal de Inserir Link na Frase -->
-    <div id="taglineLinkModal" class="modal tagline-link-modal" style="display: none;">
-        <div class="modal-content tagline-link-modal-content">
-            <button type="button" id="closeTaglineLinkModalBtn" class="tagline-link-close-btn" aria-label="Fechar modal de inserir link">&times;</button>
-            <h2>Inserir Link</h2>
-            <p class="tagline-link-selected-text">
-                Texto selecionado: <strong id="taglineLinkSelectedText"></strong>
-            </p>
-            <div class="form-group">
-                <label for="taglineLinkUrlInput">URL do link</label>
-                <input type="url" id="taglineLinkUrlInput" placeholder="https://seusite.com">
+                </form>
+                <p id="trophyAdminMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
             </div>
-            <span class="error-message" id="taglineLinkModalError"></span>
-            <div class="tagline-link-modal-actions">
-                <button type="button" id="taglineLinkCancelBtn" class="btn-secondary">Cancelar</button>
-                <button type="button" id="taglineLinkApplyBtn" class="btn-primary">Inserir</button>
+            <div class="admin-section">
+                <h2>Troféus criados</h2>
+                <div id="trophiesList" class="loading">Carregando troféus...</div>
+            </div>
+            <div class="admin-section">
+                <h2>Conceder e confirmar usuários</h2>
+                <label for="manageTrophySelect" style="display:block;margin-bottom:6px;color:#FBCFE8;">Troféu</label>
+                <select id="manageTrophySelect" style="width:100%;max-width:520px;box-sizing:border-box;margin-bottom:12px;">
+                    <option value="">Crie ou selecione um troféu</option>
+                </select>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="trophyUserSearch" type="search" maxlength="80" placeholder="Buscar nickname do usuário" style="flex:1;min-width:220px;box-sizing:border-box;">
+                    <button id="searchTrophyUsersBtn" type="button">Buscar usuário</button>
+                </div>
+                <p id="trophyUsersMessage" role="status" aria-live="polite" style="min-height:20px;"></p>
+                <div id="trophyUsersResults"></div>
             </div>
         </div>
-    </div>
 
-    <div id="notificationInboxModal" class="modal" style="display: none;">
-        <div class="modal-content inbox-modal-content">
-            <div class="inbox-modal-header">
-                <div>
-                    <h2>Caixa de entrada</h2>
-                    <p id="inboxModeBadge" class="inbox-mode-badge" style="margin: 6px 0 0; font-size: 11px; font-weight: 700; color: #FBCFE8;">Modo: Visualização (sem deletar)</p>
-                </div>
-                <div class="inbox-header-actions">
-                    <button type="button" class="close inbox-close-btn" data-close-inbox="1" aria-label="Fechar">&times;</button>
+        <div id="account-tab" class="tab-content" data-admin-tab-access="account" hidden>
+            <div class="admin-tab-intro">
+                <h2>Conta do usuário</h2>
+                <p>Gerencie o login pelo Google das contas vinculadas. Ao desativá-lo, uma nova senha será enviada ao e-mail verificado para que a pessoa continue acessando o site.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Somente contas Google</span>
+                    <span class="admin-tab-tag">Senha enviada por e-mail</span>
+                    <span class="admin-tab-tag">Recomendar troca da senha</span>
                 </div>
             </div>
-            <div id="notificationInboxSummary" class="inbox-summary"></div>
-            <div id="inboxSelectionActions" class="inbox-selection-actions" style="display: none;">
-                <label class="inbox-select-all-label">
-                    <input type="checkbox" id="selectAllInboxCheckbox">
-                    <span>Selecionar todos</span>
+            <div class="admin-section">
+                <h2>Habilitar login normal do site</h2>
+                <p style="color:rgba(255,255,255,0.78);font-size:13px;line-height:1.6;">
+                    A senha atual será substituída quando uma nova senha for enviada. O e-mail inclui um botão para solicitar a troca da senha, com verificação pelo próprio e-mail. A senha nunca aparece neste painel.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0;">
+                    <input id="googleLoginAccountSearch" type="search" maxlength="100" placeholder="Buscar por nickname ou e-mail" style="flex:1;min-width:220px;padding:10px;border:1px solid rgba(236,72,153,0.5);border-radius:7px;background:rgba(0,0,0,0.3);color:#fff;">
+                    <button id="searchGoogleLoginAccountsBtn" type="button" class="account-search-button">Buscar contas Google</button>
+                </div>
+                <p id="googleLoginAccountsMessage" role="status" style="min-height:20px;color:rgba(255,255,255,0.78);font-size:13px;"></p>
+                <div id="googleLoginAccountsResults"></div>
+            </div>
+        </div>
+
+        <!-- TAB: Sendmail -->
+        <div id="sendmail-tab" class="tab-content" data-admin-tab-access="sendmail" hidden>
+            <div class="admin-tab-intro">
+                <h2>Sendmail</h2>
+                <p>Use esta área para validar e-mail manualmente e enviar mensagens diretas ou em massa com URL de imagem, GIF ou vídeo.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Verificar e-mail</span>
+                    <span class="admin-tab-tag">Enviar mensagem</span>
+                    <span class="admin-tab-tag">Imagem/GIF/Vídeo</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Pedidos de troca de e-mail</h2>
+                <p style="margin-bottom:14px;color:rgba(255,255,255,0.75);font-size:13px;">Aqui ficam os pedidos pendentes de troca de e-mail enviados pelos usuários. Aprove ou recuse cada solicitação.</p>
+                <div id="emailChangeRequestsContainer" class="loading">Carregando pedidos...</div>
+            </div>
+            <div class="admin-section">
+                <h2>Selecionar Usuário</h2>
+                <p style="margin-bottom:14px;color:rgba(255,255,255,0.75);font-size:13px;">Escolha um usuário para marcar o e-mail como verificado ou inválido, e enviar uma mensagem personalizada.</p>
+                <label style="display:block;margin-bottom:10px;">
+                    <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">Usuário</span>
+                    <select id="sendmailUserSelect" style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;">
+                        <option value="">Selecione um usuário...</option>
+                    </select>
                 </label>
-                <button type="button" id="deleteSelectedInboxBtn" class="btn-secondary inbox-delete-btn danger">Apagar selecionadas</button>
-            </div>
-            <div id="notificationInboxList" class="inbox-list">
-                <p class="inbox-empty">Carregando...</p>
-            </div>
-        </div>
-    </div>
-
-    <div id="inboxDeleteConfirmModal" class="modal" style="display: none;">
-        <div class="modal-content inbox-confirm-modal-content">
-            <div class="inbox-confirm-header">
-                <h3>Excluir mensagens</h3>
-                <button type="button" class="close inbox-close-btn" data-close-inbox-confirm="1" aria-label="Fechar">&times;</button>
-            </div>
-            <p id="inboxDeleteConfirmText" class="inbox-confirm-text">Deseja excluir as mensagens selecionadas?</p>
-            <div class="inbox-confirm-actions">
-                <button type="button" id="cancelInboxDeleteBtn" class="btn-secondary inbox-confirm-cancel-btn">Cancelar</button>
-                <button type="button" id="confirmInboxDeleteBtn" class="btn-secondary inbox-confirm-delete-btn">Excluir</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="inboxDetailModal" class="modal" style="display: none;">
-        <div class="modal-content inbox-detail-modal-content">
-            <div class="inbox-detail-header">
-                <div>
-                    <span id="inboxDetailType" class="inbox-type">Detalhe</span>
-                    <h3 id="inboxDetailTitle">Detalhes da mensagem</h3>
+                <div id="sendmailSelectedUserInfo" style="margin-top:14px;padding:14px;border:1px solid rgba(148,163,184,0.25);border-radius:10px;background:rgba(15,23,42,0.65);color:#e2e8f0;font-size:14px;">
+                    Selecione um usuário para ver os detalhes de e-mail aqui.
                 </div>
-                <button type="button" class="close inbox-close-btn" data-close-inbox-detail="1" aria-label="Fechar">&times;</button>
-            </div>
-            <div class="inbox-detail-meta">
-                <span id="inboxDetailAuthor"></span>
-                <span id="inboxDetailTime"></span>
-            </div>
-            <div id="inboxDetailContext" class="inbox-detail-context" style="display: none;"></div>
-            <div id="inboxDetailMessage" class="inbox-detail-message"></div>
-            <div id="inboxDetailAttachment" class="inbox-detail-attachment" style="display: none;"></div>
-            <div id="inboxDetailReplyBox" class="inbox-detail-reply-box" style="display: none;">
-                <label for="inboxDetailReplyInput">Responder comentário</label>
-                <textarea id="inboxDetailReplyInput" placeholder="Digite sua resposta..." maxlength="500"></textarea>
-                <div class="inbox-detail-reply-actions">
-                    <span id="inboxDetailReplyCount">0/500</span>
-                    <button type="button" id="inboxDetailReplyBtn" class="btn-secondary">Responder</button>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:15px;">
+                    <button type="button" id="markEmailVerifiedBtn" style="padding:12px 16px;background:#10B981;color:white;border:none;border-radius:8px;cursor:pointer;">Marcar e-mail verificado</button>
+                    <button type="button" id="markEmailInvalidBtn" style="padding:12px 16px;background:#EF4444;color:white;border:none;border-radius:8px;cursor:pointer;">Marcar e-mail inválido</button>
                 </div>
             </div>
+            <div class="admin-section">
+                <h2>Enviar E-mail</h2>
+                <p style="margin-bottom:14px;color:rgba(255,255,255,0.75);font-size:13px;">Preencha o assunto e a mensagem. Você pode adicionar uma imagem, GIF ou vídeo usando a URL.</p>
+                <label style="display:block;margin-bottom:10px;">
+                    <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">Assunto</span>
+                    <input id="sendmailSubject" type="text" placeholder="Assunto do email" style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;">
+                </label>
+                <label style="display:block;margin-bottom:10px;">
+                    <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">Mensagem</span>
+                    <div class="rich-editor-toolbar" data-editor-target="sendmailMessage" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                        <button type="button" data-cmd="bold" class="rich-btn">B</button>
+                        <button type="button" data-cmd="italic" class="rich-btn">I</button>
+                        <button type="button" data-cmd="underline" class="rich-btn">U</button>
+                        <button type="button" data-insert-link="true" class="rich-btn">Link</button>
+                        <button type="button" data-insert-image="true" class="rich-btn" style="background:linear-gradient(135deg, #8B5CF6, #EC4899);">Imagem</button>
+                        <input type="file" id="sendmailImageUploadInput" accept="image/*" style="display:none;">
+                    </div>
+                    <div id="sendmailMessage" contenteditable="true" role="textbox" aria-multiline="true" placeholder="Escreva a mensagem em HTML simples ou texto plano." style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;min-height:140px;max-height:360px;overflow:auto;resize:vertical;"></div>
+                    <small style="font-size:12px;color:rgba(255,255,255,0.72);display:block;margin-top:6px;">Use a barra acima para formatar texto, inserir links e imagens. O conteúdo será enviado como HTML.</small>
+                </label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <label style="display:block;">
+                        <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">URL da mídia</span>
+                        <input id="sendmailMediaUrl" type="text" placeholder="https://..." style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;">
+                    </label>
+                    <label style="display:block;">
+                        <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">Tipo de mídia</span>
+                        <select id="sendmailMediaType" style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;">
+                            <option value="">Nenhum</option>
+                            <option value="image">Imagem</option>
+                            <option value="gif">GIF</option>
+                            <option value="video">Vídeo</option>
+                        </select>
+                    </label>
+                </div>
+                <label style="display:block;margin-top:14px;">
+                    <span style="font-size:12px;color:#EC4899;display:block;margin-bottom:6px;">Anexos</span>
+                    <input id="sendmailAttachmentFiles" type="file" multiple accept="image/*,video/*,.pdf,.zip,.rar,.7z,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.json,.txt" style="width:100%;padding:10px;border:1px solid rgba(236,72,153,0.4);background:rgba(0,0,0,0.3);color:white;border-radius:6px;">
+                    <span style="font-size:12px;color:rgba(255,255,255,0.7);display:block;margin-top:6px;">Envie vários arquivos do PC diretamente. Você pode usar anexos e/ou a URL de mídia.</span>
+                </label>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:15px;">
+                    <button type="button" id="sendEmailToUserBtn" style="padding:12px 16px;background:#3B82F6;color:white;border:none;border-radius:8px;cursor:pointer;">Enviar para usuário</button>
+                    <button type="button" id="sendEmailToAllBtn" style="padding:12px 16px;background:#F59E0B;color:white;border:none;border-radius:8px;cursor:pointer;">Enviar para todos</button>
+                </div>
+                <div id="sendmailStatus" style="margin-top:14px;color:#A5B4FC;font-size:13px;"></div>
+            </div>
+        </div>
+
+        <!-- TAB: Permissoes de Postagem/Downloads -->
+        <div id="staff-hierarchy-tab" class="tab-content" data-admin-tab-access="staffHierarchy" data-hierarchy-view="1" hidden>
+            <div class="admin-tab-intro">
+                <h2>Hierarquia da Staff</h2>
+                <p>Defina quais conquistas funcionam como cargos da staff, a ordem hierarquica e quais abas do painel cada cargo pode acessar. Cargos com acesso ao painel recebem Conquistas, Permissões, Moderação e Postagens Suspensas por padrão; as outras abas podem ser ativadas individualmente.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Staff</span>
+                    <span class="admin-tab-tag">Niveis</span>
+                    <span class="admin-tab-tag">Controle</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Cargos e Niveis</h2>
+                <div id="staffHierarchyContainer" class="loading">Carregando hierarquia da staff...</div>
+            </div>
+            <details class="admin-section admin-tab-access-details" data-owner-only="1">
+                <summary>Permissões individuais das abas</summary>
+                <p style="color:rgba(255,255,255,0.78);font-size:13px;line-height:1.6;">
+                    As abas liberadas pelo cargo aparecem marcadas como “pelo cargo”. As demais podem ser liberadas individualmente para este usuário.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0;">
+                    <input id="adminTabAccessSearch" type="search" maxlength="100" placeholder="Buscar por nickname ou e-mail" style="flex:1;min-width:220px;padding:10px;border:1px solid rgba(236,72,153,0.5);border-radius:7px;background:rgba(0,0,0,0.3);color:#fff;">
+                    <button id="searchAdminTabAccessUsersBtn" type="button" class="account-search-button">Buscar usuários</button>
+                </div>
+                <p id="adminTabAccessMessage" role="status" style="min-height:20px;color:rgba(255,255,255,0.78);font-size:13px;"></p>
+                <div id="adminTabAccessResults"></div>
+            </details>
+        </div>
+
+        <div id="post-permissions-tab" class="tab-content" data-admin-tab-access="postPermissions" hidden>
+            <div class="admin-tab-intro">
+                <h2>Permissoes Diretas e Downloads</h2>
+                <p>Esta area concentra acessos que nao dependem de conquista. Ideal para liberar funcoes especificas e revisar quem pode postar, editar ou acessar o painel.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Permissoes individuais</span>
+                    <span class="admin-tab-tag">Downloads</span>
+                    <span class="admin-tab-tag">Acesso ao painel</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Conceder Permissoes Individuais</h2>
+                <form class="form-group" id="grantPermissionForm" style="flex-direction: column; align-items: flex-start;">
+                    <div style="width: 100%;">
+                        <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Nickname/E-mail do Usuário *</label>
+                        <input type="text" placeholder="Digite o nickname ou e-mail" required id="userForPermission" style="width: 100%; box-sizing: border-box;">
+                        <small style="color: rgba(255, 255, 255, 0.5); display: block; margin-top: 5px;">Defina aqui permissões diretas (sem depender de conquista).</small>
+                    </div>
+                    <div style="width: 100%; margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 8px; color: #F9A8D4; font-weight: 600;"><input type="checkbox" id="permCanPostDownloads" style="width: 16px; height: 16px;"><span>Postar Downloads</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #F472B6; font-weight: 600;"><input type="checkbox" id="permCanManageDownloads" style="width: 16px; height: 16px;"><span>Administração de Downloads</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #FBBF24; font-weight: 600;"><input type="checkbox" id="permCanOrderFixedRanks" style="width: 16px; height: 16px;"><span>Ordenar conquistas fixas</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #34D399; font-weight: 600;"><input type="checkbox" id="permCanAccessAdminPanel" style="width: 16px; height: 16px;"><span>Acesso ao Painel Admin</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #38BDF8; font-weight: 600;"><input type="checkbox" id="permCanUseAnimatedProfile" style="width: 16px; height: 16px;"><span>Card de Perfil Animado</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #F472B6; font-weight: 600;"><input type="checkbox" id="permCanChangeRankColor" style="width: 16px; height: 16px;"><span>Alterar Cor da Conquista</span></label>
+                    </div>
+                    <small style="color: rgba(255, 255, 255, 0.58); display: block; margin-top: 10px;">Sem "Administração de Downloads", o usuário só pode editar ou excluir as próprias postagens.</small>
+                    <button type="submit" style="margin-top: 15px; width: 100%;">Salvar Permissões</button>
+                </form>
+            </div>
+
+            <div class="admin-section">
+                <h2>Usuários com Permissões Individuais</h2>
+                <table class="users-table" id="postPermissionsTable" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Nickname</th>
+                            <th>Email</th>
+                            <th>Postagens</th>
+                            <th>Permissões</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="postPermissionsTableBody"></tbody>
+                </table>
+                <div id="postPermissionsContainer" class="loading">Carregando usuários com permissões individuais...</div>
+            </div>
+
+            <div class="admin-section">
+                <h2>Conquistas de Postagens (Progressão)</h2>
+                <div id="postageRanksContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px;"></div>
+            </div>
+        </div>
+
+        <div id="download-upload-limit-tab" class="tab-content" data-admin-tab-access="postPermissions" hidden>
+            <div class="admin-tab-intro">
+                <h2>Limite upload</h2>
+                <p>Defina o tamanho máximo dos arquivos enviados nas postagens de Downloads e se esse recurso fica disponível no site.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Máximo de 2 GB</span>
+                    <span class="admin-tab-tag">Padrão global + limites individuais</span>
+                    <span class="admin-tab-tag">Indisponível quando desativado</span>
+                </div>
+            </div>
+
+            <div class="admin-section">
+                <h2>Configuração de envio de arquivos</h2>
+                <label style="display:flex;align-items:center;gap:9px;color:#C4B5FD;font-weight:700;">
+                    <input type="checkbox" id="globalDownloadUploadsEnabled" style="width:18px;height:18px;" disabled>
+                    <span>Ativar “Enviar arquivo” para todos os usuários</span>
+                </label>
+                <label for="downloadUploadLimitMb" style="display:block;margin-top:18px;color:#F9A8D4;font-weight:700;">
+                    Limite padrão por arquivo: <output id="downloadUploadLimitValue" for="downloadUploadLimitMb downloadUploadLimitMbInput" aria-live="polite">100 MB</output>
+                </label>
+                <input id="downloadUploadLimitMb" type="range" min="10" max="2048" step="10" value="100" disabled aria-label="Ajuste aproximado do limite padrão" style="width:100%;max-width:760px;accent-color:#EC4899;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                    <label for="downloadUploadLimitMbInput" style="color:rgba(255,255,255,.75);font-size:13px;">Valor exato em MB:</label>
+                    <input id="downloadUploadLimitMbInput" type="number" min="1" max="2048" step="1" value="100" disabled aria-label="Limite padrão exato em megabytes" style="width:120px;padding:7px 9px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                </div>
+                <div style="display:flex;justify-content:space-between;max-width:760px;color:rgba(255,255,255,.58);font-size:12px;">
+                    <span>10 MB</span>
+                    <span>2 GB</span>
+                </div>
+                <button type="button" id="saveGlobalDownloadUploadsEnabled" disabled style="margin-top:16px;padding:9px 14px;background:#7C3AED;border:none;border-radius:6px;color:white;font-weight:700;cursor:pointer;">Salvar configuração</button>
+                <p id="downloadUploadSettingsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
+            </div>
+            <div class="admin-section">
+                <h2>Limites individuais por usuário</h2>
+                <p style="color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;">
+                    Sem um limite individual, a pessoa usa o padrão global. Um limite individual substitui o padrão e pode ser definido entre 1 MB e 2 GB. A opção global de envio continua valendo para todos.
+                </p>
+                <label for="downloadUploadUserSearch" style="display:block;margin-bottom:8px;color:#F9A8D4;font-weight:700;">Buscar usuário</label>
+                <input id="downloadUploadUserSearch" type="search" placeholder="Nome ou ID do usuário" style="width:100%;max-width:420px;padding:9px 10px;margin-bottom:12px;border:1px solid rgba(236,72,153,.65);border-radius:6px;background:rgba(0,0,0,.25);color:white;">
+                <div id="downloadUploadUserLimitsList" role="list" aria-live="polite" style="display:grid;gap:10px;">
+                    <p style="color:rgba(255,255,255,.68);">Carregando usuários...</p>
+                </div>
+                <p id="downloadUploadUserLimitsStatus" role="status" aria-live="polite" style="min-height:20px;color:rgba(255,255,255,.72);"></p>
+            </div>
+        </div>
+
+        <div id="google-drive-storage-tab" class="tab-content" data-owner-only="1" hidden>
+            <div class="admin-tab-intro">
+                <h2>Armazenamento Google Drive</h2>
+                <p>Área de teste para avaliar o Google Drive como armazenamento alternativo. A integração ainda não está conectada.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Somente proprietário</span>
+                    <span class="admin-tab-tag">Conta de teste</span>
+                    <span class="admin-tab-tag">R2 preservado</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Status da integração</h2>
+                <p role="status" aria-live="polite" style="color:#FDE68A;font-weight:700;">Ainda não configurada</p>
+                <p style="color:rgba(255,255,255,.75);line-height:1.6;">
+                    Nenhum arquivo será enviado ao Google Drive por esta aba neste momento. Os uploads e downloads atuais continuam usando o R2 sem alterações.
+                </p>
+            </div>
+            <div class="admin-section">
+                <h2>Próximas etapas</h2>
+                <ol style="color:rgba(255,255,255,.78);line-height:1.8;padding-left:22px;">
+                    <li>Preparar um projeto Google Cloud e ativar a Drive API.</li>
+                    <li>Configurar a autorização OAuth no backend da Discloud.</li>
+                    <li>Conectar uma conta Google de teste e validar uploads retomáveis.</li>
+                    <li>Testar downloads autenticados antes de considerar qualquer migração.</li>
+                </ol>
+                <p style="color:rgba(255,255,255,.62);line-height:1.6;">
+                    Não informe senha Google nem credenciais OAuth no site. A conexão será feita com autorização segura quando a integração estiver implementada.
+                </p>
+            </div>
+        </div>
+
+        <!-- TAB: Navbar -->
+        <div id="navbar-tab" class="tab-content" data-admin-tab-access="navbar" hidden>
+            <div class="admin-tab-intro">
+                <h2>Navbar</h2>
+                <p>Gerencie os links da comunidade e as descrições exibidas nos botões da barra de navegação.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">WhatsApp</span>
+                    <span class="admin-tab-tag">Discord</span>
+                    <span class="admin-tab-tag">Tooltips</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Configurações da Navbar</h2>
+                <form class="form-group" id="socialLinksForm" style="flex-direction: column; align-items: flex-start;">
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">URL do WhatsApp *</label>
+                            <input type="text" placeholder="https://chat.whatsapp.com/..." required id="adminWhatsappUrl" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Descrição do botão WhatsApp *</label>
+                            <input type="text" placeholder="Ex: WhatsApp" required id="adminWhatsappTooltip" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                    </div>
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">URL do Discord *</label>
+                            <input type="text" placeholder="https://discord.gg/..." required id="adminDiscordUrl" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Descrição do botão Discord *</label>
+                            <input type="text" placeholder="Ex: Discord" required id="adminDiscordTooltip" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                    </div>
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                        <label style="display: flex; align-items: center; gap: 8px; color: #10B981; font-weight: 600;"><input type="checkbox" id="adminWhatsappEnabled" checked style="width: 16px; height: 16px;"><span>Habilitar botão WhatsApp</span></label>
+                        <label style="display: flex; align-items: center; gap: 8px; color: #3B82F6; font-weight: 600;"><input type="checkbox" id="adminDiscordEnabled" checked style="width: 16px; height: 16px;"><span>Habilitar botão Discord</span></label>
+                    </div>
+                    <div id="navbarButtonsManager" style="width: 100%; margin-top: 20px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                            <div>
+                                <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Botões extras do Navbar</label>
+                                <p style="margin: 0; color: #AAA; font-size: 12px;">Adicione botões adicionais que aparecem na barra de navegação.</p>
+                            </div>
+                            <button type="button" id="addNavbarButtonBtn" style="border: 0; border-radius: 10px; background: #7C3AED; color: #fff; padding: 10px 14px; cursor: pointer;">Adicionar botão</button>
+                        </div>
+                        <div id="navbarButtonsList" style="display: grid; gap: 10px; margin-top: 12px;"></div>
+                    </div>
+                    <button type="submit" style="margin-top: 15px; width: 100%;">Salvar Navbar</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TAB: Banimentos -->
+        <div id="bans-tab" class="tab-content" data-admin-tab-access="bans" hidden>
+            <div class="admin-tab-intro">
+                <h2>Moderacao da Guilda</h2>
+                <p>Banimentos e suspensoes ficam isolados aqui para evitar confusao com permissoes comuns. Esta e a area certa para acoes disciplinares e consulta do historico.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Suspensao</span>
+                    <span class="admin-tab-tag">Ban permanente</span>
+                    <span class="admin-tab-tag">Historico</span>
+                </div>
+            </div>
+            <div class="admin-section">
+                <h2>Banir ou Suspender Usuário</h2>
+                <form class="form-group" id="banForm" style="flex-direction: column; align-items: flex-start;">
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Nickname/E-mail do Usuário *</label>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="text" placeholder="Digite o nickname ou e-mail" required id="userToBan" style="flex: 1; box-sizing: border-box;">
+                                <button type="button" id="checkBanBtn" style="padding: 8px 10px; background: #1f2937; color: #fff; border-radius: 8px; border: none; cursor: pointer;">Checar ban</button>
+                                <button type="button" id="inlineUnbanBtn" style="padding: 8px 10px; background: #059669; color: #fff; border-radius: 8px; border: none; cursor: pointer; display: none;">Desbanir</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Tipo *</label>
+                            <select id="banType" style="width: 100%; box-sizing: border-box;">
+                                <option value="suspension">Suspensão Temporária</option>
+                                <option value="permanent">Ban Permanente</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="width: 100%; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div id="daysDiv" style="display: block;">
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Dias de Suspensão *</label>
+                            <input type="number" placeholder="Ex: 7, 30, 365" required id="banDays" min="1" class="ban-days-input" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                        <div>
+                            <label style="color: #EC4899; font-size: 12px; display: block; margin-bottom: 5px;">Motivo *</label>
+                            <input type="text" placeholder="Ex: Comportamento abusivo" required id="banReason" style="width: 100%; box-sizing: border-box;">
+                        </div>
+                    </div>
+
+                    <button type="submit" style="margin-top: 15px; width: 100%; background: #FF0000;">Banir/Suspender</button>
+                </form>
+            </div>
+
+            <div class="admin-section">
+                <h2>Usuários Banidos/Suspensos</h2>
+                <div id="bansListContainer" class="loading">Carregando lista de banimentos...</div>
+            </div>
+        </div>
+
+        <!-- TAB: Postagens Suspensas -->
+        <div id="suspended-posts-tab" class="tab-content" data-admin-tab-access="suspendedPosts" hidden>
+            <div class="admin-tab-intro">
+                <h2>Postagens Suspensas</h2>
+                <p>Gerencie postagens suspensas enviadas pelos usuários. Você pode revisar, desuspender para que o usuário faça alterações, ou remover permanentemente.</p>
+                <div class="admin-tab-tags">
+                    <span class="admin-tab-tag">Revisar postagens</span>
+                    <span class="admin-tab-tag">Desuspender para edição</span>
+                    <span class="admin-tab-tag">Remover permanentemente</span>
+                </div>
+            </div>
+
+            <div class="admin-section">
+                <h2>Postagens Suspensas Pendentes</h2>
+                <div id="suspendedPostsContainer" class="loading">Carregando postagens suspensas...</div>
+            </div>
         </div>
     </div>
-
-    <!-- Toast Notification -->
-    <div id="notificationToast"></div>
-    <footer>
-        <div class="container">
-            <p>&copy; 2025 HOLIDAY Guild. Todos os direitos reservados.</p>
-            <p>Grupo Guild Holiday criado em 2014</p>
-        </div>
-    </footer>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261115-giphy-picker-1"></script>
+    <script src="auth-api.js?v=20261215-upload-limit-3"></script>
     <script src="auth-manager.js"></script>
-    <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
-    <script src="profile.js?v=20261215-profile-achievement-selection-1"></script>
+    <script src="admin.js?v=20261215-upload-limit-3"></script>
 </body>
 </html>
-
-
