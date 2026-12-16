@@ -1,6 +1,7 @@
 const MAX_ACHIEVEMENT_BG_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_RANK_BACKGROUND_FILE_BYTES = 500 * 1024 * 1024;
 const MAX_INLINE_RANK_BACKGROUND_FILE_BYTES = 35 * 1024 * 1024;
+const MAX_GOOGLE_DRIVE_TEST_UPLOAD_BYTES = 10 * 1024 * 1024;
 const ALLOWED_RANK_BACKGROUND_FILE_TYPES = new Set(['image/gif', 'image/png', 'image/jpeg', 'image/webp']);
 const ALLOWED_RANK_BACKGROUND_FILE_EXT = new Set(['.gif', '.png', '.jpg', '.jpeg', '.webp']);
 
@@ -678,12 +679,17 @@ async function loadGoogleDriveStorageTab() {
     const status = document.getElementById('googleDriveConnectionStatus');
     const redirectUri = document.getElementById('googleDriveRedirectUri');
     const connectButton = document.getElementById('googleDriveConnectButton');
-    if (!status || !redirectUri || !connectButton) return;
+    const testFileInput = document.getElementById('googleDriveTestFile');
+    const testUploadButton = document.getElementById('googleDriveTestUploadButton');
+    const testUploadStatus = document.getElementById('googleDriveTestUploadStatus');
+    if (!status || !redirectUri || !connectButton || !testFileInput || !testUploadButton || !testUploadStatus) return;
 
     status.textContent = 'Verificando configuração do servidor...';
     status.style.color = '#FDE68A';
     connectButton.disabled = true;
     redirectUri.value = '';
+    testFileInput.disabled = true;
+    testUploadButton.disabled = true;
 
     if (connectButton.dataset.bound !== '1') {
         connectButton.dataset.bound = '1';
@@ -700,6 +706,70 @@ async function loadGoogleDriveStorageTab() {
                 status.textContent = error.message || 'Falha ao iniciar a conexão.';
                 status.style.color = '#FCA5A5';
                 connectButton.disabled = false;
+            }
+        });
+    }
+
+    if (testUploadButton.dataset.bound !== '1') {
+        testUploadButton.dataset.bound = '1';
+        testFileInput.addEventListener('change', () => {
+            const file = testFileInput.files?.[0];
+            const connected = status.textContent.startsWith('Conectado:');
+            testUploadStatus.textContent = file
+                ? `Selecionado: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MiB).`
+                : '';
+            testUploadButton.disabled = !connected || !file || file.size === 0 || file.size > MAX_GOOGLE_DRIVE_TEST_UPLOAD_BYTES;
+            if (file && file.size > MAX_GOOGLE_DRIVE_TEST_UPLOAD_BYTES) {
+                testUploadStatus.textContent = 'O arquivo selecionado excede o limite de 10 MiB.';
+            }
+        });
+        testUploadButton.addEventListener('click', async () => {
+            const file = testFileInput.files?.[0];
+            if (!file || !status.textContent.startsWith('Conectado:')) return;
+
+            testUploadButton.disabled = true;
+            testFileInput.disabled = true;
+            testUploadStatus.textContent = 'Enviando arquivo de teste ao Google Drive...';
+            try {
+                const result = await AuthAPI.uploadGoogleDriveTestFile(file);
+                if (!result?.success || !result.file) {
+                    throw new Error(result?.message || 'O Google Drive não confirmou o upload.');
+                }
+
+                const uploadedFile = result.file;
+                const details = document.createElement('span');
+                details.textContent = `Enviado ao Google Drive: ${uploadedFile.name} (${(Number(uploadedFile.size) / (1024 * 1024)).toFixed(2)} MiB). O arquivo permanece privado.`;
+                testUploadStatus.replaceChildren(details);
+
+                const linkUrl = String(uploadedFile.webViewLink || '');
+                if (linkUrl) {
+                    try {
+                        const parsedLink = new URL(linkUrl);
+                        if (
+                            parsedLink.protocol === 'https:'
+                            && ['drive.google.com', 'docs.google.com'].includes(parsedLink.hostname)
+                        ) {
+                            const link = document.createElement('a');
+                            link.href = parsedLink.toString();
+                            link.target = '_blank';
+                            link.rel = 'noopener noreferrer';
+                            link.textContent = 'Abrir no Google Drive';
+                            link.style.marginLeft = '8px';
+                            testUploadStatus.appendChild(link);
+                        }
+                    } catch (error) {
+                        console.warn('[GOOGLE DRIVE] Ignorando link inválido retornado pelo Drive.');
+                    }
+                }
+            } catch (error) {
+                testUploadStatus.textContent = error.message || 'Falha ao enviar o arquivo de teste.';
+            } finally {
+                testFileInput.disabled = !status.textContent.startsWith('Conectado:');
+                const fileStillSelected = testFileInput.files?.[0];
+                testUploadButton.disabled = testFileInput.disabled
+                    || !fileStillSelected
+                    || fileStillSelected.size === 0
+                    || fileStillSelected.size > MAX_GOOGLE_DRIVE_TEST_UPLOAD_BYTES;
             }
         });
     }
@@ -733,22 +803,32 @@ async function loadGoogleDriveStorageTab() {
             status.style.color = '#86EFAC';
             connectButton.textContent = 'Conta conectada';
             connectButton.disabled = true;
+            testFileInput.disabled = false;
+            testUploadButton.disabled = !testFileInput.files?.[0]
+                || testFileInput.files[0].size === 0
+                || testFileInput.files[0].size > MAX_GOOGLE_DRIVE_TEST_UPLOAD_BYTES;
         } else if (result.configured) {
             status.textContent = callbackMessages[callbackStatus] || 'OAuth pronto. Nenhuma conta Google está conectada.';
             status.style.color = callbackStatus ? status.style.color : '#FDE68A';
             connectButton.textContent = 'Conectar conta Google de teste';
             connectButton.disabled = false;
+            testFileInput.disabled = true;
+            testUploadButton.disabled = true;
         } else {
             const missing = Array.isArray(result.missingConfiguration) ? result.missingConfiguration : [];
             status.textContent = `Aguardando configuração no ambiente da Discloud${missing.length ? `: ${missing.join(', ')}` : '.'}`;
             status.style.color = '#FDE68A';
             connectButton.textContent = 'Conectar conta Google de teste';
             connectButton.disabled = true;
+            testFileInput.disabled = true;
+            testUploadButton.disabled = true;
         }
     } catch (error) {
         status.textContent = error.message || 'Não foi possível carregar o status da integração.';
         status.style.color = '#FCA5A5';
         connectButton.disabled = true;
+        testFileInput.disabled = true;
+        testUploadButton.disabled = true;
     }
 }
 
