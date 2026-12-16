@@ -106,6 +106,24 @@ class AuthAPI {
         }
     }
 
+    static async uploadGoogleDriveTestFile(file) {
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const token = this.getToken();
+            const headers = token ? { Authorization: `Bearer ${token}` } : {};
+            const response = await fetch(`${API_URL}/admin/google-drive/test-upload`, {
+                method: 'POST',
+                headers,
+                body: formData
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro no upload de teste do Google Drive:', error);
+            return { success: false, message: 'Não foi possível enviar o arquivo de teste.' };
+        }
+    }
+
     // Links da comunidade (Discord/WhatsApp)
     static async getSocialLinks() {
         try {
