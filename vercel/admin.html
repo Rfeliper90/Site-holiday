@@ -3020,7 +3020,7 @@
         <div id="google-drive-storage-tab" class="tab-content" data-owner-only="1" hidden>
             <div class="admin-tab-intro">
                 <h2>Armazenamento Google Drive</h2>
-                <p>Área de teste para avaliar o Google Drive como armazenamento alternativo. A integração ainda não está conectada.</p>
+                <p>Área de teste para autorizar uma conta Google e preparar a validação da integração.</p>
                 <div class="admin-tab-tags">
                     <span class="admin-tab-tag">Somente proprietário</span>
                     <span class="admin-tab-tag">Conta de teste</span>
@@ -3029,21 +3029,23 @@
             </div>
             <div class="admin-section">
                 <h2>Status da integração</h2>
-                <p role="status" aria-live="polite" style="color:#FDE68A;font-weight:700;">Ainda não configurada</p>
+                <p id="googleDriveConnectionStatus" role="status" aria-live="polite" style="color:#FDE68A;font-weight:700;">Verificando configuração do servidor...</p>
+                <button id="googleDriveConnectButton" type="button" disabled style="margin:8px 0 16px;">Conectar conta Google de teste</button>
+                <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
+                <input id="googleDriveRedirectUri" type="text" readonly spellcheck="false" style="width:100%;box-sizing:border-box;margin-bottom:16px;">
                 <p style="color:rgba(255,255,255,.75);line-height:1.6;">
-                    Nenhum arquivo será enviado ao Google Drive por esta aba neste momento. Os uploads e downloads atuais continuam usando o R2 sem alterações.
+                    Esta etapa apenas conecta a conta para o piloto. Nenhum arquivo será enviado ao Drive por enquanto; os uploads e downloads atuais continuam usando o R2 sem alterações.
                 </p>
             </div>
             <div class="admin-section">
-                <h2>Próximas etapas</h2>
+                <h2>Configuração segura</h2>
                 <ol style="color:rgba(255,255,255,.78);line-height:1.8;padding-left:22px;">
-                    <li>Preparar um projeto Google Cloud e ativar a Drive API.</li>
-                    <li>Configurar a autorização OAuth no backend da Discloud.</li>
-                    <li>Conectar uma conta Google de teste e validar uploads retomáveis.</li>
-                    <li>Testar downloads autenticados antes de considerar qualquer migração.</li>
+                    <li>Cadastre a URI acima em "URIs de redirecionamento autorizados" do cliente OAuth Web.</li>
+                    <li>Guarde o Client ID, o Client Secret e a chave de criptografia somente nas variáveis de ambiente da Discloud.</li>
+                    <li>Depois, use o botão para autorizar a conta de teste.</li>
                 </ol>
                 <p style="color:rgba(255,255,255,.62);line-height:1.6;">
-                    Não informe senha Google nem credenciais OAuth no site. A conexão será feita com autorização segura quando a integração estiver implementada.
+                    Não cole segredos no site nem envie senha Google. Esta conexão não muda o armazenamento atual nem habilita uploads no Drive.
                 </p>
             </div>
         </div>
@@ -3174,8 +3176,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261215-upload-limit-3"></script>
+    <script src="auth-api.js?v=20261216-google-drive-oauth-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261215-upload-limit-3"></script>
+    <script src="admin.js?v=20261216-google-drive-oauth-1"></script>
 </body>
 </html>
