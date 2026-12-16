@@ -79,6 +79,33 @@ class AuthAPI {
         return headers;
     }
 
+    static async getGoogleDriveStorageStatus() {
+        try {
+            const response = await fetch(`${API_URL}/admin/google-drive/status`, {
+                method: 'GET',
+                headers: this.getHeaders(true)
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao carregar status do Google Drive:', error);
+            return { success: false, message: 'Não foi possível conectar à API.' };
+        }
+    }
+
+    static async startGoogleDriveConnection() {
+        try {
+            const response = await fetch(`${API_URL}/admin/google-drive/connect`, {
+                method: 'POST',
+                headers: this.getHeaders(true),
+                body: JSON.stringify({})
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao iniciar conexão do Google Drive:', error);
+            return { success: false, message: 'Não foi possível conectar à API.' };
+        }
+    }
+
     // Links da comunidade (Discord/WhatsApp)
     static async getSocialLinks() {
         try {
