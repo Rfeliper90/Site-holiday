@@ -674,6 +674,84 @@ function setCreateManualEventSubmitting(isSubmitting) {
     submitButton.style.cursor = isSubmitting ? 'not-allowed' : '';
 }
 
+async function loadGoogleDriveStorageTab() {
+    const status = document.getElementById('googleDriveConnectionStatus');
+    const redirectUri = document.getElementById('googleDriveRedirectUri');
+    const connectButton = document.getElementById('googleDriveConnectButton');
+    if (!status || !redirectUri || !connectButton) return;
+
+    status.textContent = 'Verificando configuração do servidor...';
+    status.style.color = '#FDE68A';
+    connectButton.disabled = true;
+    redirectUri.value = '';
+
+    if (connectButton.dataset.bound !== '1') {
+        connectButton.dataset.bound = '1';
+        connectButton.addEventListener('click', async () => {
+            connectButton.disabled = true;
+            status.textContent = 'Abrindo a autorização segura do Google...';
+            try {
+                const result = await AuthAPI.startGoogleDriveConnection();
+                if (!result?.success || !result.authUrl) {
+                    throw new Error(result?.message || 'Não foi possível iniciar a conexão.');
+                }
+                window.location.assign(result.authUrl);
+            } catch (error) {
+                status.textContent = error.message || 'Falha ao iniciar a conexão.';
+                status.style.color = '#FCA5A5';
+                connectButton.disabled = false;
+            }
+        });
+    }
+
+    const callbackMessages = {
+        connected: 'Conta Google conectada com segurança. Nenhum upload foi alterado; o R2 continua ativo.',
+        cancelled: 'A autorização do Google foi cancelada.',
+        invalid_callback: 'O retorno do Google veio incompleto. Tente conectar novamente.',
+        invalid_state: 'A solicitação expirou ou já foi usada. Tente conectar novamente.',
+        configuration_missing: 'A configuração OAuth do servidor está incompleta.',
+        refresh_token_missing: 'O Google não forneceu autorização offline. Tente novamente e aprove a tela de consentimento.',
+        scope_missing: 'A permissão para arquivos do Drive não foi concedida. Tente autorizar novamente.',
+        account_not_verified: 'Não foi possível validar o e-mail da conta Google.',
+        connection_error: 'A conexão não foi concluída. Verifique a configuração do OAuth no servidor.'
+    };
+    const callbackStatus = new URLSearchParams(window.location.search).get('googleDrive');
+    if (callbackStatus && callbackMessages[callbackStatus]) {
+        status.textContent = callbackMessages[callbackStatus];
+        status.style.color = callbackStatus === 'connected' ? '#86EFAC' : '#FCA5A5';
+    }
+
+    try {
+        const result = await AuthAPI.getGoogleDriveStorageStatus();
+        if (!result?.success) {
+            throw new Error(result?.message || 'Não foi possível carregar o status da integração.');
+        }
+
+        redirectUri.value = result.redirectUri || '';
+        if (result.connected) {
+            status.textContent = `Conectado: ${result.accountEmail || 'conta Google'}. Os uploads continuam no R2.`;
+            status.style.color = '#86EFAC';
+            connectButton.textContent = 'Conta conectada';
+            connectButton.disabled = true;
+        } else if (result.configured) {
+            status.textContent = callbackMessages[callbackStatus] || 'OAuth pronto. Nenhuma conta Google está conectada.';
+            status.style.color = callbackStatus ? status.style.color : '#FDE68A';
+            connectButton.textContent = 'Conectar conta Google de teste';
+            connectButton.disabled = false;
+        } else {
+            const missing = Array.isArray(result.missingConfiguration) ? result.missingConfiguration : [];
+            status.textContent = `Aguardando configuração no ambiente da Discloud${missing.length ? `: ${missing.join(', ')}` : '.'}`;
+            status.style.color = '#FDE68A';
+            connectButton.textContent = 'Conectar conta Google de teste';
+            connectButton.disabled = true;
+        }
+    } catch (error) {
+        status.textContent = error.message || 'Não foi possível carregar o status da integração.';
+        status.style.color = '#FCA5A5';
+        connectButton.disabled = true;
+    }
+}
+
 async function loadTabData(tabName, { force = false } = {}) {
     const key = String(tabName || '').trim();
     if (!key) return;
@@ -735,6 +813,12 @@ async function loadTabData(tabName, { force = false } = {}) {
 
     if (key === 'post-permissions') {
         await Promise.all([loadPostPermissions(), loadPostageRanks()]);
+        loadedTabs.add(key);
+        return;
+    }
+
+    if (key === 'google-drive-storage') {
+        await loadGoogleDriveStorageTab();
         loadedTabs.add(key);
         return;
     }
