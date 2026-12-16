@@ -3020,11 +3020,11 @@
         <div id="google-drive-storage-tab" class="tab-content" data-owner-only="1" hidden>
             <div class="admin-tab-intro">
                 <h2>Armazenamento Google Drive</h2>
-                <p>Área de teste para autorizar uma conta Google e preparar a validação da integração.</p>
+                <p>Conecte a conta Google e escolha onde serão armazenados os novos arquivos publicados em “Postar Download”.</p>
                 <div class="admin-tab-tags">
                     <span class="admin-tab-tag">Somente proprietário</span>
-                    <span class="admin-tab-tag">Conta de teste</span>
-                    <span class="admin-tab-tag">R2 preservado</span>
+                    <span class="admin-tab-tag">Destino global</span>
+                    <span class="admin-tab-tag">Arquivos atuais preservados</span>
                 </div>
             </div>
             <div class="admin-section">
@@ -3034,13 +3034,26 @@
                 <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
                 <input id="googleDriveRedirectUri" type="text" readonly spellcheck="false" style="width:100%;box-sizing:border-box;margin-bottom:16px;">
                 <p style="color:rgba(255,255,255,.75);line-height:1.6;">
-                    O envio abaixo é um teste separado, limitado a 10 MiB. Os uploads e downloads normais continuam usando o R2 sem alterações.
+                    A escolha abaixo vale para os novos arquivos enviados por todos os usuários. A opção de ativar uploads e os limites globais e individuais da aba “Limite upload” continuam sendo aplicados.
                 </p>
+            </div>
+            <div class="admin-section">
+                <h2>Destino dos novos uploads</h2>
+                <p style="color:rgba(255,255,255,.75);line-height:1.6;">
+                    Trocar o destino não move nem altera arquivos já publicados. Arquivos no Google Drive continuam privados e são entregues pelo site.
+                </p>
+                <label for="googleDriveUploadDestination" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Armazenar novos arquivos em</label>
+                <select id="googleDriveUploadDestination" disabled style="width:100%;max-width:420px;box-sizing:border-box;margin:8px 0;">
+                    <option value="discloud">Discloud / R2 (atual)</option>
+                    <option value="google_drive">Google Drive conectado</option>
+                </select>
+                <button id="saveGoogleDriveUploadDestinationButton" type="button" disabled>Salvar destino</button>
+                <p id="googleDriveUploadDestinationStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
             </div>
             <div class="admin-section">
                 <h2>Upload de teste no Google Drive</h2>
                 <p style="color:rgba(255,255,255,.75);line-height:1.6;">
-                    Escolha um arquivo pequeno para confirmar o envio à conta conectada. O arquivo ficará privado no Google Drive; este teste não altera os fluxos normais do site.
+                    O envio de teste é separado dos arquivos publicados e continua limitado a 10 MiB.
                 </p>
                 <label for="googleDriveTestFile" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Arquivo de teste (máximo 10 MiB)</label>
                 <input id="googleDriveTestFile" type="file" disabled style="display:block;max-width:100%;margin:12px 0;">
@@ -3052,10 +3065,10 @@
                 <ol style="color:rgba(255,255,255,.78);line-height:1.8;padding-left:22px;">
                     <li>Cadastre a URI acima em "URIs de redirecionamento autorizados" do cliente OAuth Web.</li>
                     <li>Guarde o Client ID, o Client Secret e a chave de criptografia somente nas variáveis de ambiente da Discloud.</li>
-                    <li>O upload de teste acima usa o Drive; os formulários normais continuam usando o R2.</li>
+                    <li>O arquivo de teste não aparece no site e não altera o destino dos arquivos publicados.</li>
                 </ol>
                 <p style="color:rgba(255,255,255,.62);line-height:1.6;">
-                    Não cole segredos no site nem envie senha Google. O teste não altera o armazenamento atual do site.
+                    Não cole segredos no site nem envie sua senha Google. Os limites de upload continuam configurados na aba “Limite upload”.
                 </p>
             </div>
         </div>
@@ -3186,8 +3199,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261216-google-drive-upload-test-1"></script>
+    <script src="auth-api.js?v=20261216-google-drive-destination-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261216-google-drive-upload-test-1"></script>
+    <script src="admin.js?v=20261216-google-drive-destination-1"></script>
 </body>
 </html>
