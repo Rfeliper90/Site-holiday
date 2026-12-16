@@ -678,6 +678,10 @@ function setCreateManualEventSubmitting(isSubmitting) {
 async function loadGoogleDriveStorageTab() {
     const status = document.getElementById('googleDriveConnectionStatus');
     const redirectUri = document.getElementById('googleDriveRedirectUri');
+    const redirectUriVisibilityButton = document.getElementById('googleDriveRedirectUriVisibilityButton');
+    const accountEmailRow = document.getElementById('googleDriveAccountEmailRow');
+    const accountEmail = document.getElementById('googleDriveAccountEmail');
+    const emailVisibilityButton = document.getElementById('googleDriveEmailVisibilityButton');
     const connectButton = document.getElementById('googleDriveConnectButton');
     const testFileInput = document.getElementById('googleDriveTestFile');
     const testUploadButton = document.getElementById('googleDriveTestUploadButton');
@@ -686,15 +690,62 @@ async function loadGoogleDriveStorageTab() {
     const saveDestinationButton = document.getElementById('saveGoogleDriveUploadDestinationButton');
     const destinationStatus = document.getElementById('googleDriveUploadDestinationStatus');
     if (
-        !status || !redirectUri || !connectButton || !testFileInput
+        !status || !redirectUri || !redirectUriVisibilityButton || !accountEmailRow
+        || !accountEmail || !emailVisibilityButton || !connectButton || !testFileInput
         || !testUploadButton || !testUploadStatus || !destinationSelect
         || !saveDestinationButton || !destinationStatus
     ) return;
 
+    function setVisibilityValue(button, element, value, visible, showLabel, hideLabel) {
+        element.dataset.raw = value;
+        const hiddenValue = '*'.repeat(Math.max(value.length, 8));
+        if (element instanceof HTMLInputElement) {
+            element.value = visible ? value : hiddenValue;
+        } else {
+            element.textContent = visible ? value : hiddenValue;
+        }
+        button.setAttribute('aria-pressed', String(visible));
+        button.setAttribute('aria-label', visible ? hideLabel : showLabel);
+        button.title = visible ? hideLabel : showLabel;
+        button.querySelector('[data-eye-open]').hidden = visible;
+        button.querySelector('[data-eye-closed]').hidden = !visible;
+    }
+
+    [
+        {
+            button: emailVisibilityButton,
+            element: accountEmail,
+            showLabel: 'Mostrar e-mail',
+            hideLabel: 'Ocultar e-mail'
+        },
+        {
+            button: redirectUriVisibilityButton,
+            element: redirectUri,
+            showLabel: 'Mostrar URI de redirecionamento',
+            hideLabel: 'Ocultar URI de redirecionamento'
+        }
+    ].forEach(({ button, element, showLabel, hideLabel }) => {
+        if (button.dataset.bound === '1') return;
+        button.dataset.bound = '1';
+        button.addEventListener('click', () => {
+            const visible = button.getAttribute('aria-pressed') !== 'true';
+            setVisibilityValue(button, element, element.dataset.raw || '', visible, showLabel, hideLabel);
+        });
+    });
+
     status.textContent = 'Verificando configuração do servidor...';
     status.style.color = '#FDE68A';
     connectButton.disabled = true;
-    redirectUri.value = '';
+    accountEmailRow.hidden = true;
+    setVisibilityValue(emailVisibilityButton, accountEmail, '', false, 'Mostrar e-mail', 'Ocultar e-mail');
+    setVisibilityValue(
+        redirectUriVisibilityButton,
+        redirectUri,
+        '',
+        false,
+        'Mostrar URI de redirecionamento',
+        'Ocultar URI de redirecionamento'
+    );
     testFileInput.disabled = true;
     testUploadButton.disabled = true;
     destinationSelect.disabled = true;
@@ -846,7 +897,22 @@ async function loadGoogleDriveStorageTab() {
             throw new Error(result?.message || 'Não foi possível carregar o status da integração.');
         }
 
-        redirectUri.value = result.redirectUri || '';
+        setVisibilityValue(
+            redirectUriVisibilityButton,
+            redirectUri,
+            result.redirectUri || '',
+            false,
+            'Mostrar URI de redirecionamento',
+            'Ocultar URI de redirecionamento'
+        );
+        setVisibilityValue(
+            emailVisibilityButton,
+            accountEmail,
+            result.accountEmail || 'conta Google',
+            false,
+            'Mostrar e-mail',
+            'Ocultar e-mail'
+        );
         const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
         const driveAvailable = result.connected === true
             && result.configured === true
@@ -864,8 +930,9 @@ async function loadGoogleDriveStorageTab() {
             ? '#FCA5A5'
             : '#86EFAC';
         if (driveAvailable) {
-            status.textContent = `Conectado: ${result.accountEmail || 'conta Google'}.`;
+            status.textContent = 'Conectado: e-mail oculto';
             status.style.color = '#86EFAC';
+            accountEmailRow.hidden = false;
             connectButton.textContent = 'Conta conectada';
             connectButton.disabled = true;
             testFileInput.disabled = false;
@@ -889,6 +956,7 @@ async function loadGoogleDriveStorageTab() {
             testUploadButton.disabled = true;
         }
     } catch (error) {
+        accountEmailRow.hidden = true;
         status.textContent = error.message || 'Não foi possível carregar o status da integração.';
         status.style.color = '#FCA5A5';
         connectButton.disabled = true;
