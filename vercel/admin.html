@@ -191,13 +191,14 @@
         }
 
         #google-drive-storage-tab .google-drive-action-button {
-            min-height: 38px;
-            padding: 9px 14px;
+            min-height: 34px;
+            padding: 7px 12px;
             border: 0;
             border-radius: 8px;
             background: linear-gradient(135deg, #EC4899 0%, #6B46C1 100%);
             color: #fff;
             font: inherit;
+            font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28);
@@ -220,22 +221,57 @@
         }
 
         #google-drive-storage-tab .google-drive-icon-button {
-            width: 42px;
-            min-width: 42px;
-            padding: 8px;
+            position: relative;
+            z-index: 1;
+            width: 32px;
+            min-width: 32px;
+            height: 32px;
+            min-height: 32px;
+            padding: 6px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
         }
 
         #google-drive-storage-tab .google-drive-icon-button svg {
-            width: 19px;
-            height: 19px;
+            width: 16px;
+            height: 16px;
             fill: none;
             stroke: currentColor;
             stroke-width: 1.8;
             stroke-linecap: round;
             stroke-linejoin: round;
+        }
+
+        #google-drive-storage-tab .google-drive-icon-button::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            z-index: 20;
+            left: 50%;
+            bottom: calc(100% + 7px);
+            padding: 6px 9px;
+            border: 1px solid rgba(236, 72, 153, 0.7);
+            border-radius: 7px;
+            background: linear-gradient(135deg, #28134f, #54216e);
+            color: #fff;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: 0 6px 18px rgba(8, 0, 20, 0.45);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translate(-50%, 3px);
+            transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+        }
+
+        #google-drive-storage-tab .google-drive-icon-button:hover::after,
+        #google-drive-storage-tab .google-drive-icon-button:focus-visible::after {
+            opacity: 1;
+            visibility: visible;
+            transform: translate(-50%, 0);
         }
 
         #google-drive-storage-tab .google-drive-account-row {
@@ -273,6 +309,29 @@
             border-radius: 8px;
             background: rgba(10, 0, 21, 0.72);
             color: rgba(255, 255, 255, 0.92);
+        }
+
+        #google-drive-storage-tab .google-drive-destination-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 8px 0;
+        }
+
+        #google-drive-storage-tab #googleDriveUploadDestination {
+            flex: 1 1 260px;
+            min-width: 220px;
+            width: 100%;
+            max-width: 420px;
+            height: 42px;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 10px 42px 10px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.2;
+            cursor: pointer;
         }
 
         .account-search-button {
@@ -3117,7 +3176,7 @@
                 <p id="googleDriveConnectionStatus" role="status" aria-live="polite" style="color:#FDE68A;font-weight:700;">Verificando configuração do servidor...</p>
                 <div id="googleDriveAccountEmailRow" class="google-drive-account-row" hidden>
                     <span>Conta Google: <span id="googleDriveAccountEmail" data-raw="">********</span></span>
-                    <button id="googleDriveEmailVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar e-mail" aria-pressed="false" title="Mostrar e-mail">
+                    <button id="googleDriveEmailVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar e-mail" aria-pressed="false" data-tooltip="Mostrar e-mail">
                         <svg data-eye-open aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         <svg data-eye-closed aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><path d="m3 3 18 18"></path></svg>
                     </button>
@@ -3126,7 +3185,7 @@
                 <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
                 <div class="google-drive-secret-field">
                     <input id="googleDriveRedirectUri" type="text" value="********" readonly spellcheck="false">
-                    <button id="googleDriveRedirectUriVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar URI de redirecionamento" aria-pressed="false" title="Mostrar URI de redirecionamento">
+                    <button id="googleDriveRedirectUriVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar URI de redirecionamento" aria-pressed="false" data-tooltip="Mostrar URI de redirecionamento">
                         <svg data-eye-open aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         <svg data-eye-closed aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><path d="m3 3 18 18"></path></svg>
                     </button>
@@ -3141,11 +3200,13 @@
                     Trocar o destino não move nem altera arquivos já publicados. Arquivos no Google Drive continuam privados e são entregues pelo site.
                 </p>
                 <label for="googleDriveUploadDestination" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Armazenar novos arquivos em</label>
-                <select id="googleDriveUploadDestination" class="google-drive-themed-select" disabled style="width:100%;max-width:420px;box-sizing:border-box;margin:8px 0;">
-                    <option value="discloud">Discloud / R2 (atual)</option>
-                    <option value="google_drive">Google Drive conectado</option>
-                </select>
-                <button id="saveGoogleDriveUploadDestinationButton" class="google-drive-action-button" type="button" disabled>Salvar destino</button>
+                <div class="google-drive-destination-controls">
+                    <select id="googleDriveUploadDestination" class="google-drive-themed-select" disabled style="width:100%;max-width:420px;box-sizing:border-box;">
+                        <option value="discloud">Discloud / R2 (atual)</option>
+                        <option value="google_drive">Google Drive conectado</option>
+                    </select>
+                    <button id="saveGoogleDriveUploadDestinationButton" class="google-drive-action-button" type="button" disabled>Salvar destino</button>
+                </div>
                 <p id="googleDriveUploadDestinationStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
             </div>
             <div class="admin-section">
@@ -3288,6 +3349,6 @@
     <script src="site-config.js"></script>
     <script src="auth-api.js?v=20261216-google-drive-destination-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261217-google-drive-ui-1"></script>
+    <script src="admin.js?v=20261216-google-drive-ui-2"></script>
 </body>
 </html>
