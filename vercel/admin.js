@@ -682,7 +682,14 @@ async function loadGoogleDriveStorageTab() {
     const testFileInput = document.getElementById('googleDriveTestFile');
     const testUploadButton = document.getElementById('googleDriveTestUploadButton');
     const testUploadStatus = document.getElementById('googleDriveTestUploadStatus');
-    if (!status || !redirectUri || !connectButton || !testFileInput || !testUploadButton || !testUploadStatus) return;
+    const destinationSelect = document.getElementById('googleDriveUploadDestination');
+    const saveDestinationButton = document.getElementById('saveGoogleDriveUploadDestinationButton');
+    const destinationStatus = document.getElementById('googleDriveUploadDestinationStatus');
+    if (
+        !status || !redirectUri || !connectButton || !testFileInput
+        || !testUploadButton || !testUploadStatus || !destinationSelect
+        || !saveDestinationButton || !destinationStatus
+    ) return;
 
     status.textContent = 'Verificando configuração do servidor...';
     status.style.color = '#FDE68A';
@@ -690,6 +697,48 @@ async function loadGoogleDriveStorageTab() {
     redirectUri.value = '';
     testFileInput.disabled = true;
     testUploadButton.disabled = true;
+    destinationSelect.disabled = true;
+    saveDestinationButton.disabled = true;
+
+    if (destinationSelect.dataset.bound !== '1') {
+        destinationSelect.dataset.bound = '1';
+        destinationSelect.addEventListener('change', () => {
+            const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
+            saveDestinationButton.disabled = destinationSelect.value === destinationSelect.dataset.current
+                || (destinationSelect.value === 'google_drive' && driveOption?.disabled === true);
+        });
+    }
+
+    if (saveDestinationButton.dataset.bound !== '1') {
+        saveDestinationButton.dataset.bound = '1';
+        saveDestinationButton.addEventListener('click', async () => {
+            const destination = destinationSelect.value;
+            saveDestinationButton.disabled = true;
+            destinationSelect.disabled = true;
+            destinationStatus.textContent = 'Salvando destino dos novos uploads...';
+            destinationStatus.style.color = '#FDE68A';
+            try {
+                const update = await AuthAPI.updateGoogleDriveUploadDestination(destination);
+                if (!update?.success) {
+                    throw new Error(update?.message || 'Não foi possível salvar o destino.');
+                }
+                destinationSelect.value = update.uploadDestination;
+                destinationSelect.dataset.current = update.uploadDestination;
+                destinationStatus.textContent = update.uploadDestination === 'google_drive'
+                    ? 'Novos arquivos serão enviados ao Google Drive. Os arquivos existentes não foram movidos.'
+                    : 'Novos arquivos serão enviados ao armazenamento Discloud / R2. Os arquivos existentes não foram movidos.';
+                destinationStatus.style.color = '#86EFAC';
+            } catch (error) {
+                destinationStatus.textContent = error.message || 'Não foi possível salvar o destino.';
+                destinationStatus.style.color = '#FCA5A5';
+            } finally {
+                destinationSelect.disabled = false;
+                const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
+                saveDestinationButton.disabled = destinationSelect.value === destinationSelect.dataset.current
+                    || (destinationSelect.value === 'google_drive' && driveOption?.disabled === true);
+            }
+        });
+    }
 
     if (connectButton.dataset.bound !== '1') {
         connectButton.dataset.bound = '1';
@@ -775,7 +824,7 @@ async function loadGoogleDriveStorageTab() {
     }
 
     const callbackMessages = {
-        connected: 'Conta Google conectada com segurança. Nenhum upload foi alterado; o R2 continua ativo.',
+        connected: 'Conta Google conectada com segurança. Confira o destino dos novos uploads abaixo.',
         cancelled: 'A autorização do Google foi cancelada.',
         invalid_callback: 'O retorno do Google veio incompleto. Tente conectar novamente.',
         invalid_state: 'A solicitação expirou ou já foi usada. Tente conectar novamente.',
@@ -798,8 +847,24 @@ async function loadGoogleDriveStorageTab() {
         }
 
         redirectUri.value = result.redirectUri || '';
-        if (result.connected) {
-            status.textContent = `Conectado: ${result.accountEmail || 'conta Google'}. Os uploads continuam no R2.`;
+        const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
+        const driveAvailable = result.connected === true
+            && result.configured === true
+            && result.authorized === true;
+        if (driveOption) driveOption.disabled = !driveAvailable;
+        const currentDestination = result.uploadDestination === 'google_drive' ? 'google_drive' : 'discloud';
+        destinationSelect.value = currentDestination;
+        destinationSelect.dataset.current = currentDestination;
+        destinationSelect.disabled = false;
+        saveDestinationButton.disabled = true;
+        destinationStatus.textContent = currentDestination === 'google_drive'
+            ? 'Destino atual: Google Drive. Novos uploads seguem os limites configurados na aba “Limite upload”.'
+            : 'Destino atual: Discloud / R2.';
+        destinationStatus.style.color = currentDestination === 'google_drive' && !driveAvailable
+            ? '#FCA5A5'
+            : '#86EFAC';
+        if (driveAvailable) {
+            status.textContent = `Conectado: ${result.accountEmail || 'conta Google'}.`;
             status.style.color = '#86EFAC';
             connectButton.textContent = 'Conta conectada';
             connectButton.disabled = true;
@@ -829,6 +894,12 @@ async function loadGoogleDriveStorageTab() {
         connectButton.disabled = true;
         testFileInput.disabled = true;
         testUploadButton.disabled = true;
+        destinationSelect.disabled = true;
+        const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
+        if (driveOption) driveOption.disabled = true;
+        saveDestinationButton.disabled = true;
+        destinationStatus.textContent = error.message || 'Não foi possível carregar o destino atual.';
+        destinationStatus.style.color = '#FCA5A5';
     }
 }
 
