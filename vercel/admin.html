@@ -190,6 +190,91 @@
             transform: scale(1.05);
         }
 
+        #google-drive-storage-tab .google-drive-action-button {
+            min-height: 38px;
+            padding: 9px 14px;
+            border: 0;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #EC4899 0%, #6B46C1 100%);
+            color: #fff;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(124, 58, 237, 0.28);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+        }
+
+        #google-drive-storage-tab .google-drive-action-button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(236, 72, 153, 0.32);
+        }
+
+        #google-drive-storage-tab .google-drive-action-button:focus-visible {
+            outline: 2px solid #FBCFE8;
+            outline-offset: 2px;
+        }
+
+        #google-drive-storage-tab .google-drive-action-button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        #google-drive-storage-tab .google-drive-icon-button {
+            width: 42px;
+            min-width: 42px;
+            padding: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #google-drive-storage-tab .google-drive-icon-button svg {
+            width: 19px;
+            height: 19px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #google-drive-storage-tab .google-drive-account-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: -4px 0 14px;
+            color: rgba(255, 255, 255, 0.84);
+        }
+
+        #google-drive-storage-tab .google-drive-account-row > span {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        #google-drive-storage-tab .google-drive-account-row[hidden] {
+            display: none;
+        }
+
+        #google-drive-storage-tab .google-drive-secret-field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+
+        #google-drive-storage-tab #googleDriveRedirectUri {
+            flex: 1;
+            min-width: 0;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 10px 12px;
+            border: 1px solid rgba(236, 72, 153, 0.65);
+            border-radius: 8px;
+            background: rgba(10, 0, 21, 0.72);
+            color: rgba(255, 255, 255, 0.92);
+        }
+
         .account-search-button {
             padding: 10px 18px;
             border: 0;
@@ -3030,9 +3115,22 @@
             <div class="admin-section">
                 <h2>Status da integração</h2>
                 <p id="googleDriveConnectionStatus" role="status" aria-live="polite" style="color:#FDE68A;font-weight:700;">Verificando configuração do servidor...</p>
-                <button id="googleDriveConnectButton" type="button" disabled style="margin:8px 0 16px;">Conectar conta Google de teste</button>
+                <div id="googleDriveAccountEmailRow" class="google-drive-account-row" hidden>
+                    <span>Conta Google: <span id="googleDriveAccountEmail" data-raw="">********</span></span>
+                    <button id="googleDriveEmailVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar e-mail" aria-pressed="false" title="Mostrar e-mail">
+                        <svg data-eye-open aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <svg data-eye-closed aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><path d="m3 3 18 18"></path></svg>
+                    </button>
+                </div>
+                <button id="googleDriveConnectButton" class="google-drive-action-button" type="button" disabled style="margin:8px 0 16px;">Conectar conta Google de teste</button>
                 <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
-                <input id="googleDriveRedirectUri" type="text" readonly spellcheck="false" style="width:100%;box-sizing:border-box;margin-bottom:16px;">
+                <div class="google-drive-secret-field">
+                    <input id="googleDriveRedirectUri" type="text" value="********" readonly spellcheck="false">
+                    <button id="googleDriveRedirectUriVisibilityButton" class="google-drive-action-button google-drive-icon-button" type="button" aria-label="Mostrar URI de redirecionamento" aria-pressed="false" title="Mostrar URI de redirecionamento">
+                        <svg data-eye-open aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <svg data-eye-closed aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><path d="m3 3 18 18"></path></svg>
+                    </button>
+                </div>
                 <p style="color:rgba(255,255,255,.75);line-height:1.6;">
                     A escolha abaixo vale para os novos arquivos enviados por todos os usuários. A opção de ativar uploads e os limites globais e individuais da aba “Limite upload” continuam sendo aplicados.
                 </p>
@@ -3043,11 +3141,11 @@
                     Trocar o destino não move nem altera arquivos já publicados. Arquivos no Google Drive continuam privados e são entregues pelo site.
                 </p>
                 <label for="googleDriveUploadDestination" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Armazenar novos arquivos em</label>
-                <select id="googleDriveUploadDestination" disabled style="width:100%;max-width:420px;box-sizing:border-box;margin:8px 0;">
+                <select id="googleDriveUploadDestination" class="google-drive-themed-select" disabled style="width:100%;max-width:420px;box-sizing:border-box;margin:8px 0;">
                     <option value="discloud">Discloud / R2 (atual)</option>
                     <option value="google_drive">Google Drive conectado</option>
                 </select>
-                <button id="saveGoogleDriveUploadDestinationButton" type="button" disabled>Salvar destino</button>
+                <button id="saveGoogleDriveUploadDestinationButton" class="google-drive-action-button" type="button" disabled>Salvar destino</button>
                 <p id="googleDriveUploadDestinationStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
             </div>
             <div class="admin-section">
@@ -3057,19 +3155,8 @@
                 </p>
                 <label for="googleDriveTestFile" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Arquivo de teste (máximo 10 MiB)</label>
                 <input id="googleDriveTestFile" type="file" disabled style="display:block;max-width:100%;margin:12px 0;">
-                <button id="googleDriveTestUploadButton" type="button" disabled>Enviar arquivo de teste ao Drive</button>
+                <button id="googleDriveTestUploadButton" class="google-drive-action-button" type="button" disabled>Enviar arquivo de teste ao Drive</button>
                 <p id="googleDriveTestUploadStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
-            </div>
-            <div class="admin-section">
-                <h2>Configuração segura</h2>
-                <ol style="color:rgba(255,255,255,.78);line-height:1.8;padding-left:22px;">
-                    <li>Cadastre a URI acima em "URIs de redirecionamento autorizados" do cliente OAuth Web.</li>
-                    <li>Guarde o Client ID, o Client Secret e a chave de criptografia somente nas variáveis de ambiente da Discloud.</li>
-                    <li>O arquivo de teste não aparece no site e não altera o destino dos arquivos publicados.</li>
-                </ol>
-                <p style="color:rgba(255,255,255,.62);line-height:1.6;">
-                    Não cole segredos no site nem envie sua senha Google. Os limites de upload continuam configurados na aba “Limite upload”.
-                </p>
             </div>
         </div>
 
@@ -3201,6 +3288,6 @@
     <script src="site-config.js"></script>
     <script src="auth-api.js?v=20261216-google-drive-destination-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261216-google-drive-destination-1"></script>
+    <script src="admin.js?v=20261217-google-drive-ui-1"></script>
 </body>
 </html>
