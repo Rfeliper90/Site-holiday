@@ -319,7 +319,8 @@
             margin: 8px 0;
         }
 
-        #google-drive-storage-tab #googleDriveUploadDestination {
+        #google-drive-storage-tab #googleDriveUploadDestination,
+        #google-drive-storage-tab #googleDriveAccountSelect {
             flex: 1 1 260px;
             min-width: 220px;
             width: 100%;
@@ -3181,7 +3182,15 @@
                         <svg data-eye-closed aria-hidden="true" viewBox="0 0 24 24" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><path d="m3 3 18 18"></path></svg>
                     </button>
                 </div>
-                <button id="googleDriveConnectButton" class="google-drive-action-button" type="button" disabled style="margin:8px 0 16px;">Conectar conta Google de teste</button>
+                <button id="googleDriveConnectButton" class="google-drive-action-button" type="button" disabled style="margin:8px 0 16px;">Adicionar conta Google</button>
+                <label for="googleDriveAccountSelect" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">Conta Google ativa para novos uploads</label>
+                <div class="google-drive-destination-controls">
+                    <select id="googleDriveAccountSelect" class="google-drive-themed-select" disabled>
+                        <option value="">Nenhuma conta conectada</option>
+                    </select>
+                    <button id="saveGoogleDriveActiveAccountButton" class="google-drive-action-button" type="button" disabled>Usar esta conta</button>
+                </div>
+                <p id="googleDriveActiveAccountStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
                 <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
                 <div class="google-drive-secret-field">
                     <input id="googleDriveRedirectUri" type="text" value="********" readonly spellcheck="false">
@@ -3347,8 +3356,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261216-google-drive-destination-1"></script>
+    <script src="auth-api.js?v=20261217-google-drive-multi-account-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261216-google-drive-ui-2"></script>
+    <script src="admin.js?v=20261217-google-drive-multi-account-1"></script>
 </body>
 </html>
