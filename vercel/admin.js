@@ -685,7 +685,9 @@ async function loadGoogleDriveStorageTab() {
     const connectButton = document.getElementById('googleDriveConnectButton');
     const accountSelect = document.getElementById('googleDriveAccountSelect');
     const saveActiveAccountButton = document.getElementById('saveGoogleDriveActiveAccountButton');
+    const refreshQuotaButton = document.getElementById('refreshGoogleDriveQuotaButton');
     const activeAccountStatus = document.getElementById('googleDriveActiveAccountStatus');
+    const accountQuotaList = document.getElementById('googleDriveAccountQuotaList');
     const testFileInput = document.getElementById('googleDriveTestFile');
     const testUploadButton = document.getElementById('googleDriveTestUploadButton');
     const testUploadStatus = document.getElementById('googleDriveTestUploadStatus');
@@ -695,7 +697,8 @@ async function loadGoogleDriveStorageTab() {
     if (
         !status || !redirectUri || !redirectUriVisibilityButton || !accountEmailRow
         || !accountEmail || !emailVisibilityButton || !connectButton || !accountSelect
-        || !saveActiveAccountButton || !activeAccountStatus || !testFileInput
+        || !saveActiveAccountButton || !refreshQuotaButton || !activeAccountStatus
+        || !accountQuotaList || !testFileInput
         || !testUploadButton || !testUploadStatus || !destinationSelect
         || !saveDestinationButton || !destinationStatus
     ) return;
@@ -713,6 +716,14 @@ async function loadGoogleDriveStorageTab() {
         button.dataset.tooltip = visible ? hideLabel : showLabel;
         button.querySelector('[data-eye-open]').hidden = visible;
         button.querySelector('[data-eye-closed]').hidden = !visible;
+    }
+
+    function getAccountQuotaLabel(account) {
+        if (account.quotaError) return 'Espaço indisponível';
+        if (account.unlimited) return 'Espaço ilimitado';
+        const availableGb = Number(account.availableBytes) / (1024 ** 3);
+        const limitGb = Number(account.limitBytes) / (1024 ** 3);
+        return `${availableGb.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} GB livres de ${limitGb.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} GB`;
     }
 
     [
@@ -807,6 +818,18 @@ async function loadGoogleDriveStorageTab() {
             } finally {
                 accountSelect.disabled = false;
                 saveActiveAccountButton.disabled = accountSelect.value === accountSelect.dataset.current;
+            }
+        });
+    }
+
+    if (refreshQuotaButton.dataset.bound !== '1') {
+        refreshQuotaButton.dataset.bound = '1';
+        refreshQuotaButton.addEventListener('click', async () => {
+            refreshQuotaButton.disabled = true;
+            try {
+                await loadGoogleDriveStorageTab();
+            } finally {
+                refreshQuotaButton.disabled = false;
             }
         });
     }
@@ -967,21 +990,35 @@ async function loadGoogleDriveStorageTab() {
         const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
         const accounts = Array.isArray(result.accounts) ? result.accounts : [];
         accountSelect.replaceChildren();
+        accountQuotaList.replaceChildren();
         if (accounts.length) {
             for (const account of accounts) {
                 const option = document.createElement('option');
                 option.value = String(account.id);
                 option.dataset.email = String(account.email || '');
-                option.textContent = String(account.email || `Conta Google ${account.id}`);
+                const email = String(account.email || `Conta Google ${account.id}`);
+                const quotaLabel = getAccountQuotaLabel(account);
+                option.textContent = `${email} — ${quotaLabel}`;
                 accountSelect.appendChild(option);
+
+                const quotaItem = document.createElement('li');
+                quotaItem.className = 'google-drive-quota-item';
+                const emailLabel = document.createElement('span');
+                emailLabel.textContent = email;
+                const spaceLabel = document.createElement('strong');
+                spaceLabel.textContent = quotaLabel;
+                if (account.quotaError) spaceLabel.dataset.unavailable = 'true';
+                quotaItem.append(emailLabel, spaceLabel);
+                accountQuotaList.appendChild(quotaItem);
             }
             const activeAccountId = Number(result.activeAccountId);
             accountSelect.value = String(activeAccountId);
             accountSelect.dataset.current = String(activeAccountId);
             accountSelect.disabled = false;
             saveActiveAccountButton.disabled = true;
-            activeAccountStatus.textContent = `${accounts.length} conta${accounts.length === 1 ? '' : 's'} Google conectada${accounts.length === 1 ? '' : 's'}.`;
-            activeAccountStatus.style.color = '#86EFAC';
+            const unavailableQuotas = accounts.filter((account) => account.quotaError).length;
+            activeAccountStatus.textContent = `${accounts.length} conta${accounts.length === 1 ? '' : 's'} Google conectada${accounts.length === 1 ? '' : 's'}; espaço atualizado.${unavailableQuotas ? ` Não foi possível consultar ${unavailableQuotas} quota${unavailableQuotas === 1 ? '' : 's'}.` : ''}`;
+            activeAccountStatus.style.color = unavailableQuotas ? '#FDE68A' : '#86EFAC';
         } else {
             const option = document.createElement('option');
             option.value = '';
