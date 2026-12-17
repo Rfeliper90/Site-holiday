@@ -104,6 +104,21 @@ class AuthAPI {
             console.error('Erro ao salvar destino dos uploads:', error);
             return { success: false, message: 'Não foi possível salvar o destino dos uploads.' };
         }
+
+    }
+
+    static async updateGoogleDriveActiveAccount(accountId) {
+        try {
+            const response = await fetch(`${API_URL}/admin/google-drive/active-account`, {
+                method: 'PUT',
+                headers: this.getHeaders(true),
+                body: JSON.stringify({ accountId })
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao selecionar conta do Google Drive:', error);
+            return { success: false, message: 'Não foi possível selecionar a conta Google.' };
+        }
     }
 
     static async startGoogleDriveConnection() {
