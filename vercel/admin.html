@@ -335,6 +335,50 @@
             cursor: pointer;
         }
 
+        #google-drive-storage-tab .google-drive-quota-list {
+            display: grid;
+            gap: 7px;
+            margin: 8px 0 14px;
+            padding: 0;
+            list-style: none;
+        }
+
+        #google-drive-storage-tab .google-drive-quota-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 11px;
+            border: 1px solid rgba(167, 139, 250, 0.3);
+            border-radius: 8px;
+            background: rgba(15, 8, 39, 0.42);
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 13px;
+        }
+
+        #google-drive-storage-tab .google-drive-quota-item strong {
+            color: #86EFAC;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        #google-drive-storage-tab .google-drive-quota-item strong[data-unavailable="true"] {
+            color: #FDE68A;
+        }
+
+        @media (max-width: 600px) {
+            #google-drive-storage-tab .google-drive-quota-item {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 3px;
+                overflow-wrap: anywhere;
+            }
+
+            #google-drive-storage-tab .google-drive-quota-item strong {
+                text-align: left;
+            }
+        }
+
         .account-search-button {
             padding: 10px 18px;
             border: 0;
@@ -3189,8 +3233,13 @@
                         <option value="">Nenhuma conta conectada</option>
                     </select>
                     <button id="saveGoogleDriveActiveAccountButton" class="google-drive-action-button" type="button" disabled>Usar esta conta</button>
+                    <button id="refreshGoogleDriveQuotaButton" class="google-drive-action-button" type="button">Atualizar espaço</button>
                 </div>
                 <p id="googleDriveActiveAccountStatus" role="status" aria-live="polite" style="min-height:22px;color:rgba(255,255,255,.82);"></p>
+                <ul id="googleDriveAccountQuotaList" class="google-drive-quota-list" aria-label="Espaço disponível por conta Google"></ul>
+                <p style="color:rgba(255,255,255,.72);line-height:1.6;">
+                    O espaço disponível é compartilhado com Gmail e Google Fotos. Em novos uploads, o sistema muda automaticamente para outra conta conectada se a selecionada não tiver espaço suficiente.
+                </p>
                 <label for="googleDriveRedirectUri" style="display:block;color:rgba(255,255,255,.82);margin-bottom:6px;">URI de redirecionamento autorizado no Google Cloud</label>
                 <div class="google-drive-secret-field">
                     <input id="googleDriveRedirectUri" type="text" value="********" readonly spellcheck="false">
@@ -3356,8 +3405,8 @@
     </div>
 
     <script src="site-config.js"></script>
-    <script src="auth-api.js?v=20261217-google-drive-multi-account-1"></script>
+    <script src="auth-api.js?v=20261217-google-drive-quota-1"></script>
     <script src="auth-manager.js"></script>
-    <script src="admin.js?v=20261217-google-drive-multi-account-1"></script>
+    <script src="admin.js?v=20261217-google-drive-quota-1"></script>
 </body>
 </html>
