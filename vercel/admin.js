@@ -687,7 +687,7 @@ async function loadGoogleDriveStorageTab() {
     const saveActiveAccountButton = document.getElementById('saveGoogleDriveActiveAccountButton');
     const refreshQuotaButton = document.getElementById('refreshGoogleDriveQuotaButton');
     const activeAccountStatus = document.getElementById('googleDriveActiveAccountStatus');
-    const accountQuotaList = document.getElementById('googleDriveAccountQuotaList');
+    const totalQuotaStatus = document.getElementById('googleDriveTotalQuotaStatus');
     const testFileInput = document.getElementById('googleDriveTestFile');
     const testUploadButton = document.getElementById('googleDriveTestUploadButton');
     const testUploadStatus = document.getElementById('googleDriveTestUploadStatus');
@@ -698,7 +698,7 @@ async function loadGoogleDriveStorageTab() {
         !status || !redirectUri || !redirectUriVisibilityButton || !accountEmailRow
         || !accountEmail || !emailVisibilityButton || !connectButton || !accountSelect
         || !saveActiveAccountButton || !refreshQuotaButton || !activeAccountStatus
-        || !accountQuotaList || !testFileInput
+        || !totalQuotaStatus || !testFileInput
         || !testUploadButton || !testUploadStatus || !destinationSelect
         || !saveDestinationButton || !destinationStatus
     ) return;
@@ -750,6 +750,8 @@ async function loadGoogleDriveStorageTab() {
 
     status.textContent = 'Verificando configuração do servidor...';
     status.style.color = '#FDE68A';
+    totalQuotaStatus.textContent = 'Consultando espaço disponível...';
+    totalQuotaStatus.style.color = '#FDE68A';
     connectButton.disabled = true;
     accountSelect.disabled = true;
     saveActiveAccountButton.disabled = true;
@@ -990,7 +992,6 @@ async function loadGoogleDriveStorageTab() {
         const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
         const accounts = Array.isArray(result.accounts) ? result.accounts : [];
         accountSelect.replaceChildren();
-        accountQuotaList.replaceChildren();
         if (accounts.length) {
             for (const account of accounts) {
                 const option = document.createElement('option');
@@ -1000,23 +1001,36 @@ async function loadGoogleDriveStorageTab() {
                 const quotaLabel = getAccountQuotaLabel(account);
                 option.textContent = `${email} — ${quotaLabel}`;
                 accountSelect.appendChild(option);
-
-                const quotaItem = document.createElement('li');
-                quotaItem.className = 'google-drive-quota-item';
-                const emailLabel = document.createElement('span');
-                emailLabel.textContent = email;
-                const spaceLabel = document.createElement('strong');
-                spaceLabel.textContent = quotaLabel;
-                if (account.quotaError) spaceLabel.dataset.unavailable = 'true';
-                quotaItem.append(emailLabel, spaceLabel);
-                accountQuotaList.appendChild(quotaItem);
+            }
+            const availableAccounts = accounts.filter((account) =>
+                !account.quotaError && account.unlimited !== true
+                && Number.isSafeInteger(account.availableBytes)
+            );
+            const unavailableQuotas = accounts.filter((account) => account.quotaError).length;
+            const hasUnlimitedAccount = accounts.some((account) =>
+                !account.quotaError && account.unlimited === true
+            );
+            if (hasUnlimitedAccount) {
+                totalQuotaStatus.textContent = 'Espaço total disponível: ilimitado (há uma conta sem limite configurado).';
+                totalQuotaStatus.style.color = '#86EFAC';
+            } else if (availableAccounts.length) {
+                const totalAvailableBytes = availableAccounts.reduce(
+                    (total, account) => total + account.availableBytes,
+                    0
+                );
+                const totalAvailableGb = (totalAvailableBytes / (1024 ** 3))
+                    .toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+                totalQuotaStatus.textContent = `Espaço livre total: ${totalAvailableGb} GB${unavailableQuotas ? ` (parcial; não foi possível consultar ${unavailableQuotas} conta${unavailableQuotas === 1 ? '' : 's'}).` : ' somando todas as contas.'}`;
+                totalQuotaStatus.style.color = unavailableQuotas ? '#FDE68A' : '#86EFAC';
+            } else {
+                totalQuotaStatus.textContent = 'Não foi possível calcular o espaço total disponível.';
+                totalQuotaStatus.style.color = '#FCA5A5';
             }
             const activeAccountId = Number(result.activeAccountId);
             accountSelect.value = String(activeAccountId);
             accountSelect.dataset.current = String(activeAccountId);
             accountSelect.disabled = false;
             saveActiveAccountButton.disabled = true;
-            const unavailableQuotas = accounts.filter((account) => account.quotaError).length;
             activeAccountStatus.textContent = `${accounts.length} conta${accounts.length === 1 ? '' : 's'} Google conectada${accounts.length === 1 ? '' : 's'}; espaço atualizado.${unavailableQuotas ? ` Não foi possível consultar ${unavailableQuotas} quota${unavailableQuotas === 1 ? '' : 's'}.` : ''}`;
             activeAccountStatus.style.color = unavailableQuotas ? '#FDE68A' : '#86EFAC';
         } else {
@@ -1029,6 +1043,8 @@ async function loadGoogleDriveStorageTab() {
             saveActiveAccountButton.disabled = true;
             activeAccountStatus.textContent = 'Adicione uma conta Google para usar o Drive.';
             activeAccountStatus.style.color = '#FDE68A';
+            totalQuotaStatus.textContent = 'Nenhuma conta Google conectada.';
+            totalQuotaStatus.style.color = '#FDE68A';
         }
         const driveAvailable = result.connected === true
             && result.configured === true
@@ -1077,6 +1093,8 @@ async function loadGoogleDriveStorageTab() {
         accountEmailRow.hidden = true;
         status.textContent = error.message || 'Não foi possível carregar o status da integração.';
         status.style.color = '#FCA5A5';
+        totalQuotaStatus.textContent = 'Não foi possível carregar o espaço das contas Google.';
+        totalQuotaStatus.style.color = '#FCA5A5';
         connectButton.disabled = true;
         accountSelect.disabled = true;
         saveActiveAccountButton.disabled = true;
