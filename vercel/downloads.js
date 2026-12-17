@@ -4828,14 +4828,21 @@ async function submitDownload() {
                 const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
                 const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
                 let fileFraction = fileProgress * 0.9;
-                let status = 'Enviando partes simultaneamente...';
+                let status = progress.direct
+                    ? 'Enviando direto ao Google Drive...'
+                    : 'Enviando partes simultaneamente...';
                 let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
 
-                setDownloadUploadCancelable(progress.phase === 'uploading');
+                setDownloadUploadCancelable(
+                    progress.phase === 'uploading' || progress.phase === 'account_retry'
+                );
                 if (progress.phase === 'assembling') {
                     fileFraction = 0.9 + (fileProgress * 0.09);
                     status = 'Montando arquivo no servidor...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
+                } else if (progress.phase === 'account_retry') {
+                    status = 'Conta Google sem espaço; tentando outra conta...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · reiniciando envio direto`;
                 } else if (progress.phase === 'complete') {
                     fileFraction = 0.99;
                     status = 'Arquivo pronto. Continuando...';
