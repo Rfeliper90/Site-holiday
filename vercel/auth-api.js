@@ -2032,6 +2032,218 @@ class AuthAPI {
         }
     }
 
+    static async uploadDownloadFileDirectToGoogle({
+        file,
+        upload,
+        uploadId,
+        token,
+        uploadController,
+        onProgress,
+        parseApiResponse
+    }) {
+        const getTrustedGoogleUploadUrl = (value) => {
+            let url;
+            try {
+                url = new URL(String(value || ''));
+            } catch {
+                throw new Error('O Google Drive retornou um endereço de upload inválido.');
+            }
+            if (
+                url.protocol !== 'https:'
+                || !(url.hostname === 'googleapis.com' || url.hostname.endsWith('.googleapis.com'))
+            ) {
+                throw new Error('O Google Drive retornou um endereço de upload inválido.');
+            }
+            return url.toString();
+        };
+        const chunkSize = Number(upload?.chunkSize);
+        const chunkCount = Number(upload?.chunkCount);
+        if (
+            !Number.isSafeInteger(chunkSize)
+            || chunkSize <= 0
+            || chunkSize % (256 * 1024) !== 0
+            || !Number.isSafeInteger(chunkCount)
+            || chunkCount !== Math.ceil(file.size / chunkSize)
+        ) {
+            throw new Error('O servidor retornou blocos inválidos para o envio direto ao Google Drive.');
+        }
+
+        let uploadUrl = getTrustedGoogleUploadUrl(upload.uploadUrl);
+        let position = 0;
+        let networkRetries = 0;
+        const makeApiRequest = async (path, method, operation) => {
+            const response = await fetch(`${API_URL}${path}`, {
+                method,
+                headers: { Authorization: `Bearer ${token}` },
+                signal: uploadController.signal
+            });
+            return parseApiResponse(response, operation);
+        };
+        const sendChunk = (start, end, chunkIndex) => new Promise((resolve, reject) => {
+            const chunk = file.slice(start, end + 1);
+            const xhr = new XMLHttpRequest();
+            const abortChunk = () => xhr.abort();
+            const removeAbortListener = () => {
+                uploadController.signal.removeEventListener('abort', abortChunk);
+            };
+            if (uploadController.signal.aborted) {
+                reject(new DOMException('Envio cancelado.', 'AbortError'));
+                return;
+            }
+
+            xhr.open('PUT', uploadUrl, true);
+            xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+            xhr.setRequestHeader('Content-Range', `bytes ${start}-${end}/${file.size}`);
+            uploadController.signal.addEventListener('abort', abortChunk, { once: true });
+            xhr.upload.onprogress = (event) => {
+                if (!event.lengthComputable || typeof onProgress !== 'function') return;
+                onProgress({
+                    phase: 'uploading',
+                    direct: true,
+                    loaded: Math.min(file.size, start + event.loaded),
+                    total: file.size,
+                    chunkIndex,
+                    chunkCount,
+                    fileName: file.name
+                });
+            };
+            xhr.onload = () => {
+                removeAbortListener();
+                if (xhr.status === 308 || xhr.status === 200 || xhr.status === 201) {
+                    resolve();
+                    return;
+                }
+
+                let message = '';
+                let reasons = '';
+                try {
+                    const payload = JSON.parse(xhr.responseText || '{}');
+                    message = String(payload?.error?.message || payload?.error_description || '');
+                    reasons = Array.isArray(payload?.error?.errors)
+                        ? payload.error.errors.map((error) => String(error.reason || '')).join(' ')
+                        : '';
+                } catch {
+                    message = String(xhr.responseText || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+                }
+                const error = new Error(message || `O Google Drive respondeu com HTTP ${xhr.status}.`);
+                error.status = xhr.status;
+                error.quotaExceeded = /storageQuotaExceeded|quota.{0,80}(exceed|limit)|(?:exceed|full).{0,80}storage|no space left/i
+                    .test(`${message} ${reasons}`);
+                reject(error);
+            };
+            xhr.onerror = () => {
+                removeAbortListener();
+                const error = new Error('Falha de rede durante o envio direto ao Google Drive.');
+                error.status = xhr.status;
+                reject(error);
+            };
+            xhr.onabort = () => {
+                removeAbortListener();
+                reject(new DOMException('Envio cancelado.', 'AbortError'));
+            };
+            xhr.send(chunk);
+        });
+
+        if (typeof onProgress === 'function') {
+            onProgress({
+                phase: 'uploading',
+                direct: true,
+                loaded: 0,
+                total: file.size,
+                chunkIndex: 0,
+                chunkCount,
+                fileName: file.name
+            });
+        }
+
+        while (position < file.size) {
+            const start = position;
+            const end = Math.min(file.size, start + chunkSize) - 1;
+            try {
+                await sendChunk(start, end, Math.floor(start / chunkSize));
+                position = end + 1;
+                networkRetries = 0;
+                if (typeof onProgress === 'function') {
+                    onProgress({
+                        phase: 'uploading',
+                        direct: true,
+                        loaded: position,
+                        total: file.size,
+                        chunkIndex: Math.floor(start / chunkSize),
+                        chunkCount,
+                        fileName: file.name
+                    });
+                }
+            } catch (error) {
+                if (uploadController.signal.aborted) throw error;
+                if (error.quotaExceeded) {
+                    const retryResult = await makeApiRequest(
+                        `/downloads/upload-file/${encodeURIComponent(uploadId)}/direct-retry`,
+                        'POST',
+                        'Troca automática da conta Google'
+                    );
+                    uploadUrl = getTrustedGoogleUploadUrl(retryResult.upload?.uploadUrl);
+                    position = 0;
+                    networkRetries = 0;
+                    if (typeof onProgress === 'function') {
+                        onProgress({
+                            phase: 'account_retry',
+                            direct: true,
+                            loaded: 0,
+                            total: file.size,
+                            chunkIndex: 0,
+                            chunkCount,
+                            fileName: file.name
+                        });
+                    }
+                    continue;
+                }
+
+                if (error.status === 0 || error.status >= 500) {
+                    const status = await makeApiRequest(
+                        `/downloads/upload-file/${encodeURIComponent(uploadId)}/direct-status`,
+                        'GET',
+                        'Verificação do envio direto'
+                    );
+                    if (status.complete) {
+                        position = file.size;
+                        break;
+                    }
+                    const confirmedBytes = Number(status.uploadedBytes) || 0;
+                    if (confirmedBytes > position && confirmedBytes <= file.size) {
+                        position = confirmedBytes;
+                        networkRetries = 0;
+                        continue;
+                    }
+                    if (networkRetries < 2) {
+                        networkRetries += 1;
+                        continue;
+                    }
+                }
+                throw error;
+            }
+        }
+
+        const completeResult = await makeApiRequest(
+            `/downloads/upload-file/${encodeURIComponent(uploadId)}/direct-complete`,
+            'POST',
+            'Finalização do upload direto'
+        );
+        if (!completeResult.file) {
+            throw new Error('O servidor não confirmou o arquivo enviado ao Google Drive.');
+        }
+        if (typeof onProgress === 'function') {
+            onProgress({
+                phase: 'complete',
+                direct: true,
+                loaded: file.size,
+                total: file.size,
+                fileName: file.name
+            });
+        }
+        return completeResult;
+    }
+
     // Upload de arquivo compactado (.zip/.rar) para usar como link do download
     static async uploadDownloadFile(file, onProgress, options = {}) {
         let token = '';
@@ -2105,6 +2317,17 @@ class AuthAPI {
                 || chunkCount <= 0
             ) {
                 throw new Error('O servidor não retornou os dados necessários para enviar o arquivo.');
+            }
+            if (upload.transport === 'google_drive_direct') {
+                return await this.uploadDownloadFileDirectToGoogle({
+                    file,
+                    upload,
+                    uploadId,
+                    token,
+                    uploadController,
+                    onProgress,
+                    parseApiResponse
+                });
             }
 
             if (typeof onProgress === 'function') {
