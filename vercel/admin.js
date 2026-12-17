@@ -683,6 +683,9 @@ async function loadGoogleDriveStorageTab() {
     const accountEmail = document.getElementById('googleDriveAccountEmail');
     const emailVisibilityButton = document.getElementById('googleDriveEmailVisibilityButton');
     const connectButton = document.getElementById('googleDriveConnectButton');
+    const accountSelect = document.getElementById('googleDriveAccountSelect');
+    const saveActiveAccountButton = document.getElementById('saveGoogleDriveActiveAccountButton');
+    const activeAccountStatus = document.getElementById('googleDriveActiveAccountStatus');
     const testFileInput = document.getElementById('googleDriveTestFile');
     const testUploadButton = document.getElementById('googleDriveTestUploadButton');
     const testUploadStatus = document.getElementById('googleDriveTestUploadStatus');
@@ -691,7 +694,8 @@ async function loadGoogleDriveStorageTab() {
     const destinationStatus = document.getElementById('googleDriveUploadDestinationStatus');
     if (
         !status || !redirectUri || !redirectUriVisibilityButton || !accountEmailRow
-        || !accountEmail || !emailVisibilityButton || !connectButton || !testFileInput
+        || !accountEmail || !emailVisibilityButton || !connectButton || !accountSelect
+        || !saveActiveAccountButton || !activeAccountStatus || !testFileInput
         || !testUploadButton || !testUploadStatus || !destinationSelect
         || !saveDestinationButton || !destinationStatus
     ) return;
@@ -736,6 +740,8 @@ async function loadGoogleDriveStorageTab() {
     status.textContent = 'Verificando configuração do servidor...';
     status.style.color = '#FDE68A';
     connectButton.disabled = true;
+    accountSelect.disabled = true;
+    saveActiveAccountButton.disabled = true;
     accountEmailRow.hidden = true;
     setVisibilityValue(emailVisibilityButton, accountEmail, '', false, 'Mostrar e-mail', 'Ocultar e-mail');
     setVisibilityValue(
@@ -757,6 +763,51 @@ async function loadGoogleDriveStorageTab() {
             const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
             saveDestinationButton.disabled = destinationSelect.value === destinationSelect.dataset.current
                 || (destinationSelect.value === 'google_drive' && driveOption?.disabled === true);
+        });
+    }
+
+    if (accountSelect.dataset.bound !== '1') {
+        accountSelect.dataset.bound = '1';
+        accountSelect.addEventListener('change', () => {
+            saveActiveAccountButton.disabled = accountSelect.value === accountSelect.dataset.current;
+        });
+    }
+
+    if (saveActiveAccountButton.dataset.bound !== '1') {
+        saveActiveAccountButton.dataset.bound = '1';
+        saveActiveAccountButton.addEventListener('click', async () => {
+            const accountId = Number(accountSelect.value);
+            if (!Number.isSafeInteger(accountId) || accountId <= 0) return;
+            saveActiveAccountButton.disabled = true;
+            accountSelect.disabled = true;
+            activeAccountStatus.textContent = 'Selecionando conta Google...';
+            activeAccountStatus.style.color = '#FDE68A';
+            try {
+                const update = await AuthAPI.updateGoogleDriveActiveAccount(accountId);
+                if (!update?.success) {
+                    throw new Error(update?.message || 'Não foi possível selecionar a conta Google.');
+                }
+                accountSelect.dataset.current = String(update.activeAccountId);
+                accountSelect.value = String(update.activeAccountId);
+                const selectedOption = accountSelect.options[accountSelect.selectedIndex];
+                const selectedEmail = String(selectedOption?.dataset.email || '');
+                setVisibilityValue(
+                    emailVisibilityButton,
+                    accountEmail,
+                    selectedEmail,
+                    false,
+                    'Mostrar e-mail',
+                    'Ocultar e-mail'
+                );
+                activeAccountStatus.textContent = `Conta ativa: ${selectedEmail || 'conta Google'}.`;
+                activeAccountStatus.style.color = '#86EFAC';
+            } catch (error) {
+                activeAccountStatus.textContent = error.message || 'Não foi possível selecionar a conta Google.';
+                activeAccountStatus.style.color = '#FCA5A5';
+            } finally {
+                accountSelect.disabled = false;
+                saveActiveAccountButton.disabled = accountSelect.value === accountSelect.dataset.current;
+            }
         });
     }
 
@@ -914,6 +965,34 @@ async function loadGoogleDriveStorageTab() {
             'Ocultar e-mail'
         );
         const driveOption = destinationSelect.querySelector('option[value="google_drive"]');
+        const accounts = Array.isArray(result.accounts) ? result.accounts : [];
+        accountSelect.replaceChildren();
+        if (accounts.length) {
+            for (const account of accounts) {
+                const option = document.createElement('option');
+                option.value = String(account.id);
+                option.dataset.email = String(account.email || '');
+                option.textContent = String(account.email || `Conta Google ${account.id}`);
+                accountSelect.appendChild(option);
+            }
+            const activeAccountId = Number(result.activeAccountId);
+            accountSelect.value = String(activeAccountId);
+            accountSelect.dataset.current = String(activeAccountId);
+            accountSelect.disabled = false;
+            saveActiveAccountButton.disabled = true;
+            activeAccountStatus.textContent = `${accounts.length} conta${accounts.length === 1 ? '' : 's'} Google conectada${accounts.length === 1 ? '' : 's'}.`;
+            activeAccountStatus.style.color = '#86EFAC';
+        } else {
+            const option = document.createElement('option');
+            option.value = '';
+            option.textContent = 'Nenhuma conta conectada';
+            accountSelect.appendChild(option);
+            accountSelect.dataset.current = '';
+            accountSelect.disabled = true;
+            saveActiveAccountButton.disabled = true;
+            activeAccountStatus.textContent = 'Adicione uma conta Google para usar o Drive.';
+            activeAccountStatus.style.color = '#FDE68A';
+        }
         const driveAvailable = result.connected === true
             && result.configured === true
             && result.authorized === true;
@@ -933,8 +1012,8 @@ async function loadGoogleDriveStorageTab() {
             status.textContent = 'Conectado: e-mail oculto';
             status.style.color = '#86EFAC';
             accountEmailRow.hidden = false;
-            connectButton.textContent = 'Conta conectada';
-            connectButton.disabled = true;
+            connectButton.textContent = 'Adicionar conta Google';
+            connectButton.disabled = false;
             testFileInput.disabled = false;
             testUploadButton.disabled = !testFileInput.files?.[0]
                 || testFileInput.files[0].size === 0
@@ -942,7 +1021,7 @@ async function loadGoogleDriveStorageTab() {
         } else if (result.configured) {
             status.textContent = callbackMessages[callbackStatus] || 'OAuth pronto. Nenhuma conta Google está conectada.';
             status.style.color = callbackStatus ? status.style.color : '#FDE68A';
-            connectButton.textContent = 'Conectar conta Google de teste';
+            connectButton.textContent = 'Adicionar conta Google';
             connectButton.disabled = false;
             testFileInput.disabled = true;
             testUploadButton.disabled = true;
@@ -950,8 +1029,10 @@ async function loadGoogleDriveStorageTab() {
             const missing = Array.isArray(result.missingConfiguration) ? result.missingConfiguration : [];
             status.textContent = `Aguardando configuração no ambiente da Discloud${missing.length ? `: ${missing.join(', ')}` : '.'}`;
             status.style.color = '#FDE68A';
-            connectButton.textContent = 'Conectar conta Google de teste';
+            connectButton.textContent = 'Adicionar conta Google';
             connectButton.disabled = true;
+            accountSelect.disabled = true;
+            saveActiveAccountButton.disabled = true;
             testFileInput.disabled = true;
             testUploadButton.disabled = true;
         }
@@ -960,6 +1041,8 @@ async function loadGoogleDriveStorageTab() {
         status.textContent = error.message || 'Não foi possível carregar o status da integração.';
         status.style.color = '#FCA5A5';
         connectButton.disabled = true;
+        accountSelect.disabled = true;
+        saveActiveAccountButton.disabled = true;
         testFileInput.disabled = true;
         testUploadButton.disabled = true;
         destinationSelect.disabled = true;
