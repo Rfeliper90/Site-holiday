@@ -4015,6 +4015,130 @@ function resolveAchievementBackgroundForRank(rankType, rank = null) {
 
 let isProfileTrophyOrganizing = false;
 
+function getSafeProfileTrophyLink(value) {
+    try {
+        const url = new URL(String(value || '').trim());
+        return url.protocol === 'https:' && url.hostname && !url.username && !url.password
+            ? url.href
+            : '';
+    } catch (error) {
+        return '';
+    }
+}
+
+function openProfileTrophyLinkDialog(trophy) {
+    return new Promise((resolve) => {
+        const name = String(trophy.name || '').trim() || 'Troféu';
+        const titleText = String(trophy.linkDialogTitle || 'Link do troféu: {name}')
+            .replace(/\{name\}/g, name);
+        const overlay = document.createElement('div');
+        overlay.className = 'profile-trophy-link-overlay';
+
+        const dialog = document.createElement('form');
+        dialog.className = 'profile-trophy-link-dialog';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'profileTrophyLinkTitle');
+
+        const title = document.createElement('h3');
+        title.id = 'profileTrophyLinkTitle';
+        title.textContent = titleText;
+        const help = document.createElement('p');
+        help.textContent = String(
+            trophy.linkDialogHelp || 'Adicione um link HTTPS válido. Deixe vazio e salve para removê-lo.'
+        );
+        const label = document.createElement('label');
+        label.className = 'profile-trophy-link-label';
+        label.htmlFor = 'profileTrophyLinkInput';
+        label.textContent = String(trophy.linkInputLabel || 'Seu link HTTPS');
+        const input = document.createElement('input');
+        input.id = 'profileTrophyLinkInput';
+        input.name = 'url';
+        input.type = 'url';
+        input.maxLength = 2048;
+        input.autocomplete = 'url';
+        input.spellcheck = false;
+        input.value = getSafeProfileTrophyLink(trophy.linkUrl);
+        input.placeholder = 'https://account.aq.com/CharPage?id=...';
+        const hint = document.createElement('small');
+        hint.className = 'profile-trophy-link-hint';
+        hint.textContent = String(trophy.linkValidationHint || 'Use um endereço HTTPS válido.');
+        const status = document.createElement('p');
+        status.className = 'profile-trophy-link-status';
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        const actions = document.createElement('div');
+        actions.className = 'profile-trophy-link-actions';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn-secondary';
+        cancel.textContent = 'Cancelar';
+        const save = document.createElement('button');
+        save.type = 'submit';
+        save.className = 'btn-primary';
+        save.textContent = 'Salvar link';
+        actions.append(cancel, save);
+        dialog.append(title, help, label, input, hint, status, actions);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        let closed = false;
+        const close = (saved = false) => {
+            if (closed) return;
+            closed = true;
+            document.removeEventListener('keydown', onKeyDown);
+            overlay.remove();
+            resolve(saved);
+        };
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') close(false);
+        };
+        cancel.addEventListener('click', () => close(false));
+        overlay.addEventListener('click', (event) => {
+            if (event.target === overlay) close(false);
+        });
+        dialog.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const url = input.value.trim();
+            save.disabled = true;
+            cancel.disabled = true;
+            status.textContent = 'Salvando link...';
+            try {
+                const result = await AuthAPI.saveMyTrophyLink(trophy.id, url);
+                if (!result?.success) {
+                    status.textContent = result?.message || 'Não foi possível salvar o link.';
+                    return;
+                }
+                const savedUrl = getSafeProfileTrophyLink(result.linkUrl);
+                currentUser.trophies = currentUser.trophies.map((ownedTrophy) => (
+                    Number(ownedTrophy.id) === Number(trophy.id)
+                        ? {
+                            ...ownedTrophy,
+                            linkUrl: savedUrl,
+                            displayVisible: result.displayVisible === 0
+                                ? 0
+                                : ownedTrophy.displayVisible
+                        }
+                        : ownedTrophy
+                ));
+                renderProfileTrophyManager();
+                showNotification(savedUrl ? 'Link do troféu salvo.' : 'Link do troféu removido.', 'success');
+                close(true);
+            } catch (error) {
+                console.error('[PROFILE] Erro ao salvar link do troféu:', error);
+                status.textContent = error?.message || 'Erro ao salvar o link do troféu.';
+            } finally {
+                if (!closed) {
+                    save.disabled = false;
+                    cancel.disabled = false;
+                }
+            }
+        });
+        document.addEventListener('keydown', onKeyDown);
+        input.focus();
+    });
+}
+
 function updateProfileTrophyManagerUi() {
     const list = document.getElementById('profileTrophiesList');
     const actionButton = document.getElementById('organizeProfileTrophiesBtn');
@@ -4057,6 +4181,11 @@ function renderProfileTrophyManager() {
 
     const visibleIds = new Set(
         ownedTrophies
+            .filter((trophy) => !(
+                Number(trophy.allowUserLink) === 1
+                && trophy.linkValidationType === 'page'
+                && !getSafeProfileTrophyLink(trophy.linkUrl)
+            ))
             .filter((trophy) => trophy.displayVisible === undefined
                 || trophy.displayVisible === null
                 || Number(trophy.displayVisible) === 1)
@@ -4070,20 +4199,40 @@ function renderProfileTrophyManager() {
         const description = String(trophy.description || '').trim();
         const imageUrl = resolveMediaUrl(trophy.imageUrl, '');
         const title = escapeHtml(description || name);
-        const image = imageUrl
+        const linkUrl = getSafeProfileTrophyLink(trophy.linkUrl);
+        const canEditLink = Number(trophy.allowUserLink) === 1;
+        const linkRequired = canEditLink && trophy.linkValidationType === 'page';
+        const requiresLink = linkRequired && !linkUrl;
+        const imageContent = imageUrl
             ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async">`
             : '<span class="profile-trophy-fallback" aria-hidden="true">🏆</span>';
+        const image = linkUrl
+            ? `<a class="profile-trophy-image-link" href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir link de ${escapeHtml(name)}">${imageContent}</a>`
+            : imageContent;
+        const trophyName = canEditLink
+            ? `<button type="button" class="profile-trophy-name profile-trophy-link-edit" data-trophy-id="${id}" aria-label="Adicionar ou editar link de ${escapeHtml(name)}">${escapeHtml(name)}</button>`
+            : `<span class="profile-trophy-name">${escapeHtml(name)}</span>`;
 
         return `
             <div class="profile-trophy-card${visibleIds.has(id) ? ' is-visible' : ''}" data-trophy-id="${id}" draggable="true" title="${title}">
                 <label class="profile-trophy-toggle">
-                    <input type="checkbox" class="profile-trophy-checkbox" value="${id}" aria-label="Exibir ${escapeHtml(name)}" ${visibleIds.has(id) ? 'checked' : ''}>
+                    <input type="checkbox" class="profile-trophy-checkbox" value="${id}" aria-label="Exibir ${escapeHtml(name)}" ${visibleIds.has(id) ? 'checked' : ''} ${requiresLink ? 'disabled title="Adicione um link válido para exibir este troféu."' : ''}>
                 </label>
                 ${image}
-                <span class="profile-trophy-name">${escapeHtml(name)}</span>
+                ${trophyName}
+                ${requiresLink ? '<small class="profile-trophy-link-required">Adicione o link para exibir</small>' : ''}
             </div>
         `;
     }).join('');
+
+    list.querySelectorAll('.profile-trophy-link-edit').forEach((button) => {
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const trophy = ownedTrophies.find((item) => Number(item.id) === Number(button.dataset.trophyId));
+            if (trophy) openProfileTrophyLinkDialog(trophy);
+        });
+    });
 
     list.querySelectorAll('.profile-trophy-checkbox').forEach((checkbox) => {
         checkbox.addEventListener('change', (event) => {
