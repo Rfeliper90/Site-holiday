@@ -1338,6 +1338,17 @@ function isDownloadFileUrl(rawUrl) {
     }
 }
 
+function getDownloadFileNameFromUrl(rawUrl) {
+    try {
+        const fileUrl = new URL(String(rawUrl || ''), window.location.origin);
+        return fileUrl.searchParams.get('name')
+            || decodeURIComponent(fileUrl.pathname.split('/').pop() || '')
+            || 'Arquivo atual mantido';
+    } catch {
+        return 'Arquivo atual mantido';
+    }
+}
+
 async function cleanupUnattachedR2Uploads(uploadIds) {
     const uniqueUploadIds = [...new Set((Array.isArray(uploadIds) ? uploadIds : []).filter(Boolean))];
     for (const uploadId of uniqueUploadIds) {
@@ -4146,6 +4157,20 @@ function showEditDownloadForm(download) {
                     <button id="editBtnAddLink" type="button" style="padding: 7px 12px; background: #6B46C1; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">+ Link</button>
                 </div>
             </div>
+            <div id="editDownloadUploadProgressPanel" role="status" aria-live="polite" style="display: none; padding: 10px; border: 1px dashed rgba(236, 72, 153, 0.65); border-radius: 10px; background: rgba(0, 0, 0, 0.2); color: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;">
+                    <strong>Enviando arquivo</strong>
+                    <strong data-upload-progress-percent style="color: #F9A8D4;">0%</strong>
+                </div>
+                <p data-upload-progress-status style="margin: 0 0 10px; color: #E9D5FF;">Preparando o envio...</p>
+                <div data-upload-progress-track role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
+                    <div data-upload-progress-fill style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 7px;">
+                    <div data-upload-progress-details style="color: rgba(255,255,255,0.72); font-size: 12px;">Preparando arquivo...</div>
+                    <button id="cancelEditDownloadUpload" type="button" hidden style="padding: 4px 8px; border: 1px solid rgba(236,72,153,.35); border-radius: 5px; background: rgba(0,0,0,.15); color: rgba(255,255,255,.75); font-size: 11px; font-weight: 600; line-height: 1.2; cursor: pointer;">Cancelar envio</button>
+                </div>
+            </div>
             <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
                 <button id="cancelEdit" type="button" style="padding: 10px 20px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">Cancelar</button>
                 <button id="saveEdit" type="submit" style="padding: 10px 20px; background: #6B46C1; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">Salvar</button>
@@ -4162,6 +4187,9 @@ function showEditDownloadForm(download) {
     const editDownloadMembersOnly = document.getElementById('editDownloadMembersOnly');
     const editLinksContainer = document.getElementById('editLinksContainer');
     const editBtnAddLink = document.getElementById('editBtnAddLink');
+    const editProgressPanel = content.querySelector('#editDownloadUploadProgressPanel');
+    const editUploadCancelButton = content.querySelector('#cancelEditDownloadUpload');
+    let editUploadController = null;
 
     if (editDownloadName) editDownloadName.value = download.name || '';
     if (editDownloadDescription) editDownloadDescription.value = download.description || '';
@@ -4173,16 +4201,7 @@ function showEditDownloadForm(download) {
         const existingUploadUrl = normalizedUrl && isDownloadFileUrl(normalizedUrl);
         const useFile = existingUploadUrl;
         const useLink = !existingUploadUrl;
-        let existingFileName = 'Arquivo atual mantido';
-        if (useFile) {
-            try {
-                const fileUrl = new URL(normalizedUrl, window.location.origin);
-                existingFileName = fileUrl.searchParams.get('name')
-                    || decodeURIComponent(fileUrl.pathname.split('/').pop() || existingFileName);
-            } catch {
-                existingFileName = 'Arquivo atual mantido';
-            }
-        }
+        const existingFileName = useFile ? getDownloadFileNameFromUrl(normalizedUrl) : '';
         const row = document.createElement('div');
         row.className = 'edit-download-link-row';
         row.style.cssText = 'display: flex; flex-direction: column; gap: 10px;';
@@ -4265,7 +4284,7 @@ function showEditDownloadForm(download) {
             if (pickedFileName) {
                 fileNameLabel.textContent = pickedFileName;
             } else if (useFile && existingFileUrl) {
-                fileNameLabel.textContent = existingFileUrl.split('/').pop() || 'Arquivo atual mantido';
+                fileNameLabel.textContent = getDownloadFileNameFromUrl(existingFileUrl);
             } else {
                 fileNameLabel.textContent = 'Nenhum arquivo escolhido';
             }
@@ -4393,6 +4412,12 @@ function showEditDownloadForm(download) {
     document.getElementById('cancelEdit').addEventListener('click', () => {
         modal.remove();
     });
+    editUploadCancelButton?.addEventListener('click', () => {
+        cancelActiveDownloadUpload({
+            cancelButton: editUploadCancelButton,
+            progressPanel: editProgressPanel
+        });
+    });
     
     document.getElementById('editDownloadForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -4447,21 +4472,40 @@ function showEditDownloadForm(download) {
             return;
         }
 
+        const fileEntries = entries.filter((entry) => entry.type === 'file');
+        const totalFileBytes = fileEntries.reduce(
+            (total, entry) => total + (Number(entry.file?.size) || 0),
+            0
+        );
+        if (activeDownloadUploadController && !activeDownloadUploadController.signal.aborted) {
+            showNotification('Já existe um envio de arquivo em andamento. Aguarde antes de iniciar outro.', 'warning');
+            return;
+        }
+
         const saveButton = document.getElementById('saveEdit');
         const cancelButton = document.getElementById('cancelEdit');
+        const uploadController = fileEntries.length > 0 ? new AbortController() : null;
 
         const payload = { name, description, membersOnly };
         const uploadedFileIds = [];
 
+        if (uploadController) {
+            activeDownloadUploadController = uploadController;
+            editUploadController = uploadController;
+            setDownloadUploadCancelable(false, editUploadCancelButton);
+        }
+
         try {
             if (saveButton) {
                 saveButton.disabled = true;
-                saveButton.textContent = 'Salvando...';
+                saveButton.textContent = fileEntries.length > 0 ? 'Enviando arquivo...' : 'Salvando...';
             }
             if (cancelButton) cancelButton.disabled = true;
 
             if (entries.length > 0) {
                 const links = [];
+                let completedFileBytes = 0;
+                let fileIndex = 0;
                 for (const entry of entries) {
                     if (entry.type === 'url' || entry.type === 'existing-file') {
                         links.push({ url: entry.url, format: entry.format });
@@ -4484,7 +4528,35 @@ function showEditDownloadForm(download) {
                         throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
                     }
 
-                    const uploadResponse = await AuthAPI.uploadDownloadFile(file);
+                    updateDownloadUploadProgress(
+                        'Preparando o envio do arquivo...',
+                        `Arquivo ${fileIndex + 1}/${fileEntries.length} · ${file.name}`,
+                        totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0,
+                        editProgressPanel
+                    );
+                    if (fileIndex === 0) {
+                        editProgressPanel?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }
+                    const uploadResponse = await AuthAPI.uploadDownloadFile(
+                        file,
+                        createDownloadUploadProgressHandler({
+                            file,
+                            fileIndex,
+                            fileCount: fileEntries.length,
+                            totalFileBytes,
+                            completedFileBytes,
+                            progressPanel: editProgressPanel,
+                            cancelButton: editUploadCancelButton
+                        }),
+                        { signal: uploadController.signal }
+                    );
+                    if (uploadResponse?.canceled) {
+                        await cleanupUnattachedR2Uploads(uploadedFileIds);
+                        uploadedFileIds.length = 0;
+                        hideDownloadUploadProgress(editProgressPanel);
+                        showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
+                        return;
+                    }
                     if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                         throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
                     }
@@ -4495,6 +4567,8 @@ function showEditDownloadForm(download) {
                         url: String(uploaded.url),
                         format: normalizeDownloadLinkFormat(entry.format || uploaded.format || 'auto')
                     });
+                    completedFileBytes += Number(file.size) || 0;
+                    fileIndex += 1;
                 }
 
                 payload.links = links;
@@ -4504,20 +4578,54 @@ function showEditDownloadForm(download) {
                 payload.isAdult = adultToggle.checked === true;
             }
 
+            if (fileEntries.length > 0) {
+                setDownloadUploadCancelable(false, editUploadCancelButton);
+                updateDownloadUploadProgress(
+                    'Salvando alterações...',
+                    'Finalizando a postagem...',
+                    99,
+                    editProgressPanel
+                );
+            }
             const response = await AuthAPI.updateDownload(download.id, payload);
             if (response.success) {
                 uploadedFileIds.length = 0;
+                if (fileEntries.length > 0) {
+                    updateDownloadUploadProgress(
+                        'Postagem atualizada com sucesso!',
+                        'Concluído',
+                        100,
+                        editProgressPanel
+                    );
+                    await new Promise((resolve) => setTimeout(resolve, 600));
+                    hideDownloadUploadProgress(editProgressPanel);
+                }
                 showNotification('Download atualizado com sucesso!', 'success');
                 modal.remove();
                 loadDownloads();
             } else {
                 await cleanupUnattachedR2Uploads(uploadedFileIds);
+                hideDownloadUploadProgress(editProgressPanel);
                 showNotification(response.message || 'Erro ao atualizar download', 'error');
             }
         } catch (error) {
             await cleanupUnattachedR2Uploads(uploadedFileIds);
+            hideDownloadUploadProgress(editProgressPanel);
+            if (uploadController?.signal.aborted) {
+                showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
+                return;
+            }
             showNotification(error?.message || 'Erro ao atualizar download', 'error');
         } finally {
+            if (uploadController) {
+                setDownloadUploadCancelable(false, editUploadCancelButton);
+                if (activeDownloadUploadController === uploadController) {
+                    activeDownloadUploadController = null;
+                }
+                if (editUploadController === uploadController) {
+                    editUploadController = null;
+                }
+            }
             if (saveButton) {
                 saveButton.disabled = false;
                 saveButton.textContent = 'Salvar';
@@ -4527,7 +4635,12 @@ function showEditDownloadForm(download) {
     });
     
     modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.remove();
+        if (e.target !== modal) return;
+        if (editUploadController && !editUploadController.signal.aborted) {
+            showNotification('Cancele o envio antes de fechar esta janela.', 'warning');
+            return;
+        }
+        modal.remove();
     });
 }
 
@@ -4736,13 +4849,17 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 
 // Inicializar página
 // Enviar novo download
-function updateDownloadUploadProgress(status, details, percent) {
-    const panel = document.getElementById('downloadUploadProgressPanel');
-    const statusElement = document.getElementById('downloadUploadProgressStatus');
-    const detailsElement = document.getElementById('downloadUploadProgressDetails');
-    const percentElement = document.getElementById('downloadUploadProgressPercent');
-    const track = document.getElementById('downloadUploadProgressTrack');
-    const fill = document.getElementById('downloadUploadProgressFill');
+function updateDownloadUploadProgress(
+    status,
+    details,
+    percent,
+    panel = document.getElementById('downloadUploadProgressPanel')
+) {
+    const statusElement = panel?.querySelector('[data-upload-progress-status]');
+    const detailsElement = panel?.querySelector('[data-upload-progress-details]');
+    const percentElement = panel?.querySelector('[data-upload-progress-percent]');
+    const track = panel?.querySelector('[data-upload-progress-track]');
+    const fill = panel?.querySelector('[data-upload-progress-fill]');
     const safePercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
 
     if (!panel || !statusElement || !detailsElement || !percentElement || !track || !fill) return;
@@ -4754,36 +4871,90 @@ function updateDownloadUploadProgress(status, details, percent) {
     fill.style.width = `${safePercent}%`;
 }
 
-function hideDownloadUploadProgress() {
-    const panel = document.getElementById('downloadUploadProgressPanel');
+function hideDownloadUploadProgress(panel = document.getElementById('downloadUploadProgressPanel')) {
     if (panel) panel.style.display = 'none';
 }
 
-function setDownloadUploadCancelable(canCancel) {
+function setDownloadUploadCancelable(
+    canCancel,
+    cancelButton = document.getElementById('cancelDownloadUpload')
+) {
     activeDownloadUploadCanCancel = Boolean(canCancel && activeDownloadUploadController);
-    const cancelButton = document.getElementById('cancelDownloadUpload');
     if (cancelButton) {
         cancelButton.hidden = !activeDownloadUploadCanCancel;
         cancelButton.disabled = !activeDownloadUploadCanCancel;
     }
 }
 
-function cancelActiveDownloadUpload({ closeModal = false } = {}) {
+function cancelActiveDownloadUpload({
+    closeModal = false,
+    cancelButton = document.getElementById('cancelDownloadUpload'),
+    progressPanel = document.getElementById('downloadUploadProgressPanel')
+} = {}) {
     if (!activeDownloadUploadController || activeDownloadUploadController.signal.aborted) return false;
     if (!activeDownloadUploadCanCancel) {
         showNotification('O envio ou a publicação está na etapa final. Aguarde a conclusão antes de fechar.', 'warning');
         return false;
     }
 
-    setDownloadUploadCancelable(false);
+    setDownloadUploadCancelable(false, cancelButton);
     updateDownloadUploadProgress(
         'Cancelando envio...',
         'Limpando as partes já enviadas.',
-        0
+        0,
+        progressPanel
     );
     activeDownloadUploadController.abort();
     if (closeModal) closePostDownloadModal();
     return true;
+}
+
+function createDownloadUploadProgressHandler({
+    file,
+    fileIndex,
+    fileCount,
+    totalFileBytes,
+    completedFileBytes,
+    progressPanel,
+    cancelButton
+}) {
+    return (progress) => {
+        const fileBytes = Number(file.size) || 0;
+        const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
+        const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
+        let fileFraction = fileProgress * 0.9;
+        let status = progress.direct
+            ? 'Enviando direto ao Google Drive...'
+            : 'Enviando partes simultaneamente...';
+        let details = `Arquivo ${fileIndex + 1}/${fileCount} · ${file.name}`;
+
+        setDownloadUploadCancelable(
+            progress.phase === 'uploading' || progress.phase === 'account_retry',
+            cancelButton
+        );
+        if (progress.phase === 'assembling') {
+            fileFraction = 0.9 + (fileProgress * 0.09);
+            status = 'Montando arquivo no servidor...';
+            details = `Arquivo ${fileIndex + 1}/${fileCount} · ${Math.round(fileProgress * 100)}% montado`;
+        } else if (progress.phase === 'account_retry') {
+            status = 'Conta Google sem espaço; tentando outra conta...';
+            details = `Arquivo ${fileIndex + 1}/${fileCount} · reiniciando envio direto`;
+        } else if (progress.phase === 'server_fallback') {
+            status = 'Tentando envio alternativo ao Google Drive...';
+            details = `Arquivo ${fileIndex + 1}/${fileCount} · preparando modo alternativo`;
+        } else if (progress.phase === 'complete') {
+            fileFraction = 0.99;
+            status = 'Arquivo pronto. Continuando...';
+            details = `Arquivo ${fileIndex + 1}/${fileCount} concluído`;
+        } else if (Number.isFinite(progress.chunkIndex) && Number.isFinite(progress.chunkCount)) {
+            details = `Arquivo ${fileIndex + 1}/${fileCount} · Parte ${progress.chunkIndex + 1}/${progress.chunkCount} · ${file.name}`;
+        }
+
+        const overallPercent = totalFileBytes > 0
+            ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
+            : 0;
+        updateDownloadUploadProgress(status, details, Math.min(99, overallPercent), progressPanel);
+    };
 }
 
 async function submitDownload() {
@@ -4846,42 +5017,19 @@ async function submitDownload() {
                 `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`,
                 totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0
             );
-            const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
-                const fileBytes = Number(file.size) || 0;
-                const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
-                const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
-                let fileFraction = fileProgress * 0.9;
-                let status = progress.direct
-                    ? 'Enviando direto ao Google Drive...'
-                    : 'Enviando partes simultaneamente...';
-                let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
-
-                setDownloadUploadCancelable(
-                    progress.phase === 'uploading' || progress.phase === 'account_retry'
-                );
-                if (progress.phase === 'assembling') {
-                    fileFraction = 0.9 + (fileProgress * 0.09);
-                    status = 'Montando arquivo no servidor...';
-                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
-                } else if (progress.phase === 'account_retry') {
-                    status = 'Conta Google sem espaço; tentando outra conta...';
-                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · reiniciando envio direto`;
-                } else if (progress.phase === 'server_fallback') {
-                    status = 'Tentando envio alternativo ao Google Drive...';
-                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · preparando modo alternativo`;
-                } else if (progress.phase === 'complete') {
-                    fileFraction = 0.99;
-                    status = 'Arquivo pronto. Continuando...';
-                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} concluído`;
-                } else if (Number.isFinite(progress.chunkIndex) && Number.isFinite(progress.chunkCount)) {
-                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · Parte ${progress.chunkIndex + 1}/${progress.chunkCount} · ${file.name}`;
-                }
-
-                const overallPercent = totalFileBytes > 0
-                    ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
-                    : 0;
-                updateDownloadUploadProgress(status, details, Math.min(99, overallPercent));
-            }, { signal: uploadController.signal });
+            const uploadResponse = await AuthAPI.uploadDownloadFile(
+                file,
+                createDownloadUploadProgressHandler({
+                    file,
+                    fileIndex: currentFileIndex,
+                    fileCount: fileEntries.length,
+                    totalFileBytes,
+                    completedFileBytes,
+                    progressPanel: document.getElementById('downloadUploadProgressPanel'),
+                    cancelButton: document.getElementById('cancelDownloadUpload')
+                }),
+                { signal: uploadController.signal }
+            );
             if (uploadResponse?.canceled) {
                 hideDownloadUploadProgress();
                 await cleanupUnattachedR2Uploads(uploadedFileIds);
