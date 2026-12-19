@@ -1327,11 +1327,13 @@ function isDownloadFileUrl(rawUrl) {
         const pathname = String(parsed.pathname || '').toLowerCase();
         return pathname.startsWith('/uploads/download-files/')
             || pathname.startsWith('/api/downloads/file/')
+            || pathname.startsWith('/api/downloads/google-drive-file/')
             || pathname.startsWith('/api/downloads/local-file/');
     } catch {
         const normalized = raw.toLowerCase();
         return normalized.startsWith('/uploads/download-files/')
             || normalized.startsWith('/api/downloads/file/')
+            || normalized.startsWith('/api/downloads/google-drive-file/')
             || normalized.startsWith('/api/downloads/local-file/');
     }
 }
@@ -4171,6 +4173,16 @@ function showEditDownloadForm(download) {
         const existingUploadUrl = normalizedUrl && isDownloadFileUrl(normalizedUrl);
         const useFile = existingUploadUrl;
         const useLink = !existingUploadUrl;
+        let existingFileName = 'Arquivo atual mantido';
+        if (useFile) {
+            try {
+                const fileUrl = new URL(normalizedUrl, window.location.origin);
+                existingFileName = fileUrl.searchParams.get('name')
+                    || decodeURIComponent(fileUrl.pathname.split('/').pop() || existingFileName);
+            } catch {
+                existingFileName = 'Arquivo atual mantido';
+            }
+        }
         const row = document.createElement('div');
         row.className = 'edit-download-link-row';
         row.style.cssText = 'display: flex; flex-direction: column; gap: 10px;';
@@ -4204,7 +4216,7 @@ function showEditDownloadForm(download) {
             <div class="download-file-picker edit-download-file-picker" ${useFile ? '' : 'hidden'}>
                 <input type="file" class="editDownloadFile" accept="${DOWNLOAD_FILE_ACCEPT}" style="display:none;">
                 <button type="button" class="download-file-btn edit-download-file-btn">Escolher arquivo</button>
-                <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(normalizedUrl.split('/').pop() || 'Arquivo atual mantido') : 'Nenhum arquivo escolhido'}</span>
+                <span class="download-file-name editDownloadFileName">${useFile ? escapeHtml(existingFileName) : 'Nenhum arquivo escolhido'}</span>
                 <small class="download-file-hint">${useFile ? 'Arquivo atual salvo. Escolha outro se quiser trocar.' : 'Limite configurado pelo servidor'}</small>
             </div>
         `;
