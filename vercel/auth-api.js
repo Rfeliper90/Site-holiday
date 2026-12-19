@@ -559,6 +559,20 @@ class AuthAPI {
         }
     }
 
+    static async saveMyTrophyLink(trophyId, url) {
+        try {
+            const response = await fetch(`${API_URL}/trophies/me/${encodeURIComponent(trophyId)}/link`, {
+                method: 'PUT',
+                headers: this.getHeaders(true),
+                body: JSON.stringify({ url })
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Erro ao salvar link do troféu:', error);
+            return { success: false, message: 'Erro de conexão ao salvar o link do troféu.' };
+        }
+    }
+
     static async getMembers() {
         try {
             const response = await fetch(`${API_URL}/users/members`, {
