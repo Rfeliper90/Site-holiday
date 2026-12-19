@@ -259,14 +259,14 @@
                 <div id="downloadUploadProgressPanel" role="status" aria-live="polite" style="display: none; margin-top: 8px; padding: 10px; border: 1px dashed rgba(236, 72, 153, 0.65); border-radius: 10px; background: rgba(0, 0, 0, 0.2); color: white;">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;">
                         <strong id="downloadUploadProgressTitle">Enviando arquivo</strong>
-                        <strong id="downloadUploadProgressPercent" style="color: #F9A8D4;">0%</strong>
+                        <strong id="downloadUploadProgressPercent" data-upload-progress-percent style="color: #F9A8D4;">0%</strong>
                     </div>
-                    <p id="downloadUploadProgressStatus" style="margin: 0 0 10px; color: #E9D5FF;">Preparando o envio...</p>
-                    <div id="downloadUploadProgressTrack" role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
-                        <div id="downloadUploadProgressFill" style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
+                    <p id="downloadUploadProgressStatus" data-upload-progress-status style="margin: 0 0 10px; color: #E9D5FF;">Preparando o envio...</p>
+                    <div id="downloadUploadProgressTrack" data-upload-progress-track role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
+                        <div id="downloadUploadProgressFill" data-upload-progress-fill style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;">
-                        <div id="downloadUploadProgressDetails" style="color: rgba(255,255,255,0.72); font-size: 12px;">Preparando arquivo...</div>
+                        <div id="downloadUploadProgressDetails" data-upload-progress-details style="color: rgba(255,255,255,0.72); font-size: 12px;">Preparando arquivo...</div>
                         <button id="cancelDownloadUpload" type="button" hidden style="padding:4px 8px;border:1px solid rgba(236,72,153,.35);border-radius:5px;background:rgba(0,0,0,.15);color:rgba(255,255,255,.75);font-size:11px;font-weight:600;line-height:1.2;cursor:pointer;">Cancelar envio</button>
                     </div>
                 </div>
@@ -353,7 +353,7 @@
     <script src="auth-api.js?v=20261218-google-drive-upload-fallback-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261218-google-drive-file-edit-1"></script>
+    <script src="downloads.js?v=20261218-edit-upload-progress-original-name-1"></script>
 </body>
 </html>
 
