@@ -4076,12 +4076,16 @@ function showEditDownloadForm(download) {
         left: 0;
         width: 100%;
         height: 100%;
+        box-sizing: border-box;
+        padding: 16px;
         background: rgba(0, 0, 0, 0.8);
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
         z-index: 10001;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
     `;
     
     const content = document.createElement('div');
@@ -4090,9 +4094,16 @@ function showEditDownloadForm(download) {
         border: 2px solid #6B46C1;
         border-radius: 12px;
         padding: 30px;
+        width: 100%;
+        box-sizing: border-box;
         max-width: 500px;
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         color: white;
-        margin: 20px;
+        margin: 0 auto;
+        flex: 0 0 auto;
     `;
 
     const canEditAdultFlag = canUseAdultPostOptions();
@@ -4843,6 +4854,9 @@ async function submitDownload() {
                 } else if (progress.phase === 'account_retry') {
                     status = 'Conta Google sem espaço; tentando outra conta...';
                     details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · reiniciando envio direto`;
+                } else if (progress.phase === 'server_fallback') {
+                    status = 'Tentando envio alternativo ao Google Drive...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · preparando modo alternativo`;
                 } else if (progress.phase === 'complete') {
                     fileFraction = 0.99;
                     status = 'Arquivo pronto. Continuando...';
