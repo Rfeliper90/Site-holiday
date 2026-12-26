@@ -7,8 +7,6 @@ let globalDownloadUploadsEnabled = false;
 let showingFavoritesOnly = false;
 let filteredDownloadsCache = [];
 let currentDownloadsPage = 1;
-let activeDownloadUploadController = null;
-let activeDownloadUploadCanCancel = false;
 const DOWNLOADS_PER_PAGE = 15;
 const ANIMATED_PROFILE_CARD_THEMES = [
     'theme-aurora',
@@ -1250,8 +1248,8 @@ function normalizeAnimatedProfileGiphyId(value) {
 function buildGiphyEmbedMarkup(value) {
     const gifId = normalizeAnimatedProfileGiphyId(value);
     if (!gifId) return '';
-    const gifUrl = `https://media.giphy.com/media/${encodeURIComponent(gifId)}/giphy.gif`;
-    return `<img class="animated-profile-giphy-embed" src="${gifUrl}" alt="" aria-hidden="true" loading="lazy">`;
+    const embedUrl = `https://giphy.com/embed/${encodeURIComponent(gifId)}`;
+    return `<iframe class="animated-profile-giphy-embed" src="${embedUrl}" title="GIF do GIPHY" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
 }
 
 function buildAnimatedCardConfig(seedValue, themeValue, visualModeValue, gifUrlValue, giphyIdValue = '') {
@@ -1335,17 +1333,6 @@ function isDownloadFileUrl(rawUrl) {
             || normalized.startsWith('/api/downloads/file/')
             || normalized.startsWith('/api/downloads/google-drive-file/')
             || normalized.startsWith('/api/downloads/local-file/');
-    }
-}
-
-function getDownloadFileNameFromUrl(rawUrl) {
-    try {
-        const fileUrl = new URL(String(rawUrl || ''), window.location.origin);
-        return fileUrl.searchParams.get('name')
-            || decodeURIComponent(fileUrl.pathname.split('/').pop() || '')
-            || 'Arquivo atual mantido';
-    } catch {
-        return 'Arquivo atual mantido';
     }
 }
 
@@ -1920,43 +1907,6 @@ function closePostDownloadModal() {
     const formatHelpTooltip = document.getElementById('formatHelpTooltip');
     if (formatHelpTooltip) formatHelpTooltip.style.display = 'none';
     document.body.style.overflow = '';
-}
-
-function showConfirmModal(message, opts = {}) {
-    return new Promise(resolve => {
-        const modal = document.getElementById('confirmModal');
-        if (!modal) return resolve(false);
-        const titleEl = document.getElementById('confirmModalTitle');
-        const msgEl = document.getElementById('confirmModalMessage');
-        const okBtn = document.getElementById('confirmOkBtn');
-        const cancelBtn = document.getElementById('confirmCancelBtn');
-        const closeBtn = document.getElementById('confirmModalClose');
-
-        titleEl.textContent = opts.title || 'Confirmar ação';
-        msgEl.textContent = message || '';
-        okBtn.textContent = opts.confirmText || 'Confirmar';
-        cancelBtn.textContent = opts.cancelText || 'Cancelar';
-
-        function cleanup(result) {
-            modal.style.display = 'none';
-            okBtn.removeEventListener('click', onOk);
-            cancelBtn.removeEventListener('click', onCancel);
-            closeBtn.removeEventListener('click', onCancel);
-            modal.removeEventListener('click', onOutside);
-            resolve(result);
-        }
-
-        function onOk(event) { event.preventDefault(); cleanup(true); }
-        function onCancel(event) { event?.preventDefault(); cleanup(false); }
-        function onOutside(event) { if (event.target === modal) cleanup(false); }
-
-        okBtn.addEventListener('click', onOk);
-        cancelBtn.addEventListener('click', onCancel);
-        closeBtn.addEventListener('click', onCancel);
-        modal.addEventListener('click', onOutside);
-        modal.style.display = 'flex';
-        okBtn.focus();
-    });
 }
 
 function setupFormatHelpTooltip() {
@@ -2762,7 +2712,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         };
 
         if (rankComplete && !hasFinalDisplayRanks) {
-            const authorAutoRank = rankComplete.automatic || rankComplete.automaticCompleted || null;
+            const authorAutoRank = rankComplete.automaticCompleted || rankComplete.automatic || null;
             if (rankComplete.current && shouldIncludeRank(rankComplete.current)) {
                 sourceRanks.push(rankComplete.current);
             }
@@ -2848,7 +2798,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             ? 'Precisa estar logado para ver essa postagem.'
             : isSuspended
             ? 'Essa postagem feriu um dos nossos termos de serviço e foi bloqueada temporamente.'
-            : 'As postagens +18 ficam desativadas por padrão para respeitar sua preferência. Se quiser vê-las, clique em “Ativar agora”.';
+            : 'Conteúdo +18 bloqueado.';
         const effectiveDescription = isContentLocked
             ? (download.adultLockReason || lockReasonFallback)
             : (download.description || '');
@@ -2911,14 +2861,8 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             }
             const isFile = isDownloadFileUrl(linkItem?.url);
             const extraClass = isFile ? ' btn-download-file' : '';
-            const scanTooltipId = `virus-scan-tooltip-${Number(download.id) || 0}-${idx}`;
             return `
-            <div class="download-link-entry">
-                <a href="${escapeHtml(linkItem.url)}" target="_blank" rel="noopener noreferrer" class="btn-download${extraClass}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; font-size: 12px; line-height: 1;">${escapeHtml(buttonLabel)}</a>
-                <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar vírus</button>
-                <span class="virus-scan-tooltip" id="${scanTooltipId}" role="tooltip">Esta verificação consulta o link no VirusTotal.</span>
-                <span class="virus-scan-result" data-state="idle" role="status" aria-live="polite" hidden></span>
-            </div>
+            <a href="${escapeHtml(linkItem.url)}" target="_blank" class="btn-download${extraClass}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; font-size: 12px; line-height: 1;">${escapeHtml(buttonLabel)}</a>
             `;
         }).join('');
         const lockPanelLabel = isUnderReview ? 'Aguardando revisão da equipe de moderação...' :
@@ -3034,107 +2978,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
 
     syncDescriptionOverflowState(grid);
     requestAnimationFrame(() => syncDescriptionOverflowState(grid));
-
-    document.querySelectorAll('.btn-virus-scan').forEach((button) => {
-        button.addEventListener('click', async () => {
-            const confirmed = await showConfirmModal(
-                'O VirusTotal verificará o link do download para ajudar a avaliar se ele é confiável. O link poderá ficar visível para outras pessoas; continue apenas se ele for público.',
-                {
-                    title: 'Examinar link no VirusTotal?',
-                    confirmText: 'Examinar vírus',
-                    cancelText: 'Cancelar'
-                }
-            );
-            if (!confirmed) return;
-
-            const item = button.closest('.download-link-entry');
-            const status = item?.querySelector('.virus-scan-result');
-            if (!status) return;
-
-            const originalLabel = button.textContent;
-            button.disabled = true;
-            button.textContent = 'Examinando...';
-            button.closest('.download-card')?.classList.add('has-virus-scan-result');
-            status.hidden = false;
-            status.dataset.state = 'pending';
-            status.textContent = 'Consultando o VirusTotal...';
-
-            try {
-                const headers = { 'Content-Type': 'application/json' };
-                const token = typeof AuthAPI !== 'undefined' && typeof AuthAPI.getToken === 'function'
-                    ? AuthAPI.getToken()
-                    : '';
-                if (token) headers.Authorization = `Bearer ${token}`;
-
-                const response = await fetch(`${window.location.origin}/api/virus-scan`, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({
-                        downloadId: button.dataset.downloadId,
-                        linkIndex: button.dataset.linkIndex,
-                        consent: true
-                    })
-                });
-                let result = null;
-                try {
-                    result = await response.json();
-                } catch {
-                    result = null;
-                }
-                if (!response.ok || !result?.success) {
-                    throw new Error(result?.message || 'Não foi possível examinar este link.');
-                }
-
-                if (result.status === 'pending') {
-                    status.dataset.state = 'pending';
-                    status.textContent = 'Análise solicitada. Aguarde cerca de 1 minuto e examine novamente.';
-                    return;
-                }
-
-                const stats = result.stats || {};
-                const malicious = Number(stats.malicious) || 0;
-                const suspicious = Number(stats.suspicious) || 0;
-                const harmless = Number(stats.harmless) || 0;
-                if (malicious > 0) {
-                    status.dataset.state = 'danger';
-                    const detectorLabel = malicious === 1
-                        ? 'mecanismo de segurança sinalizou'
-                        : 'mecanismos de segurança sinalizaram';
-                    status.textContent = `Atenção: ${malicious} ${detectorLabel} este link como potencialmente malicioso. Pode ser falso positivo, mas ainda existe risco. Se decidir baixar, faça por sua conta e risco.`;
-                } else if (suspicious > 0) {
-                    status.dataset.state = 'warning';
-                    status.textContent = `Atenção: ${suspicious} mecanismo(s) marcaram o link como suspeito.`;
-                } else if (harmless > 0) {
-                    status.dataset.state = 'clear';
-                    const mechanismLabel = harmless === 1 ? 'mecanismo' : 'mecanismos';
-                    status.textContent = `Nenhuma detecção conhecida em ${harmless} ${mechanismLabel}.`;
-                } else {
-                    status.dataset.state = 'unknown';
-                    status.textContent = 'O VirusTotal ainda não tem resultado conclusivo para este link.';
-                }
-
-                try {
-                    const reportUrl = new URL(result.reportUrl);
-                    if (reportUrl.origin === 'https://www.virustotal.com') {
-                        const reportLink = document.createElement('a');
-                        reportLink.href = reportUrl.toString();
-                        reportLink.target = '_blank';
-                        reportLink.rel = 'noopener noreferrer';
-                        reportLink.textContent = 'Abrir relatório';
-                        status.append(' ', reportLink);
-                    }
-                } catch {
-                    // O resultado continua visível se o relatório não tiver um link válido.
-                }
-            } catch (error) {
-                status.dataset.state = 'error';
-                status.textContent = error?.message || 'Falha ao consultar o VirusTotal. Tente novamente.';
-            } finally {
-                button.disabled = false;
-                button.textContent = originalLabel;
-            }
-        });
-    });
 
     // Adicionar event listeners para reações
     document.querySelectorAll('.btn-reaction').forEach(btn => {
@@ -3443,6 +3286,46 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     });
 
     // Adicionar event listeners para reabrir postagem
+    // Função para mostrar modal de confirmação temático
+    function showConfirmModal(message, opts = {}) {
+        return new Promise(resolve => {
+            const modal = document.getElementById('confirmModal');
+            if (!modal) return resolve(false);
+            const titleEl = document.getElementById('confirmModalTitle');
+            const msgEl = document.getElementById('confirmModalMessage');
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+            const closeBtn = document.getElementById('confirmModalClose');
+
+            titleEl.textContent = opts.title || 'Confirmar ação';
+            msgEl.textContent = message || '';
+            okBtn.textContent = opts.confirmText || 'Confirmar';
+            cancelBtn.textContent = opts.cancelText || 'Cancelar';
+
+            function cleanup(result) {
+                modal.style.display = 'none';
+                okBtn.removeEventListener('click', onOk);
+                cancelBtn.removeEventListener('click', onCancel);
+                closeBtn.removeEventListener('click', onCancel);
+                modal.removeEventListener('click', onOutside);
+                resolve(result);
+            }
+
+            function onOk(e) { e.preventDefault(); cleanup(true); }
+            function onCancel(e) { e && e.preventDefault(); cleanup(false); }
+            function onOutside(e) { if (e.target === modal) cleanup(false); }
+
+            okBtn.addEventListener('click', onOk);
+            cancelBtn.addEventListener('click', onCancel);
+            closeBtn.addEventListener('click', onCancel);
+            modal.addEventListener('click', onOutside);
+
+            // show
+            modal.style.display = 'flex';
+            // focus OK for keyboard users
+            okBtn.focus();
+        });
+    }
     document.querySelectorAll('.btn-reopen-download').forEach(btn => {
         btn.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -4157,20 +4040,6 @@ function showEditDownloadForm(download) {
                     <button id="editBtnAddLink" type="button" style="padding: 7px 12px; background: #6B46C1; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">+ Link</button>
                 </div>
             </div>
-            <div id="editDownloadUploadProgressPanel" role="status" aria-live="polite" style="display: none; padding: 10px; border: 1px dashed rgba(236, 72, 153, 0.65); border-radius: 10px; background: rgba(0, 0, 0, 0.2); color: white;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px;">
-                    <strong>Enviando arquivo</strong>
-                    <strong data-upload-progress-percent style="color: #F9A8D4;">0%</strong>
-                </div>
-                <p data-upload-progress-status style="margin: 0 0 10px; color: #E9D5FF;">Preparando o envio...</p>
-                <div data-upload-progress-track role="progressbar" aria-label="Progresso do envio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height: 10px; overflow: hidden; border: 1px solid rgba(236, 72, 153, 0.65); border-radius: 999px; background: rgba(0, 0, 0, 0.4);">
-                    <div data-upload-progress-fill style="width: 0%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #EC4899, #8B5CF6); transition: width 180ms ease;"></div>
-                </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 7px;">
-                    <div data-upload-progress-details style="color: rgba(255,255,255,0.72); font-size: 12px;">Preparando arquivo...</div>
-                    <button id="cancelEditDownloadUpload" type="button" hidden style="padding: 4px 8px; border: 1px solid rgba(236,72,153,.35); border-radius: 5px; background: rgba(0,0,0,.15); color: rgba(255,255,255,.75); font-size: 11px; font-weight: 600; line-height: 1.2; cursor: pointer;">Cancelar envio</button>
-                </div>
-            </div>
             <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px;">
                 <button id="cancelEdit" type="button" style="padding: 10px 20px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">Cancelar</button>
                 <button id="saveEdit" type="submit" style="padding: 10px 20px; background: #6B46C1; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: 600;">Salvar</button>
@@ -4187,9 +4056,6 @@ function showEditDownloadForm(download) {
     const editDownloadMembersOnly = document.getElementById('editDownloadMembersOnly');
     const editLinksContainer = document.getElementById('editLinksContainer');
     const editBtnAddLink = document.getElementById('editBtnAddLink');
-    const editProgressPanel = content.querySelector('#editDownloadUploadProgressPanel');
-    const editUploadCancelButton = content.querySelector('#cancelEditDownloadUpload');
-    let editUploadController = null;
 
     if (editDownloadName) editDownloadName.value = download.name || '';
     if (editDownloadDescription) editDownloadDescription.value = download.description || '';
@@ -4201,7 +4067,16 @@ function showEditDownloadForm(download) {
         const existingUploadUrl = normalizedUrl && isDownloadFileUrl(normalizedUrl);
         const useFile = existingUploadUrl;
         const useLink = !existingUploadUrl;
-        const existingFileName = useFile ? getDownloadFileNameFromUrl(normalizedUrl) : '';
+        let existingFileName = 'Arquivo atual mantido';
+        if (useFile) {
+            try {
+                const fileUrl = new URL(normalizedUrl, window.location.origin);
+                existingFileName = fileUrl.searchParams.get('name')
+                    || decodeURIComponent(fileUrl.pathname.split('/').pop() || existingFileName);
+            } catch {
+                existingFileName = 'Arquivo atual mantido';
+            }
+        }
         const row = document.createElement('div');
         row.className = 'edit-download-link-row';
         row.style.cssText = 'display: flex; flex-direction: column; gap: 10px;';
@@ -4284,7 +4159,7 @@ function showEditDownloadForm(download) {
             if (pickedFileName) {
                 fileNameLabel.textContent = pickedFileName;
             } else if (useFile && existingFileUrl) {
-                fileNameLabel.textContent = getDownloadFileNameFromUrl(existingFileUrl);
+                fileNameLabel.textContent = existingFileUrl.split('/').pop() || 'Arquivo atual mantido';
             } else {
                 fileNameLabel.textContent = 'Nenhum arquivo escolhido';
             }
@@ -4412,12 +4287,6 @@ function showEditDownloadForm(download) {
     document.getElementById('cancelEdit').addEventListener('click', () => {
         modal.remove();
     });
-    editUploadCancelButton?.addEventListener('click', () => {
-        cancelActiveDownloadUpload({
-            cancelButton: editUploadCancelButton,
-            progressPanel: editProgressPanel
-        });
-    });
     
     document.getElementById('editDownloadForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -4472,40 +4341,21 @@ function showEditDownloadForm(download) {
             return;
         }
 
-        const fileEntries = entries.filter((entry) => entry.type === 'file');
-        const totalFileBytes = fileEntries.reduce(
-            (total, entry) => total + (Number(entry.file?.size) || 0),
-            0
-        );
-        if (activeDownloadUploadController && !activeDownloadUploadController.signal.aborted) {
-            showNotification('Já existe um envio de arquivo em andamento. Aguarde antes de iniciar outro.', 'warning');
-            return;
-        }
-
         const saveButton = document.getElementById('saveEdit');
         const cancelButton = document.getElementById('cancelEdit');
-        const uploadController = fileEntries.length > 0 ? new AbortController() : null;
 
         const payload = { name, description, membersOnly };
         const uploadedFileIds = [];
 
-        if (uploadController) {
-            activeDownloadUploadController = uploadController;
-            editUploadController = uploadController;
-            setDownloadUploadCancelable(false, editUploadCancelButton);
-        }
-
         try {
             if (saveButton) {
                 saveButton.disabled = true;
-                saveButton.textContent = fileEntries.length > 0 ? 'Enviando arquivo...' : 'Salvando...';
+                saveButton.textContent = 'Salvando...';
             }
             if (cancelButton) cancelButton.disabled = true;
 
             if (entries.length > 0) {
                 const links = [];
-                let completedFileBytes = 0;
-                let fileIndex = 0;
                 for (const entry of entries) {
                     if (entry.type === 'url' || entry.type === 'existing-file') {
                         links.push({ url: entry.url, format: entry.format });
@@ -4528,35 +4378,7 @@ function showEditDownloadForm(download) {
                         throw new Error('Esse tipo de arquivo não é suportado para upload de download.');
                     }
 
-                    updateDownloadUploadProgress(
-                        'Preparando o envio do arquivo...',
-                        `Arquivo ${fileIndex + 1}/${fileEntries.length} · ${file.name}`,
-                        totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0,
-                        editProgressPanel
-                    );
-                    if (fileIndex === 0) {
-                        editProgressPanel?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                    }
-                    const uploadResponse = await AuthAPI.uploadDownloadFile(
-                        file,
-                        createDownloadUploadProgressHandler({
-                            file,
-                            fileIndex,
-                            fileCount: fileEntries.length,
-                            totalFileBytes,
-                            completedFileBytes,
-                            progressPanel: editProgressPanel,
-                            cancelButton: editUploadCancelButton
-                        }),
-                        { signal: uploadController.signal }
-                    );
-                    if (uploadResponse?.canceled) {
-                        await cleanupUnattachedR2Uploads(uploadedFileIds);
-                        uploadedFileIds.length = 0;
-                        hideDownloadUploadProgress(editProgressPanel);
-                        showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
-                        return;
-                    }
+                    const uploadResponse = await AuthAPI.uploadDownloadFile(file);
                     if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                         throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
                     }
@@ -4567,8 +4389,6 @@ function showEditDownloadForm(download) {
                         url: String(uploaded.url),
                         format: normalizeDownloadLinkFormat(entry.format || uploaded.format || 'auto')
                     });
-                    completedFileBytes += Number(file.size) || 0;
-                    fileIndex += 1;
                 }
 
                 payload.links = links;
@@ -4578,54 +4398,20 @@ function showEditDownloadForm(download) {
                 payload.isAdult = adultToggle.checked === true;
             }
 
-            if (fileEntries.length > 0) {
-                setDownloadUploadCancelable(false, editUploadCancelButton);
-                updateDownloadUploadProgress(
-                    'Salvando alterações...',
-                    'Finalizando a postagem...',
-                    99,
-                    editProgressPanel
-                );
-            }
             const response = await AuthAPI.updateDownload(download.id, payload);
             if (response.success) {
                 uploadedFileIds.length = 0;
-                if (fileEntries.length > 0) {
-                    updateDownloadUploadProgress(
-                        'Postagem atualizada com sucesso!',
-                        'Concluído',
-                        100,
-                        editProgressPanel
-                    );
-                    await new Promise((resolve) => setTimeout(resolve, 600));
-                    hideDownloadUploadProgress(editProgressPanel);
-                }
                 showNotification('Download atualizado com sucesso!', 'success');
                 modal.remove();
                 loadDownloads();
             } else {
                 await cleanupUnattachedR2Uploads(uploadedFileIds);
-                hideDownloadUploadProgress(editProgressPanel);
                 showNotification(response.message || 'Erro ao atualizar download', 'error');
             }
         } catch (error) {
             await cleanupUnattachedR2Uploads(uploadedFileIds);
-            hideDownloadUploadProgress(editProgressPanel);
-            if (uploadController?.signal.aborted) {
-                showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
-                return;
-            }
             showNotification(error?.message || 'Erro ao atualizar download', 'error');
         } finally {
-            if (uploadController) {
-                setDownloadUploadCancelable(false, editUploadCancelButton);
-                if (activeDownloadUploadController === uploadController) {
-                    activeDownloadUploadController = null;
-                }
-                if (editUploadController === uploadController) {
-                    editUploadController = null;
-                }
-            }
             if (saveButton) {
                 saveButton.disabled = false;
                 saveButton.textContent = 'Salvar';
@@ -4635,12 +4421,7 @@ function showEditDownloadForm(download) {
     });
     
     modal.addEventListener('click', (e) => {
-        if (e.target !== modal) return;
-        if (editUploadController && !editUploadController.signal.aborted) {
-            showNotification('Cancele o envio antes de fechar esta janela.', 'warning');
-            return;
-        }
-        modal.remove();
+        if (e.target === modal) modal.remove();
     });
 }
 
@@ -4699,9 +4480,17 @@ document.getElementById('closeMiniProfileModal')?.addEventListener('click', () =
 });
 
 // Mostrar mensagem de erro no modal
+function getSafePostDownloadErrorMessage(message, fallback = 'Erro ao postar download') {
+    const text = String(message || '').trim();
+    if (text.includes('@') || /invalid[_\s-]grant|refresh token|oauth/i.test(text)) {
+        return 'O Google Drive está temporariamente indisponível. Avise o administrador para reconectar a integração.';
+    }
+    return text || fallback;
+}
+
 function showErrorMessage(message) {
     const errorDiv = document.getElementById('postErrorMessage');
-    errorDiv.textContent = message;
+    errorDiv.textContent = getSafePostDownloadErrorMessage(message);
     errorDiv.style.display = 'block';
 }
 
@@ -4849,17 +4638,13 @@ document.getElementById('sortSelect')?.addEventListener('change', filterAndRende
 
 // Inicializar página
 // Enviar novo download
-function updateDownloadUploadProgress(
-    status,
-    details,
-    percent,
-    panel = document.getElementById('downloadUploadProgressPanel')
-) {
-    const statusElement = panel?.querySelector('[data-upload-progress-status]');
-    const detailsElement = panel?.querySelector('[data-upload-progress-details]');
-    const percentElement = panel?.querySelector('[data-upload-progress-percent]');
-    const track = panel?.querySelector('[data-upload-progress-track]');
-    const fill = panel?.querySelector('[data-upload-progress-fill]');
+function updateDownloadUploadProgress(status, details, percent) {
+    const panel = document.getElementById('downloadUploadProgressPanel');
+    const statusElement = document.getElementById('downloadUploadProgressStatus');
+    const detailsElement = document.getElementById('downloadUploadProgressDetails');
+    const percentElement = document.getElementById('downloadUploadProgressPercent');
+    const track = document.getElementById('downloadUploadProgressTrack');
+    const fill = document.getElementById('downloadUploadProgressFill');
     const safePercent = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
 
     if (!panel || !statusElement || !detailsElement || !percentElement || !track || !fill) return;
@@ -4871,90 +4656,9 @@ function updateDownloadUploadProgress(
     fill.style.width = `${safePercent}%`;
 }
 
-function hideDownloadUploadProgress(panel = document.getElementById('downloadUploadProgressPanel')) {
+function hideDownloadUploadProgress() {
+    const panel = document.getElementById('downloadUploadProgressPanel');
     if (panel) panel.style.display = 'none';
-}
-
-function setDownloadUploadCancelable(
-    canCancel,
-    cancelButton = document.getElementById('cancelDownloadUpload')
-) {
-    activeDownloadUploadCanCancel = Boolean(canCancel && activeDownloadUploadController);
-    if (cancelButton) {
-        cancelButton.hidden = !activeDownloadUploadCanCancel;
-        cancelButton.disabled = !activeDownloadUploadCanCancel;
-    }
-}
-
-function cancelActiveDownloadUpload({
-    closeModal = false,
-    cancelButton = document.getElementById('cancelDownloadUpload'),
-    progressPanel = document.getElementById('downloadUploadProgressPanel')
-} = {}) {
-    if (!activeDownloadUploadController || activeDownloadUploadController.signal.aborted) return false;
-    if (!activeDownloadUploadCanCancel) {
-        showNotification('O envio ou a publicação está na etapa final. Aguarde a conclusão antes de fechar.', 'warning');
-        return false;
-    }
-
-    setDownloadUploadCancelable(false, cancelButton);
-    updateDownloadUploadProgress(
-        'Cancelando envio...',
-        'Limpando as partes já enviadas.',
-        0,
-        progressPanel
-    );
-    activeDownloadUploadController.abort();
-    if (closeModal) closePostDownloadModal();
-    return true;
-}
-
-function createDownloadUploadProgressHandler({
-    file,
-    fileIndex,
-    fileCount,
-    totalFileBytes,
-    completedFileBytes,
-    progressPanel,
-    cancelButton
-}) {
-    return (progress) => {
-        const fileBytes = Number(file.size) || 0;
-        const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
-        const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
-        let fileFraction = fileProgress * 0.9;
-        let status = progress.direct
-            ? 'Enviando direto ao Google Drive...'
-            : 'Enviando partes simultaneamente...';
-        let details = `Arquivo ${fileIndex + 1}/${fileCount} · ${file.name}`;
-
-        setDownloadUploadCancelable(
-            progress.phase === 'uploading' || progress.phase === 'account_retry',
-            cancelButton
-        );
-        if (progress.phase === 'assembling') {
-            fileFraction = 0.9 + (fileProgress * 0.09);
-            status = 'Montando arquivo no servidor...';
-            details = `Arquivo ${fileIndex + 1}/${fileCount} · ${Math.round(fileProgress * 100)}% montado`;
-        } else if (progress.phase === 'account_retry') {
-            status = 'Conta Google sem espaço; tentando outra conta...';
-            details = `Arquivo ${fileIndex + 1}/${fileCount} · reiniciando envio direto`;
-        } else if (progress.phase === 'server_fallback') {
-            status = 'Tentando envio alternativo ao Google Drive...';
-            details = `Arquivo ${fileIndex + 1}/${fileCount} · preparando modo alternativo`;
-        } else if (progress.phase === 'complete') {
-            fileFraction = 0.99;
-            status = 'Arquivo pronto. Continuando...';
-            details = `Arquivo ${fileIndex + 1}/${fileCount} concluído`;
-        } else if (Number.isFinite(progress.chunkIndex) && Number.isFinite(progress.chunkCount)) {
-            details = `Arquivo ${fileIndex + 1}/${fileCount} · Parte ${progress.chunkIndex + 1}/${progress.chunkCount} · ${file.name}`;
-        }
-
-        const overallPercent = totalFileBytes > 0
-            ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
-            : 0;
-        updateDownloadUploadProgress(status, details, Math.min(99, overallPercent), progressPanel);
-    };
 }
 
 async function submitDownload() {
@@ -4984,9 +4688,6 @@ async function submitDownload() {
     const totalFileBytes = fileEntries.reduce((total, entry) => total + (Number(entry.file?.size) || 0), 0);
     const submitButton = document.querySelector('#postDownloadForm button[type="submit"]');
     const originalButtonText = submitButton?.textContent || '';
-    const uploadController = fileEntries.length > 0 ? new AbortController() : null;
-    activeDownloadUploadController = uploadController;
-    setDownloadUploadCancelable(false);
     if (submitButton) {
         submitButton.disabled = true;
         if (fileEntries.length > 0) submitButton.textContent = 'Enviando arquivo...';
@@ -5017,29 +4718,39 @@ async function submitDownload() {
                 `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`,
                 totalFileBytes > 0 ? (completedFileBytes / totalFileBytes) * 100 : 0
             );
-            const uploadResponse = await AuthAPI.uploadDownloadFile(
-                file,
-                createDownloadUploadProgressHandler({
-                    file,
-                    fileIndex: currentFileIndex,
-                    fileCount: fileEntries.length,
-                    totalFileBytes,
-                    completedFileBytes,
-                    progressPanel: document.getElementById('downloadUploadProgressPanel'),
-                    cancelButton: document.getElementById('cancelDownloadUpload')
-                }),
-                { signal: uploadController.signal }
-            );
-            if (uploadResponse?.canceled) {
-                hideDownloadUploadProgress();
-                await cleanupUnattachedR2Uploads(uploadedFileIds);
-                uploadedFileIds.length = 0;
-                const postModal = document.getElementById('postDownloadModal');
-                if (postModal?.style.display !== 'none') {
-                    showNotification('Envio cancelado. Os dados preenchidos foram mantidos.', 'info');
+            const uploadResponse = await AuthAPI.uploadDownloadFile(file, (progress) => {
+                const fileBytes = Number(file.size) || 0;
+                const progressTotal = Math.max(1, Number(progress.total) || fileBytes);
+                const fileProgress = Math.max(0, Math.min(1, (Number(progress.loaded) || 0) / progressTotal));
+                let fileFraction = fileProgress * 0.9;
+                let status = progress.direct
+                    ? 'Enviando direto ao Google Drive...'
+                    : 'Enviando arquivo em partes...';
+                let details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${file.name}`;
+
+                if (progress.phase === 'assembling') {
+                    fileFraction = 0.9 + (fileProgress * 0.09);
+                    status = 'Montando arquivo no servidor...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · ${Math.round(fileProgress * 100)}% montado`;
+                } else if (progress.phase === 'account_retry') {
+                    status = 'Conta Google sem espaço; tentando outra conta...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · reiniciando envio direto`;
+                } else if (progress.phase === 'server_fallback') {
+                    status = 'Tentando envio alternativo ao Google Drive...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · preparando modo alternativo`;
+                } else if (progress.phase === 'complete') {
+                    fileFraction = 0.99;
+                    status = 'Arquivo pronto. Continuando...';
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} concluído`;
+                } else if (Number.isFinite(progress.chunkIndex) && Number.isFinite(progress.chunkCount)) {
+                    details = `Arquivo ${currentFileIndex + 1}/${fileEntries.length} · Parte ${progress.chunkIndex + 1}/${progress.chunkCount} · ${file.name}`;
                 }
-                return;
-            }
+
+                const overallPercent = totalFileBytes > 0
+                    ? ((completedFileBytes + (fileBytes * fileFraction)) / totalFileBytes) * 100
+                    : 0;
+                updateDownloadUploadProgress(status, details, Math.min(99, overallPercent));
+            });
             if (!uploadResponse?.success || !uploadResponse?.file?.url) {
                 throw new Error(uploadResponse?.message || 'Erro ao enviar arquivo.');
             }
@@ -5055,7 +4766,6 @@ async function submitDownload() {
         }
 
         if (fileEntries.length > 0) {
-            setDownloadUploadCancelable(false);
             updateDownloadUploadProgress('Publicando download no site...', 'Finalizando a postagem...', 99);
         }
         const response = await AuthAPI.createDownload(name, description, { links, isAdult, membersOnly });
@@ -5083,20 +4793,16 @@ async function submitDownload() {
         } else {
             hideDownloadUploadProgress();
             await cleanupUnattachedR2Uploads(uploadedFileIds);
-            errorDiv.textContent = response.message || 'Erro ao postar download';
+            errorDiv.textContent = getSafePostDownloadErrorMessage(response.message);
             errorDiv.style.display = 'block';
         }
     } catch (error) {
         hideDownloadUploadProgress();
         await cleanupUnattachedR2Uploads(uploadedFileIds);
         console.error('Erro ao postar download:', error);
-        errorDiv.textContent = error?.message ? String(error.message) : 'Erro ao conectar ao servidor';
+        errorDiv.textContent = getSafePostDownloadErrorMessage(error?.message, 'Erro ao conectar ao servidor');
         errorDiv.style.display = 'block';
     } finally {
-        if (activeDownloadUploadController === uploadController) {
-            activeDownloadUploadController = null;
-            setDownloadUploadCancelable(false);
-        }
         if (submitButton) {
             submitButton.disabled = false;
             submitButton.textContent = originalButtonText;
@@ -5445,7 +5151,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const postButton = document.getElementById('btnPostDownload');
     const closePostFormButton = document.getElementById('closeBtnPostForm');
-    const cancelDownloadUploadButton = document.getElementById('cancelDownloadUpload');
     const postModal = document.getElementById('postDownloadModal');
 
     postButton?.addEventListener('click', () => {
@@ -5459,30 +5164,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         openPostDownloadModal();
     });
 
-    closePostFormButton?.addEventListener('click', async () => {
-        if (activeDownloadUploadController && !activeDownloadUploadController.signal.aborted) {
-            if (!activeDownloadUploadCanCancel) {
-                cancelActiveDownloadUpload();
-                return;
-            }
-            const confirmed = await showConfirmModal(
-                'O envio ainda está em andamento. Deseja cancelar o upload e fechar a janela?',
-                {
-                    title: 'Cancelar envio?',
-                    confirmText: 'Cancelar envio',
-                    cancelText: 'Continuar enviando'
-                }
-            );
-            if (!confirmed) {
-                return;
-            }
-            cancelActiveDownloadUpload({ closeModal: true });
-            return;
-        }
+    closePostFormButton?.addEventListener('click', () => {
         closePostDownloadModal();
-    });
-    cancelDownloadUploadButton?.addEventListener('click', () => {
-        cancelActiveDownloadUpload();
     });
 
     // Não fechar ao clicar fora do conteúdo (fechar apenas no X).
