@@ -121,12 +121,12 @@ class AuthAPI {
         }
     }
 
-    static async startGoogleDriveConnection() {
+    static async startGoogleDriveConnection(accountId = null) {
         try {
             const response = await fetch(`${API_URL}/admin/google-drive/connect`, {
                 method: 'POST',
                 headers: this.getHeaders(true),
-                body: JSON.stringify({})
+                body: JSON.stringify(accountId === null ? {} : { accountId })
             });
             return await response.json();
         } catch (error) {
@@ -2305,7 +2305,7 @@ class AuthAPI {
                 return result;
             };
 
-            const startResponse = await fetch(`${API_URL}/downloads/upload-file/start`, {
+            const startResponse = await fetch(`${API_URL}/Eudownloads/upload-file/start`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -2319,10 +2319,10 @@ class AuthAPI {
                 })
             });
             const startResult = await parseApiResponse(startResponse, 'Preparação do upload');
-            const upload = startResult.upload;
+            let upload = startResult.upload;
             uploadId = String(upload?.uploadId || '');
-            const chunkSize = Number(upload?.chunkSize);
-            const chunkCount = Number(upload?.chunkCount);
+            let chunkSize = Number(upload?.chunkSize);
+            let chunkCount = Number(upload?.chunkCount);
             if (
                 !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId)
                 || !Number.isSafeInteger(chunkSize)
@@ -2333,15 +2333,58 @@ class AuthAPI {
                 throw new Error('O servidor não retornou os dados necessários para enviar o arquivo.');
             }
             if (upload.transport === 'google_drive_direct') {
-                return await this.uploadDownloadFileDirectToGoogle({
-                    file,
-                    upload,
-                    uploadId,
-                    token,
-                    uploadController,
-                    onProgress,
-                    parseApiResponse
-                });
+                try {
+                    return await this.uploadDownloadFileDirectToGoogle({
+                        file,
+                        upload,
+                        uploadId,
+                        token,
+                        uploadController,
+                        onProgress,
+                        parseApiResponse
+                    });
+                } catch (directUploadError) {
+                    if (uploadController.signal.aborted) throw directUploadError;
+                    console.warn(
+                        '[DOWNLOADS] Envio direto ao Google indisponível; usando envio alternativo:',
+                        directUploadError?.message || directUploadError
+                    );
+                    if (typeof onProgress === 'function') {
+                        onProgress({
+                            phase: 'server_fallback',
+                            direct: false,
+                            loaded: 0,
+                            total: file.size,
+                            fileName: file.name
+                        });
+                    }
+                    const fallbackResponse = await fetch(
+                        `${API_URL}/downloads/upload-file/${encodeURIComponent(uploadId)}/direct-fallback`,
+                        {
+                            method: 'POST',
+                            headers: { Authorization: `Bearer ${token}` },
+                            signal: uploadController.signal
+                        }
+                    );
+                    const fallbackResult = await parseApiResponse(
+                        fallbackResponse,
+                        'Preparação do envio alternativo'
+                    );
+                    if (fallbackResult.file) return fallbackResult;
+                    upload = fallbackResult.upload;
+                    chunkSize = Number(upload?.chunkSize);
+                    chunkCount = Number(upload?.chunkCount);
+                    if (
+                        upload.transport !== 'google_drive_server_chunks'
+                        || String(upload.uploadId || '') !== uploadId
+                        || !Number.isSafeInteger(chunkSize)
+                        || chunkSize <= 0
+                        || !Number.isSafeInteger(chunkCount)
+                        || chunkCount !== Math.ceil(file.size / chunkSize)
+                    ) {
+                        throw new Error('O servidor não retornou os dados necessários para o envio alternativo.');
+                    }
+                }
             }
 
             if (typeof onProgress === 'function') {
