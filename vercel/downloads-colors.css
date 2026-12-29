@@ -1944,6 +1944,7 @@ a.download-trophy {
     margin: 0;
     white-space: pre-line;
     line-height: 1.45;
+    height: calc(1.45em * 6);
     max-height: calc(1.45em * 6);
     overflow-y: hidden;
     overflow-x: hidden;
