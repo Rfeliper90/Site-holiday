@@ -2732,9 +2732,7 @@ function sortDownloads(downloadsToSort, sortType) {
 function syncDescriptionOverflowState(root = document) {
     const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
     scope.querySelectorAll('.download-description-scroll').forEach((el) => {
-        const wasExpanded = el.classList.contains('is-expanded');
         const toggle = el.parentElement?.querySelector('.download-description-toggle');
-        el.classList.remove('is-expanded');
 
         const computed = window.getComputedStyle(el);
         const rawMaxHeight = parseFloat(computed.maxHeight);
@@ -2744,13 +2742,36 @@ function syncDescriptionOverflowState(root = document) {
         const hasOverflow = el.scrollHeight > maxVisibleHeight;
 
         el.classList.toggle('has-overflow', hasOverflow);
-        el.classList.toggle('is-expanded', hasOverflow && wasExpanded);
         toggle?.toggleAttribute('hidden', !hasOverflow);
-        toggle?.setAttribute('aria-expanded', String(hasOverflow && wasExpanded));
-        if (toggle) toggle.textContent = wasExpanded && hasOverflow ? 'Ler menos' : 'Ler mais';
-        el.closest('.download-card')?.classList.toggle('has-expanded-description', hasOverflow && wasExpanded);
     });
 }
+
+function openDownloadDescriptionDialog(title, description) {
+    const dialog = document.getElementById('downloadDescriptionDialog');
+    const titleElement = document.getElementById('downloadDescriptionDialogTitle');
+    const contentElement = document.getElementById('downloadDescriptionDialogContent');
+    if (!(dialog instanceof HTMLDialogElement) || !titleElement || !contentElement) {
+        throw new Error('O modal de descrição do download não está disponível.');
+    }
+
+    titleElement.textContent = title;
+    contentElement.textContent = description;
+    dialog.showModal();
+}
+
+const downloadDescriptionDialog = document.getElementById('downloadDescriptionDialog');
+downloadDescriptionDialog?.querySelector('.download-description-dialog-close')?.addEventListener('click', () => {
+    downloadDescriptionDialog.close();
+});
+downloadDescriptionDialog?.addEventListener('click', (event) => {
+    if (event.target === downloadDescriptionDialog) downloadDescriptionDialog.close();
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && downloadDescriptionDialog?.open) {
+        event.preventDefault();
+        downloadDescriptionDialog.close();
+    }
+});
 
 function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
@@ -3107,7 +3128,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     </div>
                     <div class="download-description-container">
                         <div class="download-description-scroll" id="download-description-${Number(download.id) || 0}" style="text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);">${displayDescription ? escapeHtml(displayDescription) : ''}</div>
-                        <button type="button" class="download-description-toggle" aria-expanded="false" aria-controls="download-description-${Number(download.id) || 0}" hidden>Ler mais</button>
+                        <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>Ler mais</button>
                     </div>
                     <div class="download-meta-bottom">
                         <p style="margin: 10px 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
@@ -3129,12 +3150,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         button.addEventListener('click', () => {
             const description = button.closest('.download-description-container')?.querySelector('.download-description-scroll');
             if (!description) return;
-
-            const isExpanded = !description.classList.contains('is-expanded');
-            description.classList.toggle('is-expanded', isExpanded);
-            button.setAttribute('aria-expanded', String(isExpanded));
-            button.textContent = isExpanded ? 'Ler menos' : 'Ler mais';
-            button.closest('.download-card')?.classList.toggle('has-expanded-description', isExpanded);
+            openDownloadDescriptionDialog(button.dataset.descriptionTitle || 'Descrição do download', description.textContent || '');
         });
     });
 
