@@ -1324,10 +1324,12 @@ function inferFileExtensionFromUrl(url) {
 }
 
 function getDownloadCategoryKey(linkItem) {
+    const url = String(linkItem?.url || '');
+    if (!isDownloadFileUrl(url)) return 'site';
+
     const explicitFormat = normalizeDownloadLinkFormat(linkItem?.format);
     if (explicitFormat !== 'auto') return explicitFormat;
 
-    const url = String(linkItem?.url || '');
     const inferred = inferFormatFromUrl(url);
     if (inferred) return inferred;
 
@@ -2982,8 +2984,9 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         let downloadButtonCount = 0;
         let siteLinkButtonCount = 0;
         const downloadButtonsHTML = visibleLinks.map(({ linkItem, index }) => {
-            const categoryKey = getDownloadCategoryKey(linkItem);
-            const formatLabel = getDownloadLinkFormatLabel(linkItem);
+            const isFile = isDownloadFileUrl(linkItem?.url);
+            const categoryKey = isFile ? getDownloadCategoryKey(linkItem) : 'site';
+            const formatLabel = categoryKey === 'site' ? '' : getDownloadLinkFormatLabel(linkItem);
             let buttonLabel;
             if (categoryKey === 'site') {
                 siteLinkButtonCount += 1;
@@ -3004,7 +3007,6 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                 }
             }
             const idx = index;
-            const isFile = isDownloadFileUrl(linkItem?.url);
             const extraClass = isFile ? ' btn-download-file' : '';
             const scanTooltipId = `virus-scan-tooltip-${Number(download.id) || 0}-${idx}`;
             return `
