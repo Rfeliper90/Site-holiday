@@ -2760,6 +2760,7 @@ function isHiddenProfileRank(rank) {
 function renderDownloads(downloadsToRender = allDownloads, options = {}) {
     const grid = document.getElementById('downloads');
     const notFound = document.getElementById('notFound');
+    const selectedCategory = document.getElementById('categorySelect')?.value || 'all';
 
     if (downloadsToRender.length === 0) {
         grid.innerHTML = '';
@@ -2940,6 +2941,11 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             ? `<a href="profile.html?openAdultPosts=1" style="display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(236,72,153,0.65); color: #F9A8D4; background: rgba(236,72,153,0.12); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap;">Ativar agora</a>`
             : '';
         const links = isContentLocked ? [] : parseDownloadLinks(download);
+        const visibleLinks = links
+            .map((linkItem, index) => ({ linkItem, index }))
+            .filter(({ linkItem }) =>
+                selectedCategory === 'all' || getDownloadCategoryKey(linkItem) === selectedCategory
+            );
         const canUseAnimatedProfile = ENABLE_ANIMATED_DOWNLOAD_CARDS
             && Boolean(download.authorCanUseAnimatedProfile)
             && Boolean(download.authorAnimatedDownloadCardEnabled ?? download.authorAnimatedProfileEnabled);
@@ -2973,19 +2979,31 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
               avatarOffsetY: Number(download.avatarOffsetY) || 50
           });
         const authorTrophiesHTML = renderTrophyBadges(download.authorTrophies, { compact: true });
-        const downloadButtonsHTML = links.map((linkItem, idx) => {
+        let downloadButtonCount = 0;
+        let siteLinkButtonCount = 0;
+        const downloadButtonsHTML = visibleLinks.map(({ linkItem, index }) => {
+            const categoryKey = getDownloadCategoryKey(linkItem);
             const formatLabel = getDownloadLinkFormatLabel(linkItem);
-            const baseLabel = links.length > 1 ? `LINK ${idx + 1}` : 'DOWNLOAD';
-            let buttonLabel = baseLabel;
-            if (formatLabel) {
+            let buttonLabel;
+            if (categoryKey === 'site') {
+                siteLinkButtonCount += 1;
+                buttonLabel = siteLinkButtonCount === 1 ? 'ABRIR LINK' : `ABRIR LINK ${siteLinkButtonCount}`;
+            } else {
+                downloadButtonCount += 1;
+                buttonLabel = downloadButtonCount === 1 ? 'DOWNLOAD' : `DOWNLOAD ${downloadButtonCount}`;
+            }
+            if (categoryKey.startsWith('extension:')) {
+                buttonLabel += ` (.${categoryKey.slice('extension:'.length)})`;
+            } else if (categoryKey !== 'site' && formatLabel) {
                 const parenIndex = formatLabel.indexOf('(');
                 if (parenIndex >= 0) {
                     const paren = formatLabel.slice(parenIndex).trim();
-                    buttonLabel = `${baseLabel} ${paren}`;
+                    buttonLabel += ` ${paren}`;
                 } else {
-                    buttonLabel = `${baseLabel} - ${formatLabel}`;
+                    buttonLabel += ` - ${formatLabel}`;
                 }
             }
+            const idx = index;
             const isFile = isDownloadFileUrl(linkItem?.url);
             const extraClass = isFile ? ' btn-download-file' : '';
             const scanTooltipId = `virus-scan-tooltip-${Number(download.id) || 0}-${idx}`;
