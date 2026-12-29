@@ -2305,7 +2305,7 @@ class AuthAPI {
                 return result;
             };
 
-            const startResponse = await fetch(`${API_URL}/Eudownloads/upload-file/start`, {
+            const startResponse = await fetch(`${API_URL}/downloads/upload-file/start`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
