@@ -2869,7 +2869,13 @@
 @media (max-width: 768px) {
     .profile-main {
         flex-direction: column;
+        gap: 24px;
         padding: 20px;
+    }
+
+    .profile-info {
+        width: 100%;
+        min-width: 0;
     }
 
     .profile-banner {
