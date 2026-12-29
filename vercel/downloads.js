@@ -2732,7 +2732,7 @@ function sortDownloads(downloadsToSort, sortType) {
 function syncDescriptionOverflowState(root = document) {
     const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
     scope.querySelectorAll('.download-description-scroll').forEach((el) => {
-        const toggle = el.parentElement?.querySelector('.download-description-toggle');
+        const toggle = el.closest('.download-card')?.querySelector('.download-description-toggle');
 
         const computed = window.getComputedStyle(el);
         const rawMaxHeight = parseFloat(computed.maxHeight);
@@ -3132,10 +3132,12 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     </div>
                     <div class="download-description-container">
                         <div class="download-description-scroll" id="download-description-${Number(download.id) || 0}" style="text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);">${displayDescription ? escapeHtml(displayDescription) : ''}</div>
-                        <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>Ler mais</button>
                     </div>
                     <div class="download-meta-bottom">
-                        <p style="margin: 10px 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
+                        <div class="download-meta-topline">
+                            <p style="margin: 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
+                            <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>Ler mais</button>
+                        </div>
                         <div class="download-links-container" style="--download-link-count: ${Math.max(1, visibleLinks.length)};">
                             ${downloadButtonsHTML || (isContentLocked ? `<span style="font-size: 12px; color: #FCA5A5; text-shadow: 0 0 4px rgba(0,0,0,0.9);">${lockLinksLabel}</span>` : '')}
                         </div>
