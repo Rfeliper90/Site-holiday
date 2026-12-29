@@ -100,6 +100,12 @@
                         </optgroup>
                     </select>
                 </div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label for="categorySelect" style="color: #AAA; font-size: 0.9em;">Categoria:</label>
+                    <select id="categorySelect" class="downloads-filter-select" style="max-width: calc(100vw - 120px); padding: 10px 14px; background: rgba(107, 70, 193, 0.6); border: 2px solid #A78BFA; color: #FFFFFF; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.3s; font-size: 0.95em;">
+                        <option value="all">Todas as categorias</option>
+                    </select>
+                </div>
                 <div style="display: flex; flex-direction: column; align-items: stretch; gap: 8px;">
                     <button id="btnPostDownload" type="button" style="display: none; padding: 10px 16px; background: linear-gradient(135deg, #EC4899, #6B46C1); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.3s;">Postar Download</button>
                     <div id="postDownloadBlockedReason" class="post-download-blocked-note" style="display: none;">
@@ -353,7 +359,7 @@
     <script src="auth-api.js?v=20261229-download-upload-endpoint-fix-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261218-edit-upload-progress-original-name-1"></script>
+    <script src="downloads.js?v=20261229-download-category-filter-1"></script>
 </body>
 </html>
 
