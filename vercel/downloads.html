@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles-premium.css?v=20261229-mobile-nav-1">
-    <link rel="stylesheet" href="downloads-colors.css?v=20261229-download-description-modal-2">
+    <link rel="stylesheet" href="downloads-colors.css?v=20261229-download-description-modal-3">
 </head>
 <body>
     <div class="animated-background">
@@ -357,7 +357,10 @@
 
     <dialog id="downloadDescriptionDialog" class="download-description-dialog" aria-labelledby="downloadDescriptionDialogTitle">
         <div class="download-description-dialog-header">
-            <h2 id="downloadDescriptionDialogTitle"></h2>
+            <div>
+                <h2 id="downloadDescriptionDialogTitle">Descrição</h2>
+                <p id="downloadDescriptionDialogSubtitle" class="download-description-dialog-subtitle"></p>
+            </div>
             <button type="button" class="download-description-dialog-close" aria-label="Fechar descrição">&times;</button>
         </div>
         <div id="downloadDescriptionDialogContent" class="download-description-dialog-content"></div>
@@ -367,7 +370,7 @@
     <script src="auth-api.js?v=20261229-download-upload-endpoint-fix-1"></script>
     <script src="auth-manager.js"></script>
     <script src="navigation.js?v=20261114-navbar-icons-1"></script>
-    <script src="downloads.js?v=20261229-download-description-modal-2"></script>
+    <script src="downloads.js?v=20261229-download-description-modal-3"></script>
 </body>
 </html>
 
