@@ -1971,21 +1971,32 @@ a.download-trophy {
 }
 
 .download-description-container {
-    margin: 10px 0;
+    margin: 8px 0;
+}
+
+.download-meta-topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 20px;
+    margin: 6px 0;
 }
 
 .download-description-toggle {
     display: inline-flex;
     align-items: center;
-    margin-top: 5px;
-    padding: 4px 9px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 2px 7px;
     border: 1px solid rgba(236, 72, 153, 0.45);
     border-radius: 999px;
     background: rgba(107, 70, 193, 0.22);
     color: #F9A8D4;
     font: inherit;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
+    line-height: 14px;
     cursor: pointer;
     transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
@@ -2088,7 +2099,7 @@ a.download-trophy {
     align-items: start;
     gap: 8px;
     min-height: 34px;
-    margin-top: 10px;
+    margin-top: 8px;
 }
 
 .download-content p {
