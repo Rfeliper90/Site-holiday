@@ -69,7 +69,8 @@
     height: 470px;
 }
 
-.download-card.has-virus-scan-result {
+.download-card.has-virus-scan-result,
+.download-card.has-expanded-description {
     height: auto;
     min-height: 470px;
 }
@@ -1938,35 +1939,52 @@ a.download-trophy {
 
 .download-description-scroll {
     color: #ccc;
-    margin: 10px 0;
+    margin: 0;
     white-space: pre-line;
     line-height: 1.45;
     max-height: calc(1.45em * 5);
-    overflow-y: hidden;
-    overflow-x: hidden;
+    overflow: hidden;
     flex: 0 0 auto;
     padding-right: 0;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(236, 72, 153, 0.6) rgba(255, 255, 255, 0.08);
 }
 
-.download-description-scroll.has-overflow {
-    overflow-y: auto;
-    padding-right: 6px;
+.download-description-scroll.has-overflow:not(.is-expanded) {
+    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
 }
 
-.download-description-scroll.has-overflow::-webkit-scrollbar {
-    width: 6px;
+.download-description-scroll.is-expanded {
+    max-height: none;
 }
 
-.download-description-scroll.has-overflow::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.08);
+.download-description-container {
+    margin: 10px 0;
+}
+
+.download-description-toggle {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 5px;
+    padding: 4px 9px;
+    border: 1px solid rgba(236, 72, 153, 0.45);
     border-radius: 999px;
+    background: rgba(107, 70, 193, 0.22);
+    color: #F9A8D4;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.download-description-scroll.has-overflow::-webkit-scrollbar-thumb {
-    background: rgba(236, 72, 153, 0.6);
-    border-radius: 999px;
+.download-description-toggle:hover {
+    border-color: rgba(236, 72, 153, 0.85);
+    background: rgba(236, 72, 153, 0.2);
+    color: #fff;
+}
+
+.download-description-toggle[hidden] {
+    display: none;
 }
 
 .download-meta-bottom {
