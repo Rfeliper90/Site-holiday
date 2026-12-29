@@ -2739,10 +2739,14 @@ function syncDescriptionOverflowState(root = document) {
         const maxVisibleHeight = Number.isFinite(rawMaxHeight)
             ? rawMaxHeight + 2
             : el.clientHeight + 2;
-        const hasOverflow = el.scrollHeight > maxVisibleHeight;
+        const hasScrollOverflow = el.scrollHeight > maxVisibleHeight;
+        const lineHeight = parseFloat(computed.lineHeight);
+        const hasReadMore = Number.isFinite(lineHeight)
+            && lineHeight > 0
+            && el.scrollHeight > (lineHeight * 20) + 2;
 
-        el.classList.toggle('has-overflow', hasOverflow);
-        toggle?.toggleAttribute('hidden', !hasOverflow);
+        el.classList.toggle('has-overflow', hasScrollOverflow);
+        toggle?.toggleAttribute('hidden', !hasReadMore);
     });
 }
 
