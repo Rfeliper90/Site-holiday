@@ -3009,7 +3009,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             const scanTooltipId = `virus-scan-tooltip-${Number(download.id) || 0}-${idx}`;
             return `
             <div class="download-link-entry">
-                <a href="${escapeHtml(linkItem.url)}" target="_blank" rel="noopener noreferrer" class="btn-download${extraClass}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 34px; margin: 0; font-size: 12px; line-height: 1;">${escapeHtml(buttonLabel)}</a>
+                <a href="${escapeHtml(linkItem.url)}" target="_blank" rel="noopener noreferrer" class="btn-download${extraClass}">${escapeHtml(buttonLabel)}</a>
                 <button type="button" class="btn-virus-scan" data-download-id="${Number(download.id) || 0}" data-link-index="${idx}" aria-describedby="${scanTooltipId}">Examinar vírus</button>
                 <span class="virus-scan-tooltip" id="${scanTooltipId}" role="tooltip">Esta verificação consulta o link no VirusTotal.</span>
                 <span class="virus-scan-result" data-state="idle" role="status" aria-live="polite" hidden></span>
@@ -3116,7 +3116,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     <div class="download-description-scroll" style="text-shadow: 0 0 6px rgba(0,0,0,0.9), 1px 1px 2px rgba(0,0,0,0.8);">${displayDescription ? escapeHtml(displayDescription) : ''}</div>
                     <div class="download-meta-bottom">
                         <p style="margin: 10px 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
-                        <div style="margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px;">
+                        <div class="download-links-container" style="--download-link-count: ${Math.max(1, visibleLinks.length)};">
                             ${downloadButtonsHTML || (isContentLocked ? `<span style="font-size: 12px; color: #FCA5A5; text-shadow: 0 0 4px rgba(0,0,0,0.9);">${lockLinksLabel}</span>` : '')}
                         </div>
                     </div>
