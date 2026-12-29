@@ -1289,22 +1289,91 @@ function normalizeDownloadLinkFormat(value) {
 }
 
 function inferFormatFromUrl(url) {
+    const extension = inferFileExtensionFromUrl(url);
+    return DOWNLOAD_LINK_EXTENSION_FORMAT_MAP[extension] || '';
+}
+
+function inferFileExtensionFromUrl(url) {
     const rawUrl = String(url || '').trim();
     if (!rawUrl) return '';
 
-    let pathName = rawUrl;
+    const candidates = [];
     try {
-        pathName = new URL(rawUrl).pathname || '';
+        const parsedUrl = new URL(rawUrl, window.location.origin);
+        const fileName = parsedUrl.searchParams.get('name');
+        if (fileName) candidates.push(fileName);
+
+        const pathSegments = parsedUrl.pathname.split('/').filter(Boolean);
+        if (pathSegments.length > 1 && pathSegments[pathSegments.length - 1].toLowerCase() === 'file') {
+            candidates.push(pathSegments[pathSegments.length - 2]);
+        }
+        candidates.push(parsedUrl.pathname);
     } catch {
-        pathName = rawUrl.split(/[?#]/)[0] || '';
+        candidates.push(rawUrl.split(/[?#]/)[0] || '');
     }
 
-    const lowerPath = pathName.toLowerCase();
-    const lastDot = lowerPath.lastIndexOf('.');
-    if (lastDot < 0 || lastDot === lowerPath.length - 1) return '';
+    for (const candidate of candidates) {
+        const fileName = String(candidate).split(/[?#]/)[0].split('/').filter(Boolean).pop() || '';
+        const lowerName = fileName.toLowerCase();
+        const lastDot = lowerName.lastIndexOf('.');
+        if (lastDot < 0 || lastDot === lowerName.length - 1) continue;
+        return lowerName.slice(lastDot + 1);
+    }
 
-    const extension = lowerPath.slice(lastDot + 1);
-    return DOWNLOAD_LINK_EXTENSION_FORMAT_MAP[extension] || '';
+    return '';
+}
+
+function getDownloadCategoryKey(linkItem) {
+    const explicitFormat = normalizeDownloadLinkFormat(linkItem?.format);
+    if (explicitFormat !== 'auto') return explicitFormat;
+
+    const url = String(linkItem?.url || '');
+    const inferred = inferFormatFromUrl(url);
+    if (inferred) return inferred;
+
+    const extension = inferFileExtensionFromUrl(url);
+    return extension ? `extension:${extension}` : 'site';
+}
+
+function getDownloadCategoryLabel(categoryKey) {
+    if (categoryKey.startsWith('extension:')) {
+        const extension = categoryKey.slice('extension:'.length);
+        return `${extension.toUpperCase()} (.${extension})`;
+    }
+    return DOWNLOAD_LINK_FORMAT_LABELS[categoryKey] || categoryKey.toUpperCase();
+}
+
+function isDownloadContentLocked(download) {
+    const isSuspended = download?.suspensionStatus === 'suspended' || download?.suspensionStatus === 'under_review';
+    return Boolean(download?.isAdultLocked)
+        || Boolean(download?.membersOnlyLocked)
+        || (isSuspended && !userCanManageDownloads);
+}
+
+function refreshDownloadCategories() {
+    const categorySelect = document.getElementById('categorySelect');
+    if (!categorySelect) return;
+
+    const selectedCategory = categorySelect.value || 'all';
+    const categories = new Set();
+    allDownloads.forEach((download) => {
+        if (isDownloadContentLocked(download)) return;
+        parseDownloadLinks(download).forEach((linkItem) => {
+            categories.add(getDownloadCategoryKey(linkItem));
+        });
+    });
+
+    const sortedCategories = [...categories].sort((left, right) =>
+        getDownloadCategoryLabel(left).localeCompare(getDownloadCategoryLabel(right), 'pt-BR', { sensitivity: 'base' })
+    );
+    categorySelect.innerHTML = [
+        '<option value="all">Todas as categorias</option>',
+        ...sortedCategories.map((category) =>
+            `<option value="${escapeHtml(category)}">${escapeHtml(getDownloadCategoryLabel(category))}</option>`
+        )
+    ].join('');
+
+    categorySelect.value = categories.has(selectedCategory) ? selectedCategory : 'all';
 }
 
 function getDownloadLinkFormatLabel(linkItem) {
@@ -2066,6 +2135,7 @@ async function loadDownloads() {
         const response = await AuthAPI.getDownloadsWithRanks();
         if (response.success) {
             allDownloads = response.downloads || [];
+            refreshDownloadCategories();
             filterAndRender();
         }
     } catch (error) {
@@ -2362,6 +2432,7 @@ function renderDownloadsPagination(totalItems, totalPages) {
 async function filterAndRender(options = {}) {
     const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
     const sortValue = document.getElementById('sortSelect')?.value || 'date-desc';
+    const selectedCategory = document.getElementById('categorySelect')?.value || 'all';
     
     // Extrair tipo de ordenação e verificar se é favoritos
     const sortType = sortValue === 'favorites' ? 'date-desc' : sortValue;
@@ -2378,6 +2449,13 @@ async function filterAndRender(options = {}) {
         (download.description && download.description.toLowerCase().includes(searchTerm)) ||
         download.nickname.toLowerCase().includes(searchTerm)
     );
+
+    if (selectedCategory !== 'all') {
+        filtered = filtered.filter((download) =>
+            !isDownloadContentLocked(download)
+            && parseDownloadLinks(download).some((linkItem) => getDownloadCategoryKey(linkItem) === selectedCategory)
+        );
+    }
 
     if (showingFavoritesOnly) {
         filtered = filtered.filter((download) => isDownloadHeartedByViewer(download));
@@ -2832,8 +2910,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const isAdultLocked = Boolean(download?.isAdultLocked);
         const isMembersOnlyLocked = Boolean(download?.membersOnlyLocked);
         const isOwnerOrAdmin = currentUser && (Number(currentUser.id) === Number(download.userId) || userCanManageDownloads);
-        const isSuspendedLocked = isSuspended && !userCanManageDownloads; // Admins podem ver conteúdo suspenso
-        const isContentLocked = isAdultLocked || isMembersOnlyLocked || isSuspendedLocked;
+        const isContentLocked = isDownloadContentLocked(download);
         const rawDisplayName = String(download?.name || '');
         const displayName = isAdultPost
             ? (rawDisplayName.replace(/\s*\+18\b/gi, '').trim() || rawDisplayName)
@@ -4846,6 +4923,7 @@ function debouncedFilterAndRender() {
 // Event listeners para busca e ordenação
 document.getElementById('searchInput')?.addEventListener('input', debouncedFilterAndRender);
 document.getElementById('sortSelect')?.addEventListener('change', filterAndRender);
+document.getElementById('categorySelect')?.addEventListener('change', filterAndRender);
 
 // Inicializar página
 // Enviar novo download
