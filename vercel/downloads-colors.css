@@ -67,7 +67,8 @@
     transition: all 0.3s ease;
     display: flex;
     flex-direction: column;
-    height: 470px;
+    height: auto;
+    min-height: 470px;
 }
 
 .download-card.has-virus-scan-result {
@@ -1700,6 +1701,7 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex: 0 0 auto;
     margin-bottom: 15px;
     padding-bottom: 15px;
     border-bottom: 1px solid #333;
@@ -1933,7 +1935,7 @@ a.download-trophy {
 .download-content {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 0 auto;
     min-height: 0;
 }
 
@@ -2091,6 +2093,7 @@ a.download-trophy {
 
 .download-meta-bottom {
     margin-top: auto;
+    flex: 0 0 auto;
 }
 
 .download-links-container {
