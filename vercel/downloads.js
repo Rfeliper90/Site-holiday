@@ -2979,14 +2979,17 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const authorTrophiesHTML = renderTrophyBadges(download.authorTrophies, { compact: true });
         const downloadButtonsHTML = visibleLinks.map(({ linkItem, index }) => {
             const isFile = isDownloadFileUrl(linkItem?.url);
-            const formatLabel = getDownloadLinkFormatLabel(linkItem);
+            const categoryKey = isFile ? getDownloadCategoryKey(linkItem) : 'site';
+            const formatLabel = categoryKey === 'site' ? '' : getDownloadLinkFormatLabel(linkItem);
             const parenIndex = formatLabel.indexOf('(');
             const inferredExtension = inferFileExtensionFromUrl(linkItem?.url);
-            const extensionLabel = parenIndex >= 0
-                ? formatLabel.slice(parenIndex).trim()
-                : inferredExtension ? `(.${inferredExtension})` : '';
+            const buttonSuffix = categoryKey === 'site'
+                ? `(${getDownloadCategoryLabel(categoryKey).toUpperCase()})`
+                : parenIndex >= 0
+                    ? formatLabel.slice(parenIndex).trim()
+                    : inferredExtension ? `(.${inferredExtension})` : '';
             const buttonNumber = index > 0 ? ` ${index + 1}` : '';
-            const buttonLabel = `DOWNLOAD${buttonNumber}${extensionLabel ? ` ${extensionLabel}` : ''}`;
+            const buttonLabel = `DOWNLOAD${buttonNumber}${buttonSuffix ? ` ${buttonSuffix}` : ''}`;
             const idx = index;
             const extraClass = isFile ? ' btn-download-file' : '';
             const scanTooltipId = `virus-scan-tooltip-${Number(download.id) || 0}-${idx}`;
