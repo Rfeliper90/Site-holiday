@@ -1973,6 +1973,15 @@ a.download-trophy {
     margin-top: auto;
 }
 
+.download-links-container {
+    display: grid;
+    grid-template-columns: repeat(var(--download-link-count, 1), minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+    min-height: 34px;
+    margin-top: 10px;
+}
+
 .download-content p {
     text-align: left;
     margin: 8px 0;
@@ -2009,12 +2018,33 @@ a.download-trophy {
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 6px;
-    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.download-link-entry .btn-download {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 4px;
+    font-size: 10px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .btn-virus-scan {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
     padding: 6px 10px;
     border: 1px solid rgba(147, 197, 253, 0.75);
     border-radius: 5px;
@@ -2022,8 +2052,10 @@ a.download-trophy {
     color: #DBEAFE;
     cursor: pointer;
     font: inherit;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
+    white-space: normal;
+    line-height: 1.15;
 }
 
 .btn-virus-scan:hover:not(:disabled) {
@@ -2067,6 +2099,16 @@ a.download-trophy {
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
+}
+
+.download-link-entry:nth-child(2) .virus-scan-tooltip {
+    left: 50%;
+    margin-left: -130px;
+}
+
+.download-link-entry:nth-child(3) .virus-scan-tooltip {
+    right: 0;
+    left: auto;
 }
 
 .virus-scan-result {
