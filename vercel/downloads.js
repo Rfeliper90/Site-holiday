@@ -3154,8 +3154,12 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
 
     grid.querySelectorAll('.download-description-toggle').forEach((button) => {
         button.addEventListener('click', () => {
-            const description = button.closest('.download-description-container')?.querySelector('.download-description-scroll');
-            if (!description) return;
+            const card = button.closest('.download-card');
+            const description = card?.querySelector('.download-description-scroll');
+            if (!description) {
+                console.error('Não foi possível localizar a descrição do download.');
+                return;
+            }
             openDownloadDescriptionDialog(button.dataset.descriptionTitle || 'Descrição do download', description.textContent || '');
         });
     });
