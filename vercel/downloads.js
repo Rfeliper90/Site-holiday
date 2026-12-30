@@ -3136,7 +3136,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     <div class="download-meta-bottom">
                         <div class="download-meta-topline">
                             <p style="margin: 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
-                            <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>Ler mais</button>
+                            <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>Ver descrição em tela cheia</button>
                         </div>
                         <div class="download-links-container" style="--download-link-count: ${Math.max(1, visibleLinks.length)};">
                             ${downloadButtonsHTML || (isContentLocked ? `<span style="font-size: 12px; color: #FCA5A5; text-shadow: 0 0 4px rgba(0,0,0,0.9);">${lockLinksLabel}</span>` : '')}
