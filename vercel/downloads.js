@@ -2794,7 +2794,6 @@ function isHiddenProfileRank(rank) {
     if (!rank || !rank.name) return false;
     const rankName = String(rank.name).trim().toLowerCase();
     const hiddenNames = new Set([
-        'membro iniciado',
         'membro ativo',
         'admin user',
         'admin',
@@ -2834,26 +2833,17 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (isHiddenProfileRank(rank)) return;
             const normalized = String(rank.name).trim().toLowerCase();
             if (!normalized) return;
-            if (normalized === 'membro inicial' && Number(rank?.id) !== 33) return;
+            if (
+                normalized === 'membro inicial' &&
+                Number(rank?.id) !== 33 &&
+                String(rank?.id || '').trim().toLowerCase() !== FIXED_AUTO_RANK_KEY
+            ) return;
             if (achievementRanks.some(existing => String(existing.name).trim().toLowerCase() === normalized)) return;
             achievementRanks.push(rank);
         };
 
         const FIXED_AUTO_RANK_KEY = 'fixed:auto';
-        const PROGRESSION_OVERRIDE_RANKS = new Set([
-            'membro beta', 'membro inicial', 'membro novato', 'membro ativo', 'membro iniciado'
-        ]);
-        const BLOCKED_AUTO_PROGRESSION_RANKS = new Set([
-            'membro novato', 'membro aprendiz', 'membro experiente', 'membro adepto',
-            'membro especialista', 'membro mestre', 'grande mestre', 'membro lendário',
-            'membro mítico', 'membro transcendente', 'membro eterno', 'membro imortal'
-        ]);
         const sourceRanks = [];
-
-        const isExplicitMembroInicialRank = (rank) => {
-            const nameLower = String(rank?.name || '').trim().toLowerCase();
-            return nameLower === 'membro inicial' && Number(rank?.id) === 33;
-        };
 
         const hasBetaProgressionOverrideSelected = [
             ...(Array.isArray(download.userSelectedRanks) ? download.userSelectedRanks : []),
@@ -2867,22 +2857,11 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
         const rankComplete = download.authorRankComplete || null;
         const hasFinalDisplayRanks = (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0)
             || (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0);
-        const isBlockedProgressionRank = (rank) => {
-            const nameLower = String(rank?.name || '').trim().toLowerCase();
-            return BLOCKED_AUTO_PROGRESSION_RANKS.has(nameLower);
-        };
         const shouldIncludeRank = (rank) => {
             if (!rank || !rank.name) return false;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
-            const isMembroInicial = nameLower === 'membro inicial';
-            if (isMembroInicial && !isExplicitMembroInicialRank(rank)) {
-                return false;
-            }
-            if (!hasFinalDisplayRanks && isMembroInicial) {
-                return false;
-            }
-            if (hasBetaProgressionOverrideSelected && isBlockedProgressionRank(rank) && !isFixedAutoRank) {
+            if (hasBetaProgressionOverrideSelected && AUTOMATIC_PROGRESSION_RANK_NAMES.has(nameLower) && !isFixedAutoRank) {
                 return false;
             }
             return true;
@@ -2934,13 +2913,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             if (!rank || !rank.name) return;
             const nameLower = String(rank.name).trim().toLowerCase();
             const isFixedAutoRank = String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY;
-            if (hasBetaProgressionOverrideSelected && isFixedAutoRank) {
-                return;
-            }
-            if (isFixedAutoRank && nameLower === 'membro iniciado') {
-                return;
-            }
-            if (hasBetaProgressionOverrideSelected && BLOCKED_AUTO_PROGRESSION_RANKS.has(nameLower) && !isFixedAutoRank) {
+            if (hasBetaProgressionOverrideSelected && (isFixedAutoRank || AUTOMATIC_PROGRESSION_RANK_NAMES.has(nameLower))) {
                 return;
             }
             pushUniqueRank(rank);
