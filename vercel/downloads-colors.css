@@ -1669,11 +1669,6 @@
         animation: none !important;
         filter: none !important;
     }
-
-    .animated-download-card > .animated-profile-giphy-embed,
-    .mini-profile-card > .animated-profile-giphy-embed {
-        display: none;
-    }
 }
 
 .download-card:hover {
