@@ -33,6 +33,25 @@ body {
     background-attachment: fixed;
 }
 
+@media (max-width: 768px) {
+    body {
+        background-attachment: scroll;
+    }
+
+    .animated-background::before,
+    .animated-background::after {
+        animation: none;
+        filter: none;
+    }
+
+    .smoke-particle,
+    .light-flicker,
+    .cloud,
+    [class*="star-bg-"] {
+        display: none;
+    }
+}
+
 /* Scrollbar global (Firefox + WebKit) */
 html,
 body,
