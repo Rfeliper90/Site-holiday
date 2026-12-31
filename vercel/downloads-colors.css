@@ -1661,6 +1661,21 @@
     }
 }
 
+@media (max-width: 768px) {
+    .animated-download-card::before,
+    .animated-download-card::after,
+    .mini-profile-card::before,
+    .mini-profile-card::after {
+        animation: none !important;
+        filter: none !important;
+    }
+
+    .animated-download-card > .animated-profile-giphy-embed,
+    .mini-profile-card > .animated-profile-giphy-embed {
+        display: none;
+    }
+}
+
 .download-card:hover {
     border-color: #EC4899;
     box-shadow: 0 0 20px rgba(236, 72, 153, 0.3);
