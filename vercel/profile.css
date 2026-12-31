@@ -7425,3 +7425,15 @@
         width: 100%;
     }
 }
+
+@media (max-width: 768px) {
+    .animated-profile-preview-card::before,
+    .animated-profile-preview-card::after {
+        animation: none !important;
+        filter: none !important;
+    }
+
+    .animated-profile-preview-card > .animated-profile-giphy-embed {
+        display: none;
+    }
+}
