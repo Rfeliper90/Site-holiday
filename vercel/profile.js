@@ -1630,7 +1630,10 @@ function applyProfileTagFx(el, style, theme) {
 function startTagFxLoop() {
     if (tagFxLoopHandle) return;
     ensureTagFxNoiseCanvas();
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduceMotion = window.matchMedia && (
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        window.matchMedia('(max-width: 768px), (pointer: coarse)').matches
+    );
 
     const tick = (time) => {
         let hasActive = false;
