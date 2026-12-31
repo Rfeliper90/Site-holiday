@@ -1999,6 +1999,7 @@ a.download-trophy {
 .download-description-toggle {
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     flex: 0 0 auto;
     margin: 0;
     padding: 2px 7px;
@@ -2012,6 +2013,17 @@ a.download-trophy {
     line-height: 14px;
     cursor: pointer;
     transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.download-description-toggle svg {
+    width: 11px;
+    height: 11px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
 }
 
 .download-description-toggle:hover {
