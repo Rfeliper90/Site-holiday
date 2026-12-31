@@ -3144,7 +3144,7 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
                     <div class="download-meta-bottom">
                         <div class="download-meta-topline">
                             <p style="margin: 0; font-size: 12px; color: #999; text-shadow: 0 0 4px rgba(0,0,0,0.9);">DATA: ${formattedDate}</p>
-                            <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" aria-label="Abrir descrição completa" title="Abrir descrição completa" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>
+                            <button type="button" class="download-description-toggle" data-description-title="${escapeHtml(displayName)}" data-tooltip="Abrir descrição completa" aria-label="Abrir descrição completa" aria-haspopup="dialog" aria-controls="downloadDescriptionDialog" hidden>
                                 <span>Ver descrição</span>
                                 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 2H2v3M2 2l4 4M11 2h3v3m0-3-4 4M2 11v3h3m-3 0 4-4m8 1v3h-3m3 0-4-4"></path></svg>
                             </button>
