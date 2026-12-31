@@ -2842,8 +2842,10 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             return nameLower === 'membro inicial' && Number(rank?.id) === 33;
         };
 
-        const hasBetaProgressionOverrideSelected = (download.userSelectedRanks || [])
-            .some((rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta');
+        const hasBetaProgressionOverrideSelected = [
+            ...(Array.isArray(download.userSelectedRanks) ? download.userSelectedRanks : []),
+            ...(Array.isArray(download.authorDisplayRanks) ? download.authorDisplayRanks : [])
+        ].some((rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta');
 
         if (Array.isArray(download.authorDisplayRanks) && download.authorDisplayRanks.length > 0) {
             download.authorDisplayRanks.forEach(rank => sourceRanks.push(rank));
@@ -2893,6 +2895,23 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
 
         if (Array.isArray(download.userSelectedRanks) && download.userSelectedRanks.length > 0) {
             download.userSelectedRanks.forEach(rank => sourceRanks.push(rank));
+        }
+
+        const currentAutomaticProgressionRank = rankComplete?.automatic
+            || rankComplete?.automaticCompleted
+            || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null);
+        if (!hasBetaProgressionOverrideSelected && currentAutomaticProgressionRank?.name) {
+            for (let index = sourceRanks.length - 1; index >= 0; index -= 1) {
+                if (String(sourceRanks[index]?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY) {
+                    sourceRanks.splice(index, 1);
+                }
+            }
+            sourceRanks.push({
+                ...currentAutomaticProgressionRank,
+                id: FIXED_AUTO_RANK_KEY,
+                rankGroup: 'progression',
+                isFixed: true
+            });
         }
 
         sourceRanks.forEach((rank) => {
@@ -5804,6 +5823,29 @@ async function showUserMiniProfile(userId) {
             if (Array.isArray(profile.selectedRanks)) {
                 profile.selectedRanks.forEach(addMiniRank);
             }
+        }
+
+        const betaIsDisplayed = miniRanks.some(
+            (rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta'
+        );
+        const fixedAutoRankIndex = miniRanks.findIndex(
+            (rank) => String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY
+        );
+        if (betaIsDisplayed) {
+            if (fixedAutoRankIndex >= 0) miniRanks.splice(fixedAutoRankIndex, 1);
+        } else if (profile.autoRank?.name) {
+            if (fixedAutoRankIndex >= 0) miniRanks.splice(fixedAutoRankIndex, 1);
+            const autoRankName = String(profile.autoRank.name).trim().toLowerCase();
+            const duplicateRankIndex = miniRanks.findIndex(
+                (rank) => String(rank?.name || '').trim().toLowerCase() === autoRankName
+            );
+            if (duplicateRankIndex >= 0) miniRanks.splice(duplicateRankIndex, 1);
+            miniRanks.unshift({
+                ...profile.autoRank,
+                id: FIXED_AUTO_RANK_KEY,
+                rankGroup: 'progression',
+                isFixed: true
+            });
         }
 
         // REMOVER "Admin User" e "Admin" e "Founder" da lista
