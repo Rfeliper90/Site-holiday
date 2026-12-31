@@ -29,6 +29,19 @@ const ANIMATED_PROFILE_CARD_THEMES = [
     'theme-glitchwave'
 ];
 const ENABLE_ANIMATED_DOWNLOAD_CARDS = true;
+const AUTOMATIC_PROGRESSION_RANK_NAMES = new Set([
+    'membro inicial', 'membro novato', 'membro iniciado', 'membro aprendiz',
+    'membro experiente', 'membro adepto', 'membro especialista', 'membro mestre',
+    'grande mestre', 'membro lendário', 'membro mítico', 'membro transcendente',
+    'membro eterno', 'membro imortal'
+]);
+
+function getAutomaticProfileProgressionRank(profile) {
+    if (profile?.autoRank?.name) return profile.autoRank;
+    const currentRank = profile?.currentRank;
+    const rankName = String(currentRank?.name || '').trim().toLowerCase();
+    return AUTOMATIC_PROGRESSION_RANK_NAMES.has(rankName) ? currentRank : null;
+}
 
 const MAX_DOWNLOAD_LINKS = 3;
 const MAX_DOWNLOAD_UPLOAD_SIZE_MB = 2048;
@@ -2901,12 +2914,15 @@ function renderDownloads(downloadsToRender = allDownloads, options = {}) {
             || rankComplete?.automaticCompleted
             || (rankComplete?.current?.isCustom !== true ? rankComplete?.current : null);
         if (!hasBetaProgressionOverrideSelected && currentAutomaticProgressionRank?.name) {
+            const fixedAutoRankIndex = sourceRanks.findIndex(
+                (rank) => String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY
+            );
             for (let index = sourceRanks.length - 1; index >= 0; index -= 1) {
                 if (String(sourceRanks[index]?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY) {
                     sourceRanks.splice(index, 1);
                 }
             }
-            sourceRanks.push({
+            sourceRanks.splice(fixedAutoRankIndex >= 0 ? Math.min(fixedAutoRankIndex, sourceRanks.length) : 0, 0, {
                 ...currentAutomaticProgressionRank,
                 id: FIXED_AUTO_RANK_KEY,
                 rankGroup: 'progression',
@@ -5828,24 +5844,37 @@ async function showUserMiniProfile(userId) {
         const betaIsDisplayed = miniRanks.some(
             (rank) => String(rank?.name || '').trim().toLowerCase() === 'membro beta'
         );
-        const fixedAutoRankIndex = miniRanks.findIndex(
-            (rank) => String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY
-        );
+        const fixedAutoRankIndices = miniRanks
+            .map((rank, index) => String(rank?.id || '').trim().toLowerCase() === FIXED_AUTO_RANK_KEY ? index : -1)
+            .filter((index) => index >= 0);
+        const fixedAutoRankIndex = fixedAutoRankIndices[0] ?? -1;
         if (betaIsDisplayed) {
-            if (fixedAutoRankIndex >= 0) miniRanks.splice(fixedAutoRankIndex, 1);
-        } else if (profile.autoRank?.name) {
-            if (fixedAutoRankIndex >= 0) miniRanks.splice(fixedAutoRankIndex, 1);
-            const autoRankName = String(profile.autoRank.name).trim().toLowerCase();
-            const duplicateRankIndex = miniRanks.findIndex(
-                (rank) => String(rank?.name || '').trim().toLowerCase() === autoRankName
-            );
-            if (duplicateRankIndex >= 0) miniRanks.splice(duplicateRankIndex, 1);
-            miniRanks.unshift({
-                ...profile.autoRank,
-                id: FIXED_AUTO_RANK_KEY,
-                rankGroup: 'progression',
-                isFixed: true
-            });
+            for (let index = fixedAutoRankIndices.length - 1; index >= 0; index -= 1) {
+                miniRanks.splice(fixedAutoRankIndices[index], 1);
+            }
+        } else {
+            const autoRank = getAutomaticProfileProgressionRank(profile);
+            if (autoRank?.name) {
+                let autoRankPosition = fixedAutoRankIndex >= 0 ? fixedAutoRankIndex : 0;
+                for (let index = fixedAutoRankIndices.length - 1; index >= 0; index -= 1) {
+                    miniRanks.splice(fixedAutoRankIndices[index], 1);
+                }
+                autoRankPosition = Math.max(0, autoRankPosition - fixedAutoRankIndices.filter((index) => index < autoRankPosition).length);
+                const autoRankName = String(autoRank.name).trim().toLowerCase();
+                const duplicateRankIndex = miniRanks.findIndex(
+                    (rank) => String(rank?.name || '').trim().toLowerCase() === autoRankName
+                );
+                if (duplicateRankIndex >= 0) {
+                    if (duplicateRankIndex < autoRankPosition) autoRankPosition -= 1;
+                    miniRanks.splice(duplicateRankIndex, 1);
+                }
+                miniRanks.splice(Math.max(0, Math.min(autoRankPosition, miniRanks.length)), 0, {
+                    ...autoRank,
+                    id: FIXED_AUTO_RANK_KEY,
+                    rankGroup: 'progression',
+                    isFixed: true
+                });
+            }
         }
 
         // REMOVER "Admin User" e "Admin" e "Founder" da lista
