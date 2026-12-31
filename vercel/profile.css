@@ -7432,8 +7432,4 @@
         animation: none !important;
         filter: none !important;
     }
-
-    .animated-profile-preview-card > .animated-profile-giphy-embed {
-        display: none;
-    }
 }
